@@ -131,7 +131,16 @@ test('a discovery response with a failing status raises the matching error class
     );
     $authenticator->setApiClient($client);
 
-    expect(fn (): string => $authenticator->buildAuthorizationUrl('state-123'))->toThrow($errorClass);
+    $caught = null;
+    try {
+        $authenticator->buildAuthorizationUrl('state-123');
+    } catch (ApiException $e) {
+        $caught = $e;
+    }
+
+    assert(class_exists($errorClass));
+    expect($caught)->toBeInstanceOf($errorClass);
+    expect($caught?->getStatusCode())->toBe($status);
 })->with([
     [401, \PetstoreClient\Errors\UnauthorizedException::class],
     [403, \PetstoreClient\Errors\ForbiddenException::class],
@@ -892,6 +901,8 @@ test('rediscovery keeps the pkce verifier of the authorization url', function ()
 
     expect($client->capturedRequests)->toHaveCount(3);
     parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+    expect($query['code_challenge_method'] ?? null)->toBe('S256');
+    expect(preg_match('/^[A-Za-z0-9_-]{43}$/', is_string($query['nonce'] ?? null) ? $query['nonce'] : ''))->toBe(1);
     parse_str((string) $client->capturedRequests[2]['body'], $form);
     $verifier = is_string($form['code_verifier'] ?? null) ? $form['code_verifier'] : '';
     expect($verifier)->not->toBe('');
@@ -1055,7 +1066,16 @@ test('a discovery document that does not parse raises a serialization error with
     $client->enqueueResponse(new ApiHttpResponse(200, $body, new ResponseHeaders(['Content-Type' => 'text/html'])));
     $authenticator = makeOpenIdConnectAuthenticatorForErrors($client);
 
-    expect(fn (): string => $authenticator->buildAuthorizationUrl())->toThrow(new SerializationException($message));
+    $caught = null;
+    try {
+        $authenticator->buildAuthorizationUrl();
+    } catch (SerializationException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(SerializationException::class);
+    expect($caught?->getMessage())->toBe($message);
+    expect($caught?->getPrevious())->toBeNull();
 })->with([
     'an HTML page' => ['<html></html>', 'OIDC discovery document is not valid JSON'],
     'an empty body' => ['', 'OIDC discovery document is not valid JSON'],

@@ -272,6 +272,18 @@ class OpenIdConnectAuthenticatorTest {
           exchange.getResponseBody().write(body);
           exchange.close();
         });
+    java.util.concurrent.atomic.AtomicInteger tokenPosts =
+        new java.util.concurrent.atomic.AtomicInteger();
+    server.createContext(
+        "/token",
+        exchange -> {
+          tokenPosts.incrementAndGet();
+          byte[] body = "busy".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Retry-After", "0");
+          exchange.sendResponseHeaders(503, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
     server.start();
     try {
       OpenIdConnectAuthenticator auth =
@@ -280,6 +292,9 @@ class OpenIdConnectAuthenticatorTest {
 
       assertTrue(auth.buildAuthorizationUrl(null).startsWith(base + "/authorize?"));
       assertEquals(2, sent.get());
+      assertThrows(
+          com.example.petstore.errors.OAuth2ServerException.class, () -> auth.exchangeCode("code"));
+      assertEquals(1, tokenPosts.get(), "the token request is sent once and never retried");
     } finally {
       server.stop(0);
     }
@@ -550,6 +565,22 @@ class OpenIdConnectAuthenticatorTest {
             SerializationException.class, () -> refusing.buildAuthorizationUrl(null));
     assertEquals(
         "OIDC discovery document 'authorization_endpoint' must be an https URL", ex.getMessage());
+
+    ApiClient clearTokenText =
+        (method, url, headers, body) ->
+            new ApiHttpResponse(
+                200,
+                "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\","
+                    + "\"token_endpoint\":\"http://auth.example.com/token\"}",
+                ApiHttpResponse.ResponseHeaders.empty());
+    OpenIdConnectAuthenticator refusingToken = createAuthenticator();
+    refusingToken.setApiClient(clearTokenText);
+
+    SerializationException tokenEx =
+        assertThrowsExactly(
+            SerializationException.class, () -> refusingToken.buildAuthorizationUrl(null));
+    assertEquals(
+        "OIDC discovery document 'token_endpoint' must be an https URL", tokenEx.getMessage());
   }
 
   @Test
@@ -1121,10 +1152,13 @@ class OpenIdConnectAuthenticatorTest {
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     String repr = createAuthenticator().toString();
-    assertTrue(repr.contains("host=https://api.example.com"), repr);
-    assertTrue(repr.contains("clientId=my-client-id"), repr);
-    assertTrue(repr.contains("redirectUri=https://app.example.com/callback"), repr);
-    assertTrue(repr.contains("scopes=[openid, profile]"), repr);
+    assertFalse(repr.contains("my-client-secret"), repr);
+    assertEquals(
+        "OpenIdConnectAuthenticator(host=https://api.example.com, "
+            + "openIdConnectUrl=https://auth.example.com/.well-known/openid-configuration, "
+            + "clientId=my-client-id, clientSecret=***, "
+            + "redirectUri=https://app.example.com/callback, scopes=[openid, profile])",
+        repr);
   }
 
   @javax.annotation.Nullable
@@ -1592,8 +1626,11 @@ class OpenIdConnectAuthenticatorTest {
   void callWaitingForDiscoveryLeavesWhenItsOwnCancellationFires() throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
+    java.util.concurrent.atomic.AtomicInteger discoveryRequests =
+        new java.util.concurrent.atomic.AtomicInteger();
     ApiClient client =
         (method, url, headers, body) -> {
+          discoveryRequests.incrementAndGet();
           entered.countDown();
           try {
             release.await();
@@ -1606,7 +1643,9 @@ class OpenIdConnectAuthenticatorTest {
     OpenIdConnectAuthenticator auth = createAuthenticator();
     auth.setApiClient(client);
 
-    Thread firstCaller = new Thread(() -> auth.buildAuthorizationUrl(null));
+    java.util.concurrent.atomic.AtomicReference<String> firstUrl =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    Thread firstCaller = new Thread(() -> firstUrl.set(auth.buildAuthorizationUrl(null)));
     java.util.concurrent.atomic.AtomicReference<Throwable> failure =
         new java.util.concurrent.atomic.AtomicReference<>();
     Thread waiter =
@@ -1634,10 +1673,18 @@ class OpenIdConnectAuthenticatorTest {
           assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
       assertEquals("The call was cancelled", cancelled.getMessage());
       assertInstanceOf(InterruptedException.class, cancelled.getCause());
+      assertEquals(
+          1,
+          discoveryRequests.get(),
+          "the waiting call must not send a discovery request of its own");
     } finally {
       release.countDown();
     }
     firstCaller.join();
+    assertTrue(
+        firstUrl.get().startsWith("https://auth.example.com/authorize?"),
+        String.valueOf(firstUrl.get()));
+    assertEquals(1, discoveryRequests.get(), "exactly one discovery request is sent");
   }
 
   @Test

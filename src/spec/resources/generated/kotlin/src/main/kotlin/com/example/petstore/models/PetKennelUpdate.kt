@@ -12,36 +12,37 @@
 
 package com.example.petstore.models
 
-import com.example.petstore.Base64ByteArraySerializer
 import com.example.petstore.PatchValue
+import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PetKennelUpdate(
-    /**
-     * The `kind` property.
-     */
-    @SerialName("kind")
-    override val kind: String = "kennel",
-    /**
-     * The `address` property.
-     */
-    @SerialName("address")
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    @com.example.petstore.WritesNull
-    override val address: PatchValue<String> = PatchValue.absent(),
-    /**
-     * The `doors` property.
-     */
-    @SerialName("doors")
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    @com.example.petstore.WritesNull
-    val doors: PatchValue<
-        @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-        Int,
-    > = PatchValue.absent(),
-) : PetHousingUpdate
+  /**
+   * The `kind` property.
+   */
+  @SerialName("kind")
+  override val kind: String = "kennel",
+  /**
+   * The `address` property.
+   */
+  @SerialName("address")
+  @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+  @com.example.petstore.WritesNull
+  override val address: PatchValue<String> = PatchValue.absent(),
+  /**
+   * The `doors` property.
+   */
+  @SerialName("doors")
+  @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+  @com.example.petstore.WritesNull
+  val doors: PatchValue<@Serializable(with = com.example.petstore.StrictIntSerializer::class) Int> = PatchValue.absent(),
+) : PetHousingUpdate {
+}

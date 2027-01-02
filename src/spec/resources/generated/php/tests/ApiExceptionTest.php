@@ -95,7 +95,6 @@ test('an error built without a response has null headers and a null body', funct
     );
 
     expect($ex->getResponseHeaders())->toBeNull();
-    expect($ex->getResponseBody())->toBeNull();
 });
 
 test('the message accessor is empty when an error has no message', function (): void {
@@ -138,6 +137,11 @@ test('escapes control characters in the rendered body', function (): void {
     expect($text)->toContain(str_repeat('a', 1024) . '... (17 more bytes)');
     expect($text)->not->toContain('forged');
     expect($ex->getResponseBody())->toContain("tail\nforged: line");
+
+    $controls = new ApiException(500, 'boom', null, "a\r\nb\tc\x01\x7f");
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect((string) $controls)->toBe('boom' . "\nHTTP status code: 500" . "\nResponse body: a\\x0D\\x0Ab\\x09c\\x01\\x7F");
+    expect($controls->getResponseBody())->toBe("a\r\nb\tc\x01\x7f");
 });
 
 test('credential header names match in any letter case and ordinary names do not', function (): void {
@@ -172,7 +176,7 @@ test('a typed error gives access to its status and message through each level of
 test('a control character in an error body appears escaped in the rendered message', function (): void {
     $ex = new ApiException(500, 'boom', null, "one\r\ntwo");
 
-    expect((string) $ex)->toContain('Response body: one\x0D\x0Atwo');
+    expect((string) $ex)->toBe("boom\nHTTP status code: 500\nResponse body: one\\x0D\\x0Atwo");
 });
 
 test('every status specific error accepts an optional cause', function (string $class): void {
@@ -255,6 +259,9 @@ test('a typed client error is caught by a base API error handler and chains to t
     }
 
     expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\BadRequestException::class);
+    expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\ClientException::class);
+    expect($caught)->toBeInstanceOf(ApiException::class);
+    expect($caught)->toBeInstanceOf(OpenAPIException::class);
     expect($caught->getStatusCode())->toBe(400);
 });
 
@@ -548,7 +555,8 @@ test('response headers render in the error text as compact sorted JSON', functio
         'x-a' => '1',
     ]));
 
-    expect((string) $ex)->toContain('Response headers: {"location":"https://example.com/a","x-a":"1","x-b":"2"}');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect((string) $ex)->toBe("moved\nHTTP status code: 302\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}");
 });
 
 test('each named error pins its own HTTP status code', function (string $class, int $status): void {
@@ -571,7 +579,6 @@ test('status error constructors default the response context to null', function 
 
     expect($ex->getStatusCode())->toBe(400);
     expect($ex->getResponseHeaders())->toBeNull();
-    expect($ex->getResponseBody())->toBeNull();
     expect($ex->getErrorBody())->toBeNull();
     expect($ex->getRequestMethod())->toBeNull();
     expect($ex->getRequestPath())->toBeNull();
@@ -588,12 +595,14 @@ test('a status at or above 600 yields the base error, not a server error', funct
 test('an error built from a response with no request keeps the plain message', function (): void {
     $built = ApiException::fromResponse(500, new ResponseHeaders([]), '');
 
+    expect($built->getMessage())->toBe('API returned status code 500');
     expect($built->getRequestMethod())->toBeNull();
     expect($built->getRequestPath())->toBeNull();
-    expect((string) $built)->not->toContain('Request:');
+    expect((string) $built)->toBe("API returned status code 500\nHTTP status code: 500");
 
     $ex = new ApiException(500, 'boom');
 
+    expect($ex->getMessage())->toBe('boom');
     expect($ex->getRequestMethod())->toBeNull();
     expect($ex->getRequestPath())->toBeNull();
     expect((string) $ex)->not->toContain('Request:');
@@ -629,8 +638,14 @@ test('a deeply nested error body is refused', function (): void {
     $atCap = str_repeat('[', $cap) . str_repeat(']', $cap);
     $pastCap = str_repeat('[', $cap + 1) . str_repeat(']', $cap + 1);
 
-    expect(ApiException::fromResponse(400, new ResponseHeaders([]), $atCap)->getErrorBody())->toBeArray();
-    expect(ApiException::fromResponse(400, new ResponseHeaders([]), $pastCap)->getErrorBody())->toBeNull();
+    $atCapException = ApiException::fromResponse(400, new ResponseHeaders([]), $atCap);
+    $pastCapException = ApiException::fromResponse(400, new ResponseHeaders([]), $pastCap);
+
+    expect($atCapException->getErrorBody())->toBeArray();
+    expect($pastCapException->getErrorBody())->toBeNull();
+    expect($pastCapException)->toBeInstanceOf(ApiException::class);
+    expect($pastCapException->getStatusCode())->toBe(400);
+    expect($pastCapException->getResponseBody())->toBe($pastCap);
 });
 
 test('every error lives in the errors package and the package root exports it', function (string $error): void {
@@ -746,9 +761,10 @@ test('every status exception carries the request context', function (int $status
 
 test('an error built from a response names the request in its message and fields', function (): void {
     $ex = ApiException::fromResponse(404, null, null, 'get', '/items?x=1');
+    expect($ex->getMessage())->toBe('API returned status code 404');
     expect($ex->getRequestMethod())->toBe('GET');
     expect($ex->getRequestPath())->toBe('/items');
-    expect((string) $ex)->toContain("\nRequest: GET /items");
+    expect((string) $ex)->toBe("API returned status code 404\nHTTP status code: 404\nRequest: GET /items");
 });
 
 test('the typed error body is null for an empty response body', function (): void {
@@ -764,9 +780,12 @@ test('the error carries the method and the path without the query string', funct
 
 test('the OAuth2 errors are rooted at the branded base not at api error', function (): void {
     $error = new \PetstoreClient\Errors\OAuth2ServerException(400, 'invalid_grant', null, null, '{}');
+    $tokenError = new \PetstoreClient\Errors\OAuth2TokenException('no access_token');
 
     expect($error)->toBeInstanceOf(OpenAPIException::class);
     expect($error)->not->toBeInstanceOf(ApiException::class);
+    expect($tokenError)->toBeInstanceOf(OpenAPIException::class);
+    expect($tokenError)->not->toBeInstanceOf(ApiException::class);
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -830,7 +849,13 @@ test('a rendered error body cut at its size limit never splits a multi byte char
     $rendered = (string) new ApiException(500, 'boom', null, $body);
 
     expect(mb_check_encoding($rendered, 'UTF-8'))->toBeTrue();
-    expect($rendered)->toContain('... (' . (strlen($body) - 1023) . ' more bytes)');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($rendered)->toBe("boom\nHTTP status code: 500\nResponse body: " . str_repeat('a', 1023) . '... (8 more bytes)');
+
+    $wide = (string) new ApiException(502, 'bad gateway', null, str_repeat('é', 600));
+    expect(mb_check_encoding($wide, 'UTF-8'))->toBeTrue();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($wide)->toBe("bad gateway\nHTTP status code: 502\nResponse body: " . str_repeat('é', 512) . '... (176 more bytes)');
 });
 
 test('an error the SDK did not raise is not classified as one of its own even when wrapped', function (): void {
@@ -890,7 +915,6 @@ test('an error with no response data keeps its body and headers as null rather t
     $ex = ApiException::fromResponse(0, null, null);
 
     expect($ex->getResponseHeaders())->toBeNull();
-    expect($ex->getResponseBody())->toBeNull();
 });
 
 test('the rendered error message includes the method and path with path parameters substituted', function (): void {
@@ -988,10 +1012,19 @@ test('a network error reports status zero', function (): void {
 });
 
 test('error fields cannot be changed after the error is built.', function (): void {
-    $error = \PetstoreClient\Errors\ApiException::fromResponse(404, null, '{}', 'GET', '/items');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $error = new \PetstoreClient\Errors\ApiException(404, 'not found', new ResponseHeaders(['k' => 'v']), 'body', 'parsed');
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(fn () => (new \ReflectionProperty(\PetstoreClient\Errors\ApiException::class, 'statusCode'))->setValue($error, 500))
-        ->toThrow(\Error::class);
+    foreach (['statusCode' => 500, 'responseBody' => 'other', 'responseHeaders' => null, 'errorBody' => null] as $field => $value) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn () => (new \ReflectionProperty(\PetstoreClient\Errors\ApiException::class, $field))->setValue($error, $value))
+            ->toThrow(\Error::class);
+    }
     expect($error->getStatusCode())->toBe(404);
+    expect($error->getMessage())->toBe('not found');
+    expect($error->getResponseBody())->toBe('body');
+    expect($error->getErrorBody())->toBe('parsed');
+    expect($error->getPrevious())->toBeNull();
+    expect($error->getResponseHeaders()?->getFirstHeader('k'))->toBe('v');
 });

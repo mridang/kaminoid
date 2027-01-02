@@ -29,5 +29,5 @@ open class GoneException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null,
+    requestPath: String? = null
 ) : ClientException(410, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

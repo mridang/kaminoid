@@ -490,7 +490,14 @@ class TestTransportOptionsBehaviours:
     def test_the_transport_options_builder_entry_point_carries_the_values_set_on_it_and_the_same_defaults(
         self,
     ) -> None:
-        assert TransportOptions.builder().build() == TransportOptions()
+        direct = TransportOptions()
+        built = TransportOptions.builder().timeout(5000).build()
+
+        assert built.timeout == 5000
+        assert built.verify_ssl == direct.verify_ssl
+        assert built.max_retries == direct.max_retries
+        assert built.follow_redirects == direct.follow_redirects
+        assert TransportOptions.builder().build() == direct
 
     def test_a_user_agent_set_on_transport_options_is_kept_as_given_and_none_sends_no_user_agent_header(
         self,
@@ -654,4 +661,4 @@ class TestSharedProxyMaskingHarmonised:
             .build()
         )
         assert "alice-operator" not in repr(options)
-        assert "proxy.example.com" in repr(options)
+        assert "'http://***@proxy.example.com:3128'" in repr(options)

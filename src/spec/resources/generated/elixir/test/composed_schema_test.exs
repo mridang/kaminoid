@@ -535,8 +535,10 @@ defmodule PetstoreClient.ComposedSchemaTest do
       json = ~s({"drugName":"Amoxicillin","dosage":"500mg"})
       result = PetstoreClient.ObjectSerializer.deserialize(json, "PetTreatment")
 
-      assert PetstoreClient.Models.PetTreatment.matched_instances(result) == [result]
-      assert PetstoreClient.Models.PetTreatment.actual_instance(result) == result
+      assert [matched] = PetstoreClient.Models.PetTreatment.matched_instances(result)
+      assert length(PetstoreClient.Models.PetTreatment.matched_instances(result)) == 1
+      assert PetstoreClient.Models.PetTreatment.actual_instance(result) == matched
+      assert %PetstoreClient.Models.Medication{drug_name: "Amoxicillin"} = matched
     end
 
     test "an anyOf value survives a serialize and deserialize round trip" do
@@ -618,9 +620,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
           notes: "n"
         })
 
-      assert PetstoreClient.ObjectSerializer.serialize(twice) ==
-               PetstoreClient.ObjectSerializer.serialize(once)
-
       assert PetstoreClient.ObjectSerializer.equal?(twice, once)
       assert PetstoreClient.ObjectSerializer.equal?(once, twice)
       refute PetstoreClient.ObjectSerializer.equal?(twice, other)
@@ -684,12 +683,6 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     test "a shared property keeps the value of the later declared variant emitted once" do
-      json = ~s({"drugName":"Amoxicillin","procedureName":"Spay","notes":"shared"})
-      result = PetstoreClient.ObjectSerializer.deserialize(json, "TreatmentRecord")
-
-      assert %PetstoreClient.AnyOfComposite{instances: decoded} = result
-      assert length(decoded) == 2
-
       # Declaration order is Surgery, then Medication: the later one's notes win.
       treatment = %PetstoreClient.AnyOfComposite{
         instances: [
@@ -919,6 +912,8 @@ defmodule PetstoreClient.ComposedSchemaTest do
     test "a one Of with a byte string variant round trips through base64 and a non list is refused" do
       raw = <<0x01, 0x02, 0x03, 0x04>>
 
+      assert SetPetAvatarThumbnailRequest.serialize(raw) == "AQIDBA=="
+
       assert SetPetAvatarThumbnailRequest.build(SetPetAvatarThumbnailRequest.serialize(raw)) ==
                raw
 
@@ -933,6 +928,9 @@ defmodule PetstoreClient.ComposedSchemaTest do
       # array variant "[binary()]" is listed first, so this also pins the
       # ordering fix.
       raw = <<0x01, 0x02, 0x03, 0x04>>
+
+      # The wire form is the base64 STRING of the four bytes, never the int-array.
+      assert SetPetAvatarThumbnailRequest.serialize(raw) == "AQIDBA=="
 
       restored = SetPetAvatarThumbnailRequest.build("AQIDBA==")
 

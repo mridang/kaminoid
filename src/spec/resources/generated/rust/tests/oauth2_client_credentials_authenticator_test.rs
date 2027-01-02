@@ -219,9 +219,12 @@ async fn token_fetch_error_is_surfaced_not_swallowed() {
     auth.set_api_client(client.clone());
 
     let result = auth.try_auth_headers().await;
+    let err = result
+        .expect_err("a non-2xx token response must surface as an error, not an empty header map");
     assert!(
-        result.is_err(),
-        "a non-2xx token response must surface as an error, not an empty header map"
+        err.downcast_ref::<petstore::errors::oauth2_server_exception::OAuth2ServerException>()
+            .is_some(),
+        "the token error must be an OAuth2ServerException, got: {err}"
     );
 }
 
@@ -339,11 +342,19 @@ async fn invalidate_access_token_drops_the_cached_token_so_the_next_call_fetches
     auth.set_api_client(client.clone());
 
     let first = auth.try_auth_headers().await.expect("should succeed");
+    let cached = auth.try_auth_headers().await.expect("should succeed");
+    assert_eq!(
+        1,
+        client.responses.lock().unwrap().len(),
+        "the cached token must be served without a second token request"
+    );
     auth.invalidate_access_token().await;
     let second = auth.try_auth_headers().await.expect("should succeed");
 
     assert_eq!("Bearer tok1", first.get("Authorization").unwrap());
+    assert_eq!("Bearer tok1", cached.get("Authorization").unwrap());
     assert_eq!("Bearer tok2", second.get("Authorization").unwrap());
+    assert!(client.responses.lock().unwrap().is_empty());
 }
 
 /// The request body keeps `-._~` and the alphanumerics literal and

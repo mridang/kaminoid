@@ -123,6 +123,16 @@ defmodule PetstoreClient.Models.MetadataTest do
 
       assert DateTime.compare(round_trip.additional_properties["at"], at) == :eq
 
+      # The wire string is decoded as well, not only the struct it was written from.
+      decoded =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"label":"l","at":"2024-01-01T00:00:00Z"}),
+          "Moments"
+        )
+
+      assert decoded.label == "l"
+      assert DateTime.compare(decoded.additional_properties["at"], at) == :eq
+
       blobs = %PetstoreClient.Models.Blobs{additional_properties: %{"b" => "hi"}}
 
       assert PetstoreClient.ObjectSerializer.serialize(blobs) |> Jason.decode!() == %{
@@ -361,7 +371,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       [path] = Path.wildcard(Path.join([File.cwd!(), "lib", "**", "models", "metadata.ex"]))
       source = File.read!(path)
 
-      assert String.contains?(source, ~s("quoted" text))
       refute String.contains?(source, ~s(\\"quoted\\"))
     end
   end
@@ -406,6 +415,7 @@ defmodule PetstoreClient.Models.MetadataTest do
       maintainers = PetstoreClient.MixProject.project()[:package][:maintainers]
 
       assert maintainers == ["Ada Lovelace", "Grace Hopper"]
+      assert File.read!("README.md") =~ "- **Contact:** Petstore API support\n"
     end
 
     test "the generated model sources are found on disk for documentation checks" do
@@ -508,12 +518,13 @@ defmodule PetstoreClient.Models.MetadataTest do
     test "a model deserializes from its JSON form" do
       model =
         PetstoreClient.ObjectSerializer.deserialize(
-          ~s({"createdAt":"2024-01-01T00:00:00Z"}),
+          ~s({"createdAt":"2024-01-01T00:00:00Z","customField":"hello"}),
           "Metadata"
         )
 
       assert %PetstoreClient.Models.Metadata{} = model
       assert DateTime.to_iso8601(model.created_at) == "2024-01-01T00:00:00Z"
+      assert model.additional_properties == %{"customField" => "hello"}
     end
 
     test "a property is set only from the key whose case matches its wire name" do

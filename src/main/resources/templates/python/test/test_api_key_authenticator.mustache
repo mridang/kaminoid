@@ -197,13 +197,14 @@ class TestApiKeyAuthenticator:
             )
 
     def test_header_location_rejects_a_non_ascii_key(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError) as exc_info:
             ApiKeyAuthenticator(
                 host='https://api.example.com',
                 key_param_name='X-Api-Key',
                 api_key='kéy',
                 location=ApiKeyLocation.HEADER,
             )
+        assert str(exc_info.value) == "API key for header 'X-Api-Key' must contain only printable ASCII characters (RFC 7230 §3.2.6)"
 
     def test_the_string_form_of_an_api_key_authenticator_masks_the_key(self) -> None:
         """The repr masks the API key as ``***`` and never leaks its value."""
@@ -410,6 +411,8 @@ class TestApiKeySchemeWrappers:
 
         assert "topsecret" not in str(auth)
         assert "topsecret" not in repr(auth)
+        assert "***" in str(auth)
+        assert "***" in repr(auth)
 
 
 class TestApiKeyBehaviours:

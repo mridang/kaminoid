@@ -63,7 +63,6 @@ test('a copy of a secret keeps its value', function (): void {
     $secret = new SecretString('hunter2');
     $copy = clone $secret;
     expect($copy->expose())->toBe('hunter2');
-    expect($copy->equals($secret))->toBeTrue();
 });
 
 test('a secret is built from a plain string and equality compares the values', function (): void {

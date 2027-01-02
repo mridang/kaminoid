@@ -431,6 +431,7 @@ mod tests {
     struct Scripted {
         statuses: Mutex<Vec<u16>>,
         fail: bool,
+        sent: Mutex<Vec<HashMap<String, String>>>,
     }
 
     impl ApiClient for Scripted {
@@ -438,7 +439,7 @@ mod tests {
             &self,
             _method: &str,
             _url: &str,
-            _headers: &HashMap<String, String>,
+            headers: &HashMap<String, String>,
             _body: Option<&RequestBody>,
         ) -> std::pin::Pin<
             Box<
@@ -448,6 +449,7 @@ mod tests {
                     + '_,
             >,
         > {
+            self.sent.lock().unwrap().push(headers.clone());
             let outcome = if self.fail {
                 Err(network_error())
             } else {
@@ -501,6 +503,7 @@ mod tests {
             Arc::new(Scripted {
                 statuses: Mutex::new(statuses),
                 fail,
+                sent: Mutex::new(Vec::new()),
             }),
             config,
             None,
@@ -544,6 +547,10 @@ mod tests {
             assert_eq!(
                 Some(&status.to_string()),
                 attributes(span).get("error.type")
+            );
+            assert_eq!(
+                Some(&status.to_string()),
+                attributes(span).get("http.response.status_code")
             );
             assert_eq!(
                 opentelemetry::trace::Status::error(""),
@@ -736,12 +743,26 @@ mod tests {
     #[tokio::test]
     async fn a_call_retried_by_the_transport_records_one_span_and_one_count() {
         let h = harness();
+        let transport = Arc::new(Scripted {
+            statuses: Mutex::new(vec![503, 200]),
+            fail: false,
+            sent: Mutex::new(Vec::new()),
+        });
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .default_header("Authorization", "Bearer topsecret")
+            .call_hook(h.hook.clone())
+            .build();
 
-        api(&h, vec![503, 200], false)
+        BaseApi::new(transport.clone(), config, None)
             .invoke_api(params())
             .await
             .expect("the retry succeeds");
 
+        assert!(
+            transport.statuses.lock().unwrap().is_empty(),
+            "the transport was not asked twice"
+        );
         assert_eq!(1, finished(&h).len());
         let counts: Vec<_> = points(&h)
             .into_iter()
@@ -919,13 +940,23 @@ mod tests {
         let client = Arc::new(Scripted {
             statuses: Mutex::new(vec![200]),
             fail: false,
+            sent: Mutex::new(Vec::new()),
         });
-        let base = BaseApi::new(client, config, None);
+        let base = BaseApi::new(client.clone(), config, None);
 
         let response = base.invoke_api(params()).await.expect("the call succeeds");
 
         assert_eq!(200, response.status_code());
         assert!(finished(&h).is_empty());
+        let sent = client.sent.lock().unwrap();
+        assert_eq!(1, sent.len(), "the call is sent exactly once");
+        assert!(
+            !sent[0]
+                .keys()
+                .any(|k| k.eq_ignore_ascii_case("traceparent")),
+            "no provider means no traceparent on the wire: {:?}",
+            sent[0]
+        );
     }
 
     #[tokio::test]
@@ -969,8 +1000,21 @@ mod tests {
             .await
             .expect("success");
 
-        let mut values: Vec<String> = attributes(&finished(&h)[0]).into_values().collect();
+        let expected_keys = vec![
+            "http.request.method",
+            "http.response.status_code",
+            "server.address",
+            "url.template",
+        ];
+        let span_attributes = attributes(&finished(&h)[0]);
+        let mut span_keys: Vec<&str> = span_attributes.keys().map(String::as_str).collect();
+        span_keys.sort();
+        assert_eq!(expected_keys, span_keys);
+        let mut values: Vec<String> = span_attributes.into_values().collect();
         for point in points(&h) {
+            let mut point_keys: Vec<&str> = point.attributes.keys().map(String::as_str).collect();
+            point_keys.sort();
+            assert_eq!(expected_keys, point_keys, "{}", point.name);
             values.extend(point.attributes.into_values());
         }
         assert!(!values.is_empty());

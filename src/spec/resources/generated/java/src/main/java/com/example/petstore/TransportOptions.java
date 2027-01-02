@@ -670,7 +670,7 @@ public final class TransportOptions {
      * @return the URL with its userinfo masked and without its query string and fragment
      */
     private static String redactUserInfo(String url) {
-      return url.replaceFirst("^([A-Za-z][A-Za-z0-9+.\\-]*://)[^/?#]*@", "$1***@")
+      return url.replaceFirst("^((?:[A-Za-z][A-Za-z0-9+.\\-]*://)?)[^/?#]*@", "$1***@")
           .replaceFirst("(?s)[?#].*$", "");
     }
 

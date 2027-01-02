@@ -1171,6 +1171,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
                params
              ) == "forever"
 
+      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+               manager,
+               token_url,
+               params
+             ) == "forever"
+
+      assert FakeApiClient.call_count(fake_client) == 1
+
       expiry = Agent.get(manager, & &1.token_expiry)
       assert expiry <= before + 31_536_000 * 1000 + 5_000
       assert expiry > before + 31_536_000 * 1000 - 120_000
@@ -1807,6 +1815,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
         })
       end
 
+      assert FakeApiClient.call_count(fake_client) == 2
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.refresh_token(manager) == "ref1"
 
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
@@ -2401,7 +2410,9 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     end
 
     test "stopping a token manager twice is a no op and a later token request fails with a typed error" do
+      counting_client = CountingApiClient.new()
       {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
+      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, counting_client)
 
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.stop(manager) == :ok
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.stop(manager) == :ok
@@ -2416,6 +2427,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
         end
 
       assert err.message == "The token manager has been stopped."
+      assert CountingApiClient.call_count(counting_client) == 0
     end
 
     test "invalidating the token before any exchange raises nothing and sends no request" do
@@ -2873,7 +2885,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
         end)
         |> Enum.map(&Task.await(&1, 5_000))
 
-      assert Enum.count(results, &match?({:raised, _}, &1)) == 1
+      assert [{:raised, error}] = Enum.filter(results, &match?({:raised, _}, &1))
+      assert Exception.message(error) == "the disk is full"
       assert Enum.count(results, &match?({:ok, "shared-tok"}, &1)) == 9
       assert CountingApiClient.call_count(counting_client) == 1
     end
@@ -2991,12 +3004,12 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       cases = [
         {-1, 0, 5},
         {-0.5, 0, 5},
+        {-1.5, 0, 5},
         {"-1", 0, 5},
         {"3600.", 0, 5},
         {".5", 0, 5},
         {"soon", 0, 5},
-        {"3600.5", 3600, 3600},
-        {"3600", 3600, 3600}
+        {true, 0, 5}
       ]
 
       for {value, lifetime, interval} <- cases do
@@ -3128,10 +3141,16 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
 
       {auth, pauses} = device_authenticator(fake_client)
 
-      assert_raise PetstoreClient.Errors.OAuth2TokenException, fn ->
-        OAuth2DeviceAuthorizationAuthenticator.poll_for_token(auth, device_authorization(12, 5))
-      end
+      assert_raise PetstoreClient.Errors.OAuth2TokenException,
+                   "Device authorization expired before the user approved it",
+                   fn ->
+                     OAuth2DeviceAuthorizationAuthenticator.poll_for_token(
+                       auth,
+                       device_authorization(12, 5)
+                     )
+                   end
 
+      assert FakeApiClient.call_count(fake_client) == 2
       assert pauses.() == [5, 5]
     end
 
@@ -3253,11 +3272,20 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       authorization = OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/oauth/device"
 
-      assert URI.decode_query(FakeApiClient.last_body(fake_client))["scope"] ==
-               Enum.join(["pets:read", "pets:write"], " ")
+      assert FakeApiClient.last_body(fake_client) ==
+               URI.encode_query(%{
+                 "client_id" => "wrapper_id",
+                 "scope" => Enum.join(["pets:read", "pets:write"], " ")
+               })
 
       OAuth2DeviceAuthorizationAuthenticator.poll_for_token(auth, authorization)
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/oauth/token"
+
+      assert URI.decode_query(FakeApiClient.last_body(fake_client)) == %{
+               "grant_type" => "urn:ietf:params:oauth:grant-type:device_code",
+               "client_id" => "wrapper_id",
+               "device_code" => "dev-code"
+             }
     end
   end
 

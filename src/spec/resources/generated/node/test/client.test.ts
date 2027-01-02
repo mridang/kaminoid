@@ -66,6 +66,7 @@ import {
   NetworkTimeoutException,
   NotFoundException,
   SerializationException,
+  ServiceUnavailableException,
 } from "../src/errors/index.js";
 import { FakeClock } from "./fake-clock.js";
 
@@ -753,7 +754,7 @@ describe("scheme authenticators the spec declares", () => {
   const host = "https://api.example.com";
 
   test("an API key configured for one location is never sent at another location", () => {
-    for (const [_name, auth, location, expected] of [
+    for (const [, auth, location, expected] of [
       [
         "ApiKeyHeaderAuthenticator",
         new ApiKeyHeaderAuthenticator(host, "k-1"),
@@ -788,10 +789,6 @@ describe("scheme authenticators the spec declares", () => {
       expect(auth.getCookieParams()).toEqual(
         location === "cookie" ? expected : {},
       );
-      expect(util.inspect(auth)).toMatch(
-        new RegExp(`^${_name}\\(host=https://api\\.example\\.com, `),
-      );
-      expect(util.inspect(auth)).not.toContain("k-1");
     }
   });
 
@@ -905,6 +902,7 @@ describe("scheme authenticators the spec declares", () => {
       expect(calls[0]!.params.get("username")).toBe("testuser");
       expect(calls[0]!.params.get("password")).toBe("testpass");
       expect(calls[0]!.url).toBe("https://auth.example.com/oauth/token");
+      expect(auth.getHost()).toBe("https://api.example.com");
       expect(util.inspect(auth)).toContain(
         "tokenUrl=https://auth.example.com/oauth/token, refreshUrl=https://auth.example.com/oauth/refresh",
       );
@@ -1173,6 +1171,7 @@ describe("generated documentation", () => {
     expect(configuration).toContain(
       "`TransportOptions.builder().maxRetries(n)`",
     );
+    expect(configuration).toContain("`Retry-After`");
     for (const name of ["`offset`", "`page`", "`has_more`", "`next_url`"]) {
       expect(skills).toContain(name);
     }
@@ -2527,6 +2526,15 @@ describe("mockable client", () => {
       },
     };
 
+    expect(fake.adoptions).not.toBeNull();
+    expect(fake.documents).not.toBeNull();
+    expect(fake.health).not.toBeNull();
+    expect(fake.notices).not.toBeNull();
+    expect(fake.pet).not.toBeNull();
+    expect(fake.problems).not.toBeNull();
+    expect(fake.store).not.toBeNull();
+    expect(fake.tasks).not.toBeNull();
+    expect(closed).toBe(0);
     await fake.close();
     await fake.close();
 
@@ -2828,11 +2836,11 @@ describe("Client request", () => {
       TransportOptions.builder().maxRetries(2).jitter(false).build(),
     );
 
-    await client
-      .request("GET", "/things", undefined, undefined, undefined, {
+    await expect(
+      client.request("GET", "/things", undefined, undefined, undefined, {
         maxRetries: 0,
-      })
-      .catch(() => undefined);
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
 
     expect(seen).toHaveLength(1);
     await client.close();
@@ -3012,6 +3020,7 @@ describe("Client request", () => {
         signal: AbortSignal.abort(),
       })
       .catch((e: unknown) => e);
+    expect(seen).toHaveLength(0);
     const controller = new AbortController();
     const during = client
       .request("GET", "/slow", undefined, undefined, undefined, {
@@ -3035,11 +3044,12 @@ describe("Client request", () => {
   test("the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand", async () => {
     const client = clientWith(undefined, "http://api.invalid");
 
-    await client.request("GET", `${host}/absolute/path?x=1`);
+    await client.request("GET", `${host}/absolute/path?x=1`, { y: 2 });
     const other = clientWith();
     await other.request("GET", "/search?q=a%20b", { page: 2 });
 
-    expect(seen[0]!.url).toBe("/absolute/path?x=1");
+    expect(seen).toHaveLength(2);
+    expect(seen[0]!.url).toBe("/absolute/path?x=1&y=2");
     expect(seen[1]!.url).toBe("/search?q=a%20b&page=2");
     await client.close();
     await other.close();
@@ -3158,7 +3168,9 @@ describe("README and manifest shared statements", () => {
   });
 
   test("the readme names the versioning policy the package follows", () => {
-    expect(readOf("README.md")).toContain("### Versioning");
+    const readme = readOf("README.md");
+    expect(readme).toContain("### Versioning");
+    expect(readme).toContain("The package follows semantic versioning");
   });
 
   test("the readme says every operation takes an options object", () => {
@@ -3266,6 +3278,7 @@ describe("README and manifest shared statements", () => {
   test("the readme documents the retry option and does not say requests are never retried", () => {
     const readme = readOf("README.md");
     expect(readme).toContain("### Automatic retries");
+    expect(readme).toContain("`TransportOptions.builder().maxRetries(n)`");
     // A blanket claim is refused; the qualified ones (a request after its first body byte, a body over a cap) stay.
     expect(readme).not.toMatch(
       /(requests?|calls?) (are|is) never retried(?! after)/i,

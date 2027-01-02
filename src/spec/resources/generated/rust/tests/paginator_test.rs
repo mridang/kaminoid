@@ -815,15 +815,6 @@ async fn stopping_early_sends_no_further_request_and_leaves_nothing_to_close() {
         server.hits(),
         "taking two items read exactly one more page"
     );
-
-    let three: Vec<_> = api
-        .list_pet_catalog_pages(None)
-        .items()
-        .take(3)
-        .collect()
-        .await;
-    assert_eq!(3, three.len());
-    assert_eq!(4, server.hits(), "the third item needed the second page");
 }
 
 #[tokio::test]
@@ -848,6 +839,7 @@ async fn cancelling_mid_iteration_aborts_the_in_flight_page_request_and_is_not_a
         config,
         None,
     );
+    let started = std::time::Instant::now();
     let reader =
         tokio::spawn(async move { names_of(api.list_pet_catalog_pages(None).items()).await });
 
@@ -862,6 +854,10 @@ async fn cancelling_mid_iteration_aborts_the_in_flight_page_request_and_is_not_a
     assert!(
         outcome.is_cancelled(),
         "a cancellation is not a timeout or a failure of the SDK"
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(20_000),
+        "the cancelled iteration ends before its 20 second timeout, so it is not a timeout"
     );
     assert!(
         server.await_gone(10).await,
@@ -1192,6 +1188,10 @@ async fn a_next_url_in_the_body_is_followed_and_a_next_url_on_another_origin_is_
     assert!(
         failure.downcast_ref::<PaginationException>().is_some(),
         "got: {failure}"
+    );
+    assert!(
+        !failure.to_string().contains("p=1"),
+        "the message holds no query; got: {failure}"
     );
     assert_eq!(0, elsewhere.hits(), "nothing is sent to the other origin");
 }

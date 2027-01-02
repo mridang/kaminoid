@@ -85,6 +85,9 @@ class StoreApiTest {
                 .map(method -> method.getParameterTypes()[0]))
         .isNotEmpty()
         .containsOnly(java.util.UUID.class);
+    // Java refuses the text where the UUID is parsed, before any operation can be called.
+    assertThatThrownBy(() -> java.util.UUID.fromString(String.join("-", "not", "a", "uuid")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -180,9 +183,12 @@ class StoreApiTest {
   @DisplayName("a call with an order sends the order as a json body")
   void callWithAnOrderSendsTheOrderAsAJsonBody() throws Exception {
     Object[] capturedBody = new Object[] {"unset"};
+    java.util.concurrent.atomic.AtomicReference<Map<String, String>> capturedHeaders =
+        new java.util.concurrent.atomic.AtomicReference<>(Map.of());
     ApiClient recording =
         (method, url, headers, body) -> {
           capturedBody[0] = body;
+          capturedHeaders.set(headers);
           return new ApiHttpResponse(
               200,
               "{\"id\":1}",
@@ -203,7 +209,9 @@ class StoreApiTest {
 
     mockedApi.placeOrder(order);
 
-    assertThat(String.valueOf(capturedBody[0])).contains("\"petId\":12345");
+    String sent = String.valueOf(capturedBody[0]);
+    assertThat(sent).startsWith("{").contains("\"petId\":12345");
+    assertThat(capturedHeaders.get().get("Content-Type")).isEqualTo("application/json");
   }
 
   @Test
@@ -387,12 +395,16 @@ class StoreApiTest {
     StoreApi mockedApi =
         new StoreApi(recording, Configuration.builder().baseUrl("http://localhost").build());
 
-    mockedApi.getBySwatch(
-        Swatch.RED,
-        new GetBySwatchOptions().querySwatch(Swatch.GREEN).preferredSwatch(Swatch.BLUE));
+    Category result =
+        mockedApi.getBySwatch(
+            Swatch.RED,
+            new GetBySwatchOptions().querySwatch(Swatch.GREEN).preferredSwatch(Swatch.BLUE));
 
     assertThat(capturedUrl[0]).isEqualTo("http://localhost/store/by-swatch/red?querySwatch=green");
     assertThat(capturedHeaders).containsEntry("Preferred-Swatch", "blue");
+    assertThat(result).isNotNull();
+    assertThat(result.id).isEqualTo(1L);
+    assertThat(result.name).isEqualTo("x");
   }
 
   @Test
@@ -548,11 +560,11 @@ class StoreApiTest {
   @Test
   @DisplayName("test get defaults applies the schema defaults to missing fields")
   void testTestGetDefaultsAppliesTheSchemaDefaultsToMissingFields() throws Exception {
-    StoreApi mockApi = newStoreApiForMock(200, "application/json", "{\"retries\":5}");
+    StoreApi mockApi = newStoreApiForMock(200, "application/json", "{}");
 
     Defaults defaults = mockApi.getDefaults();
 
-    assertThat(defaults.retries).isEqualTo(5);
+    assertThat(defaults.retries).isEqualTo(3);
     assertThat(defaults.mode).isEqualTo(Defaults.ModeEnum.MEDIUM);
     assertThat(defaults.label).isEqualTo("untitled");
   }
@@ -798,6 +810,7 @@ class StoreApiTest {
         .isInstanceOf(com.example.petstore.models.ReservationReceipt.class);
     assertThat(created.isReservationReceipt()).isTrue();
     assertThat(created.asReservation()).isEmpty();
+    assertThat(created.asReservationReceipt().orElseThrow().receiptCode).isEqualTo("rcpt-1");
   }
 
   @Test
@@ -1055,7 +1068,7 @@ class StoreApiTest {
         .isInstanceOfSatisfying(
             com.example.petstore.errors.ApiException.class,
             err -> {
-              assertThat(err.getRequestPath()).startsWith("/v1/");
+              assertThat(err.getRequestPath()).isEqualTo("/v1/store/inventory");
               assertThat(err.getRequestPath()).doesNotContain("?");
             });
   }

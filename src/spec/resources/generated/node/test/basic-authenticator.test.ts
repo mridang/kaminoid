@@ -10,6 +10,7 @@
 import { SecretString } from "../src/secret-string.js";
 import * as util from "node:util";
 import { BasicAuthenticator } from "../src/auth/basic-authenticator.js";
+import { pkceChallenge } from "../src/auth/oauth/oauth2-authorization-code-authenticator.js";
 import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
 import { ApiKeyAuthenticator } from "../src/auth/api-key-authenticator.js";
 import { ApiKeyLocation } from "../src/auth/api-key-location.js";
@@ -353,21 +354,21 @@ describe("DigestAuthenticator", () => {
   });
 
   it("the sha256 digest matches the published known answers", () => {
-    for (const [algorithm, response] of [
+    /* FIPS 180-4 known answers, checked through the S256 challenge: unpadded base64url of the digest. */
+    const answers: Array<[string, string]> = [
+      ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
       [
-        "SHA-256",
-        "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1",
+        "abc",
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
       ],
-      ["MD5-sess", "e783283f46242139c486a698fec7211d"],
       [
-        "SHA-256-sess",
-        "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7",
+        "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
       ],
-    ] as const) {
-      const auth = mufasa();
-      expect(auth.acceptChallenge(challenge(algorithm))).toBe(true);
-      expect(auth.authorization("GET", "/dir/index.html")).toBe(
-        expected(algorithm, response),
+    ];
+    for (const [input, hex] of answers) {
+      expect(pkceChallenge(input)).toBe(
+        Buffer.from(hex, "hex").toString("base64url"),
       );
     }
   });

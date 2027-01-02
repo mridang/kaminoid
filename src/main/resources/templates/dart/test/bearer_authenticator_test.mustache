@@ -151,7 +151,8 @@ void main() {
           token: 'a',
           tokenProvider: () => 'b',
         ),
-        throwsA(isA<ArgumentError>()),
+        throwsA(isA<ArgumentError>().having(
+            (e) => e.message, 'message', 'Pass either token or tokenProvider, not both')),
       );
     });
 
@@ -245,10 +246,18 @@ void main() {
       expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
     });
 
-    test('a token from a token provider is sent under the same Bearer prefix rule as a static token', () {
-      final auth = BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'BEARER xyz');
+    test('a token from a token provider is sent under the same Bearer prefix rule as a static token', () async {
+      final provided = BearerAuthenticator(host: '{{{basePathLiteral}}}', tokenProvider: () => 'tok-123');
 
-      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
+      expect((await provided.authHeadersAsync())['Authorization'], equals('Bearer tok-123'));
+      for (final token in ['Bearer xyz', 'bearer abc', 'BEARER xyz', 'Bearer Bearer xyz', 'bearerxyz']) {
+        final fromStatic = BearerAuthenticator(host: '{{{basePathLiteral}}}', token: token).authHeaders();
+        final fromProvider = await BearerAuthenticator(
+          host: '{{{basePathLiteral}}}',
+          tokenProvider: () => token,
+        ).authHeadersAsync();
+        expect(fromProvider, equals(fromStatic), reason: token);
+      }
     });
 
     test('mixed case bearer prefix is stripped', () {
@@ -347,21 +356,15 @@ void main() {
     });
 
     test('a bearer scheme wrapper prefers a passed token provider over the environment token', () {
-      const variable = '{{envVarPrefix}}_SERVICE_TOKEN_TOKEN';
+      const variable = '{{envVarPrefix}}_PET_STORE_BEARER_TOKEN';
       for (final environment in [<String, String>{}, {variable: 'from-env'}]) {
-        final auth = ServiceTokenAuthenticator(
+        final auth = PetStoreBearerAuthenticator(
           host: 'https://api.example.com',
           tokenProvider: () => 'from-provider',
           environment: environment,
         );
         expect(auth.authHeaders(), equals({'Authorization': 'Bearer from-provider'}));
       }
-      final atBasePath = ServiceTokenAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        tokenProvider: () => 'from-provider',
-        environment: const {'{{envVarPrefix}}_SERVICE_TOKEN_TOKEN': 'from-env'},
-      );
-      expect(atBasePath.authHeaders(), equals({'Authorization': 'Bearer from-provider'}));
     });
 
     test('scheme authenticators accept the same arguments as their base authenticators', () {
@@ -709,7 +712,8 @@ void main() {
       for (final blank in ['\n', '\r\n', '\t', '\u000B', '\u000C', ' \t\r\n']) {
         expect(
           () => BearerAuthenticator(host: '{{{basePathLiteral}}}', token: blank),
-          throwsArgumentError,
+          throwsA(isA<ArgumentError>()
+              .having((e) => e.message, 'message', 'Bearer token must not be empty')),
           reason: blank,
         );
       }

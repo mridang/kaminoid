@@ -59,7 +59,9 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   @Test("a client can be built with an authenticator alone")
   func testAClientCanBeBuiltWithAnAuthenticatorAlone() throws {
-    _ = try Client(authenticator: authenticator)
+    let client = try Client(authenticator: authenticator)
+    defer { client.close() }
+    #expect(client.adoptions.config.baseURL == authenticator.host())
   }
 
   @Test("a client can be built with an authenticator and null transport options")
@@ -111,9 +113,11 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     let client = try schemeClient(host: host)
     defer { client.close() }
 
-    _ = try? await client.store.getInventory()
+    let pet = try await client.pet.getPetById(petId: 1)
 
-    #expect(!server.requests.isEmpty)
+    #expect(pet.name == "x")
+    #expect(server.requests.count == 1)
+    #expect(server.requests.map(\.target) == ["/pet/1"])
   }
 
   /* Closing the client cancels the streams that are open: the next read of each throws the closed-client error, and new calls are refused. */
@@ -247,6 +251,18 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     _ = try Client.withToken(host: "/api/v3", accessToken: "abc.def-123")
     _ = try Client.withToken(
       host: "/api/v3", accessToken: "abc", transportOptions: try TransportOptionsBuilder().build())
+    for host in [String?.none, ""] {
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try Client.fromEnvironment(
+          host: host, token: "abc", tokenProvider: nil, transportOptions: nil, environment: [:])
+      }
+      guard case .invalidArgument? = error else {
+        Issue.record(
+          "expected ConfigurationException.invalidArgument for a missing host, got \(String(describing: error))"
+        )
+        return
+      }
+    }
     for token in ["", "   ", "tok\r\nInjected: yes"] {
       let error = #expect(throws: ConfigurationException.self) {
         _ = try Client.withToken(host: "/api/v3", accessToken: token)
@@ -1166,172 +1182,236 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
   @Test("a scheme authenticator fails at construction naming its variable when it is empty")
   func testPetStoreBasicAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'username': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try PetStoreBasicAuthenticator(
-        host: "https://api.example.com", username: nil, password: nil,
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "",
-        ])
+    for (field, name) in [
+      ("username", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"),
+      ("password", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"),
+    ] {
+      var environment = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "filled",
+      ]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try PetStoreBasicAuthenticator(
+          host: "https://api.example.com", username: nil, password: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test(
     "an empty environment variable for the admin basic scheme counts as unset and fails naming it")
   func testAdminBasicAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'username': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try AdminBasicAuthenticator(
-        host: "https://api.example.com", username: nil, password: nil,
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD": "",
-        ])
+    for (field, name) in [
+      ("username", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME"),
+      ("password", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD"),
+    ] {
+      var environment = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD": "filled",
+      ]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try AdminBasicAuthenticator(
+          host: "https://api.example.com", username: nil, password: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("every bearer scheme counts an empty environment variable as unset and fails naming it")
   func testPetStoreBearerAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try PetStoreBearerAuthenticator(
-        host: "https://api.example.com", token: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": ""])
+    for (field, name) in [("token", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN")] {
+      var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "filled"]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try PetStoreBearerAuthenticator(
+          host: "https://api.example.com", token: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test(
     "an empty environment variable for a second bearer scheme counts as unset and fails naming it")
   func testServiceTokenAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try ServiceTokenAuthenticator(
-        host: "https://api.example.com", token: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN": ""])
+    for (field, name) in [("token", "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN")] {
+      var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN": "filled"]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try ServiceTokenAuthenticator(
+          host: "https://api.example.com", token: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("the api key header scheme treats an empty variable as unset and names it")
   func testApiKeyHeaderAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try ApiKeyHeaderAuthenticator(
-        host: "https://api.example.com", apiKey: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY": ""])
+    for (field, name) in [("apiKey", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY")] {
+      var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY": "filled"]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try ApiKeyHeaderAuthenticator(
+          host: "https://api.example.com", apiKey: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("the internal api key scheme treats an empty variable as unset and names it")
   func testInternalApiKeyAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try InternalApiKeyAuthenticator(
-        host: "https://api.example.com", apiKey: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY": ""])
+    for (field, name) in [("apiKey", "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY")] {
+      var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY": "filled"]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try InternalApiKeyAuthenticator(
+          host: "https://api.example.com", apiKey: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("an empty environment variable for the api key query scheme counts as unset")
   func testApiKeyQueryAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try ApiKeyQueryAuthenticator(
-        host: "https://api.example.com", apiKey: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY": ""])
+    for (field, name) in [("apiKey", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY")] {
+      var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY": "filled"]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try ApiKeyQueryAuthenticator(
+          host: "https://api.example.com", apiKey: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("an empty session cookie variable counts as unset and fails naming it")
   func testSessionCookieAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try SessionCookieAuthenticator(
-        host: "https://api.example.com", apiKey: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY": ""])
+    for (field, name) in [("apiKey", "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY")] {
+      var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY": "filled"]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try SessionCookieAuthenticator(
+          host: "https://api.example.com", apiKey: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test(
     "an empty environment variable for the client credentials scheme counts as unset and fails naming it"
   )
   func testMachineAuthClientCredentialsAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try MachineAuthClientCredentialsAuthenticator(
-        host: "https://api.example.com", clientId: nil, clientSecret: nil,
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET": "",
-        ])
+    for (field, name) in [
+      ("clientId", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID"),
+      ("clientSecret", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET"),
+    ] {
+      var environment = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET": "filled",
+      ]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try MachineAuthClientCredentialsAuthenticator(
+          host: "https://api.example.com", clientId: nil, clientSecret: nil,
+          environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("an empty password scheme variable counts as unset and fails naming it")
   func testLegacyAuthPasswordAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try LegacyAuthPasswordAuthenticator(
-        host: "https://api.example.com", clientId: nil, clientSecret: nil, username: nil,
-        password: nil,
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD": "",
-        ])
+    for (field, name) in [
+      ("clientId", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID"),
+      ("clientSecret", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET"),
+      ("username", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME"),
+      ("password", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD"),
+    ] {
+      var environment = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD": "filled",
+      ]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try LegacyAuthPasswordAuthenticator(
+          host: "https://api.example.com", clientId: nil, clientSecret: nil, username: nil,
+          password: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("an empty authorization code environment variable counts as unset and fails naming it")
   func testUserAuthAuthorizationCodeAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try UserAuthAuthorizationCodeAuthenticator(
-        host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI": "",
-        ])
+    for (field, name) in [
+      ("clientId", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID"),
+      ("clientSecret", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET"),
+      ("redirectUri", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI"),
+    ] {
+      var environment = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI": "filled",
+      ]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try UserAuthAuthorizationCodeAuthenticator(
+          host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+          environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("every implicit scheme counts an empty environment variable as unset and fails naming it")
   func testBrowserAuthImplicitAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try BrowserAuthImplicitAuthenticator(
-        host: "https://api.example.com", clientId: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID": ""])
+    for (field, name) in [("clientId", "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID")] {
+      var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID": "filled"]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try BrowserAuthImplicitAuthenticator(
+          host: "https://api.example.com", clientId: nil, environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   @Test("an empty sso auth credential variable makes construction fail and the error names it")
   func testSsoAuthAuthenticatorTreatsAnEmptyVariableAsUnset() {
-    let missing = ConfigurationException.invalidArgument(
-      "Missing the credential 'clientId': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID environment variable"
-    )
-    #expect(throws: missing) {
-      _ = try SsoAuthAuthenticator(
-        host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET": "",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI": "",
-        ])
+    for (field, name) in [
+      ("clientId", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID"),
+      ("clientSecret", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET"),
+      ("redirectUri", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI"),
+    ] {
+      var environment = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET": "filled",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI": "filled",
+      ]
+      environment[name] = ""
+      let error = #expect(throws: ConfigurationException.self) {
+        _ = try SsoAuthAuthenticator(
+          host: "https://api.example.com", clientId: nil, clientSecret: nil, redirectUri: nil,
+          environment: environment)
+      }
+      #expect(
+        String(describing: error).contains(name),
+        "an empty \(field) must be named, got: \(String(describing: error))")
     }
   }
   // MARK: - One credential per security scheme (F857)
@@ -1359,14 +1439,16 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     defer { server.stop() }
     let host = server.origin
     let client = try schemeClient(
-      host: host, petStoreBearer: try BearerAuthenticator(host: host, token: "scheme-token"))
+      host: host,
+      petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"),
+      apiKeyHeader: try ApiKeyHeaderAuthenticator(host: host, apiKey: "key-token"))
     defer { client.close() }
 
-    _ = try await client.pet.getPetById(petId: 1)
+    _ = try await client.pet.addPet(pet: Pet(name: "Fido", photoUrls: []))
 
     let request = try #require(server.requests.last)
-    #expect(request.target == "/pet/1")
-    #expect(request.header("Authorization") == "Bearer scheme-token")
+    #expect(request.header("X-API-Key") == "key-token")
+    #expect(request.header("Authorization") == nil)
   }
 
   @Test("each operation sends the credential of its own scheme")
@@ -1374,14 +1456,25 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     let server = try itemServer()
     defer { server.stop() }
     let host = server.origin
-    let client = try schemeClient(
-      host: host, petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"))
+    let transport = try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
+      .build()
+    let client = try Client(
+      host: host,
+      petStoreBasic: try PetStoreBasicAuthenticator(host: host, username: "user", password: "pass"),
+      petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"),
+      apiKeyHeader: try ApiKeyHeaderAuthenticator(host: host, apiKey: "key-token"),
+      transportOptions: transport)
     defer { client.close() }
 
     _ = try await client.pet.addPet(pet: Pet(name: "Fido", photoUrls: []))
+    var request = try #require(server.requests.last)
+    #expect(request.header("X-API-Key") == "key-token")
+    #expect(request.header("Authorization") == nil)
 
-    let request = try #require(server.requests.last)
-    #expect(request.header("Authorization") == "Bearer bearer-token")
+    _ = try? await client.pet.downloadPetDocument(petId: 1, documentId: 2)
+    request = try #require(server.requests.last)
+    #expect(request.header("Authorization") == "Basic dXNlcjpwYXNz")
+    #expect(request.header("X-API-Key") == nil)
   }
 
   @Test("every generated scheme authenticator can be loaded from the package")
@@ -1428,19 +1521,44 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   @Test("a cancel signal set on the client or on a call cancels the same in flight request")
-  func testACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws {
+  func testACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() async throws {
+    let server = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 200, delay: 5) }
+    defer { server.stop() }
+
     let cancellation = CancellationToken()
     let transport = try TransportOptionsBuilder().cancellationToken(cancellation).build()
-    let authenticator = try BearerAuthenticator(
-      host: "https://api.example.com", token: "test-token")
-
+    let authenticator = try BearerAuthenticator(host: server.origin, token: "test-token")
     let client = try Client(
-      host: "https://api.example.com", petStoreBearer: authenticator, transportOptions: transport)
+      host: server.origin, petStoreBearer: authenticator, transportOptions: transport)
+    defer { client.close() }
+    let onTheClient = _Concurrency.Task { try await client.request(method: "GET", path: "/slow") }
+    let deadline = Date().addingTimeInterval(10)
+    while server.requests.isEmpty && Date() < deadline {
+      try await _Concurrency.Task.sleep(nanoseconds: 20_000_000)
+    }
+    cancellation.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await onTheClient.value
+    }
+    #expect(server.requests.count == 1)
 
-    _ = try Client.withToken(
-      host: "https://api.example.com", accessToken: "test-token", transportOptions: transport)
-    _ = try Client.withAuthenticator(authenticator, transportOptions: transport)
-    client.close()
+    let callServer = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 200, delay: 5) }
+    defer { callServer.stop() }
+    let callClient = try Client(
+      host: callServer.origin,
+      petStoreBearer: try BearerAuthenticator(host: callServer.origin, token: "test-token"),
+      transportOptions: try TransportOptionsBuilder().build())
+    defer { callClient.close() }
+    let onTheCall = _Concurrency.Task { try await callClient.request(method: "GET", path: "/slow") }
+    let callDeadline = Date().addingTimeInterval(10)
+    while callServer.requests.isEmpty && Date() < callDeadline {
+      try await _Concurrency.Task.sleep(nanoseconds: 20_000_000)
+    }
+    onTheCall.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await onTheCall.value
+    }
+    #expect(callServer.requests.count == 1)
   }
 
   /* addPet accepts apiKeyHeader first and petStoreBearer second, so a client
@@ -1592,6 +1710,14 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     defer { client.close() }
     #expect(client.pet.schemeAuthenticators.values.contains { ($0 as AnyObject) === held })
     #expect(client.store.schemeAuthenticators.values.contains { ($0 as AnyObject) === held })
+    let fallback = try PetStoreBearerAuthenticator(host: host, token: "default-token")
+    let group = PetApi(
+      apiClient: try DefaultApiClient(transportOptions: try TransportOptionsBuilder().build()),
+      config: ConfigurationBuilder().baseURL(host).build(),
+      authenticator: fallback, schemeAuthenticators: ["petStoreBearer": held])
+    #expect((try #require(group.authenticator)) as AnyObject === fallback)
+    let scheme = try #require(group.schemeAuthenticators["petStoreBearer"])
+    #expect((scheme as AnyObject) === held)
   }
 
   @Test("an injected transport is shared by every api group of a client")
@@ -1799,7 +1925,14 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
       host: "https://example.com", token: "t", callHook: hook)
     for client in [viaToken, viaAuthenticator, viaEnvironment] {
       defer { client.close() }
-      #expect(client.adoptions.config.callHook != nil)
+      #expect((client.adoptions.config.callHook as AnyObject?) === hook)
+      #expect((client.documents.config.callHook as AnyObject?) === hook)
+      #expect((client.health.config.callHook as AnyObject?) === hook)
+      #expect((client.notices.config.callHook as AnyObject?) === hook)
+      #expect((client.pet.config.callHook as AnyObject?) === hook)
+      #expect((client.problems.config.callHook as AnyObject?) === hook)
+      #expect((client.store.config.callHook as AnyObject?) === hook)
+      #expect((client.tasks.config.callHook as AnyObject?) === hook)
     }
   }
 
@@ -1872,6 +2005,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     _ = try await client.request(method: "POST", path: "/y", body: AnyCodable(nil))
     let empty = try #require(server.requests.last)
     #expect(empty.body.isEmpty)
+    #expect(empty.header("Content-Type") == nil)
   }
 
   /* A null inside the body is data, and a string stays a string whatever its key is called. */

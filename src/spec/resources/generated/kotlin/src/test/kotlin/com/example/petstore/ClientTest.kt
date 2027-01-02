@@ -98,14 +98,12 @@ class ClientTest {
     fun aBearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken() {
         // An empty or whitespace-only token would emit a credential-less
         // "Authorization: Bearer " header (fail-open); reject it up front.
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("/api/v3", "")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("/api/v3", "   ")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("/api/v3", "\t")
+        for (token in listOf("", "   ", "\t", "\u000B", "\u000C", " \u000C ", " \t\n\u000B\u000C\r", "\n", "\r", "  \n")) {
+            val ex =
+                assertThrows(IllegalArgumentException::class.java) {
+                    BearerAuthenticator("/api/v3", token)
+                }
+            assertEquals("Bearer token must not be empty", ex.message)
         }
     }
 

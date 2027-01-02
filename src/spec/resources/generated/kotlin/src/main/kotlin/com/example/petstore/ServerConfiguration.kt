@@ -28,7 +28,7 @@ class ServerConfiguration(
     val description: String? = null,
     variables: Map<String, ServerVariable> = emptyMap(),
     /** The name the specification gives this server (OpenAPI 3.2 `name`), or null if it has none. */
-    val name: String? = null,
+    val name: String? = null
 ) {
     private val storedVariables: Map<String, ServerVariable> = variables.toMap()
 
@@ -54,7 +54,7 @@ class ServerConfiguration(
             val enumValues = variable.enumValues
             if (enumValues.isNotEmpty() && value !in enumValues) {
                 throw IllegalArgumentException(
-                    "Invalid value '$value' for server variable '$varName'. Allowed values: $enumValues",
+                    "Invalid value '$value' for server variable '$varName'. Allowed values: $enumValues"
                 )
             }
             resolved[varName] = value
@@ -86,5 +86,5 @@ data class ServerVariable(
     /** Human-readable description of the variable, or null if not specified. */
     val description: String? = null,
     /** The allowed values; an empty list means any value is accepted. */
-    val enumValues: List<String> = emptyList(),
+    val enumValues: List<String> = emptyList()
 )

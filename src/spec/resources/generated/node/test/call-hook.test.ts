@@ -152,8 +152,7 @@ describe("chain", () => {
 
   test("a chain of no hooks does nothing", () => {
     const headers: Record<string, string> = { Accept: "application/json" };
-    const observer = chain().start(info, headers);
-    expect(() => observer?.finish(outcome)).not.toThrow();
+    expect(chain().start(info, headers)).toBeUndefined();
     expect(headers).toEqual({ Accept: "application/json" });
   });
 });

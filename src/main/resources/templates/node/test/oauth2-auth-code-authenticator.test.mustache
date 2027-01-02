@@ -95,7 +95,12 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
   });
 
   test('omits an empty state from the authorization url', () => {
-    expect(authenticator.buildAuthorizationUrl('')).not.toContain('state=');
+    const url = authenticator.buildAuthorizationUrl('');
+
+    expect(new URL(url).searchParams.has('state')).toBe(false);
+    /* Each URL carries its own random PKCE challenge, so compare without it. */
+    const withoutPkce = (value: string): string => value.replace(/&code_challenge=[^&]*/, '');
+    expect(withoutPkce(url)).toBe(withoutPkce(authenticator.buildAuthorizationUrl()));
   });
 
   test('the code exchange body keeps tilde literal and percent encodes reserved punctuation', async () => {
@@ -453,7 +458,9 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
     await authenticator.exchangeCode('code-a');
     await authenticator.exchangeCode('code-b');
     testClock.advance(120_000);
-    await expect(authenticator.getAuthHeadersAsync()).rejects.toThrow(OAuth2TokenException);
+    const refused = await authenticator.getAuthHeadersAsync().catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(OAuth2TokenException);
+    expect((refused as Error).message).toBe('The access token has expired and no refresh token is held');
 
     expect(mockClient.calls).toHaveLength(2);
   });
@@ -539,7 +546,8 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
   });
 
   test('the authorization URL and token request bodies keep one fixed parameter order and encoding', () => {
-    const keys = [...new URL(authenticator.buildAuthorizationUrl('csrf')).searchParams.keys()];
+    const url = authenticator.buildAuthorizationUrl('csrf');
+    const keys = [...new URL(url).searchParams.keys()];
     expect(keys).toEqual([
       'response_type',
       'client_id',
@@ -549,6 +557,11 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
       'code_challenge',
       'code_challenge_method'
     ]);
+    expect(url.replace(/&code_challenge=[^&]*/, '').replace('&code_challenge_method=S256', '')).toBe(
+      'https://auth.example.com/authorize?response_type=code&client_id=my-client-id' +
+        '&redirect_uri=https%3A%2F%2Fmyapp.example.com%2Fcallback&scope=read%20write&state=csrf'
+    );
+    expect(url).toMatch(/&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$/);
   });
 
   test('when the first code exchange fails no session is recorded', async () => {
@@ -557,6 +570,9 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
     const error = await authenticator.exchangeCode('bad-code').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OAuth2ServerException);
+    const session = (authenticator as unknown as { tokenManager: { isExchanged(): boolean; getRefreshToken(): string | null } }).tokenManager;
+    expect(session.isExchanged()).toBe(false);
+    expect(session.getRefreshToken()).toBeNull();
     await expect(authenticator.getAuthHeadersAsync()).rejects.toThrow('Must call exchangeCode() before making API requests');
   });
 });

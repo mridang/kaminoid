@@ -80,12 +80,14 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   end
 
   it 'the configured authorization endpoint and redirect URI reach the URL exactly as configured' do
-    url = auth.build_authorization_url
-    _(url).must_include 'https://auth.example.com/authorize?'
-    _(url).must_include 'response_type=code'
-    _(url).must_include 'client_id=my_client_id'
-    _(url).must_include 'redirect_uri='
-    _(url).must_include 'scope=read%20write'
+    mixed = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+      'https://api.example.com', 'my-client-id', 'my-client-secret',
+      'https://Auth.Example.com:443/authorize', 'https://auth.example.com/token',
+      'https://MyApp.example.com:443/callback', %w[read]
+    )
+    url = mixed.build_authorization_url
+    _(url.start_with?('https://Auth.Example.com:443/authorize?')).must_equal true
+    _(url).must_include 'redirect_uri=https%3A%2F%2FMyApp.example.com%3A443%2Fcallback&'
   end
 
   it 'builds authorization url with required params' do
@@ -138,6 +140,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     verifier = URI.decode_www_form(client.last_body.to_s).to_h['code_verifier'].to_s
     _(verifier).must_match(/\A[A-Za-z0-9_-]{43}\z/)
     _([Digest::SHA256.digest(verifier)].pack('m0').tr('+/', '-_').delete('=')).must_equal challenge
+    second_challenge = pkce_challenge_of(auth.build_authorization_url)['code_challenge']
+    _(second_challenge).wont_equal challenge
   end
 
   it 'code exchange proves the challenge of the authorization url' do
@@ -175,12 +179,38 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   end
 
   it 'a pkce code verifier is sent only on first code exchange, never on refresh' do
-    client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
+    client = FakeAuthCodeClient.new([
+                                      { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => 0 } },
+                                      { status: 200, body: { 'access_token' => 'tok_new', 'expires_in' => 3600 } }
+                                    ])
     auth.api_client = client
 
     auth.build_authorization_url
     auth.exchange_code('auth_code_123')
+    _(client.last_body).must_include 'code_verifier='
     _(auth.pkce_verifier).must_be_nil
+    auth.invalidate_access_token
+    _(auth.auth_headers['Authorization']).must_equal 'Bearer tok_new'
+    _(client.last_body).must_include 'grant_type=refresh_token'
+    _(client.last_body).wont_include 'code_verifier'
+
+    # A failed exchange keeps the verifier, so the same code can be tried again with it;
+    # a successful one spends it.
+    retrying_client = FakeAuthCodeClient.new([
+                                               { status: 400, body: { 'error' => 'invalid_grant' } },
+                                               { status: 200, body: { 'access_token' => 'tok_one', 'expires_in' => 3600 } },
+                                               { status: 200, body: { 'access_token' => 'tok_two', 'expires_in' => 3600 } }
+                                             ])
+    auth.api_client = retrying_client
+    auth.build_authorization_url
+    assert_raises(Petstore::Client::Errors::OAuth2ServerException) { auth.exchange_code('first') }
+    first_body = retrying_client.last_body
+    auth.exchange_code('first')
+    retried_body = retrying_client.last_body
+    auth.exchange_code('second')
+    _(first_body).must_include 'code_verifier='
+    _(retried_body[/code_verifier=[^&]*/]).must_equal first_body[/code_verifier=[^&]*/]
+    _(retrying_client.last_body).wont_include 'code_verifier'
   end
 
   # A 401 drops the cached access token and keeps the refresh token.

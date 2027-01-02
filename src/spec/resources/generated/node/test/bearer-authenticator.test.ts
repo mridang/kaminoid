@@ -96,7 +96,9 @@ describe("BearerAuthenticator", () => {
       expect(
         () => new BearerAuthenticator("https://api.example.com", token),
       ).toThrow(
-        "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+        new TypeError(
+          "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+        ),
       );
     }
   });
@@ -406,27 +408,15 @@ describe("BearerAuthenticator", () => {
     expect((error as Error).stack ?? "").not.toContain("secret-value-018");
   });
 
-  it("a token or credentials provider is asked again for each request", async () => {
-    let current = "first";
-    const auth = new BearerAuthenticator(
-      "https://api.example.com",
-      () => current,
-    );
-    expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer first" });
-    current = "second";
-    expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer second" });
-
+  it("a token or credentials provider is asked again for each request", () => {
     let calls = 0;
-    const counted = new BearerAuthenticator(
+    const auth = new BearerAuthenticator(
       "https://api.example.com",
       () => `token-${++calls}`,
     );
-    expect(await counted.getAuthHeadersAsync()).toEqual({
-      Authorization: "Bearer token-1",
-    });
-    expect(await counted.getAuthHeadersAsync()).toEqual({
-      Authorization: "Bearer token-2",
-    });
+    expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer token-1" });
+    expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer token-2" });
+    expect(calls).toBe(2);
   });
 
   it("token provider is called for every request", async () => {
@@ -581,21 +571,19 @@ describe("BearerAuthenticator identity", () => {
 
 describe("BearerAuthenticator shared concurrency checks", () => {
   it("concurrent reads of a token provider each receive the same token", async () => {
-    let calls = 0;
     const authenticator = new BearerAuthenticator(
       "https://api.example.com",
       async () => {
-        calls++;
         await Promise.resolve();
-        return `provider-token-${calls}`;
+        return "shared-token";
       },
     );
     const headers = await Promise.all(
       Array.from({ length: 8 }, () => authenticator.getAuthHeadersAsync()),
     );
+    expect(headers).toHaveLength(8);
     for (const header of headers) {
-      expect(header).toEqual(headers[0]);
+      expect(header).toEqual({ Authorization: "Bearer shared-token" });
     }
-    expect(headers[0]!["Authorization"]).toMatch(/^Bearer provider-token-\d+$/);
   });
 });

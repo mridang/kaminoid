@@ -41,8 +41,13 @@ func TestIso8601_ADurationOfHoursAndMinutesIsWrittenAsTotalProtobufSeconds(t *te
 
 func TestIso8601_AnISO8601DurationStringIsRefused(t *testing.T) {
 	t.Parallel()
-	if _, err := petstore.UnmarshalDurationProtoJSON("PT1H"); err == nil {
+	_, err := petstore.UnmarshalDurationProtoJSON("PT1H")
+	if err == nil {
 		t.Fatal("expected error for ISO-8601 duration")
+	}
+	var serErr *petstore.SerializationException
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected *SerializationException for ISO-8601 duration, got %T: %v", err, err)
 	}
 }
 
@@ -139,6 +144,9 @@ func TestIso8601_ATimeOfDayStringWithAFractionParsesToTheTime(t *testing.T) {
 	}
 	if got.Hour() != 9 || got.Minute() != 15 || got.Second() != 30 {
 		t.Errorf("expected hours/mins/secs from 09:15:30.500, got %v", got)
+	}
+	if got.Nanosecond() != 500000000 {
+		t.Errorf("expected the fraction .500 (500000000 ns), got %d ns", got.Nanosecond())
 	}
 }
 

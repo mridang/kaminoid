@@ -133,10 +133,9 @@ public class ServerConfigurationTest
 
         var ex = Assert.Throws<ArgumentException>(() => server.GetUrl());
 
-        Assert.Contains(
-            "Invalid value 'prod' for server variable 'env'",
-            ex.Message,
-            StringComparison.Ordinal
+        Assert.Equal(
+            "Invalid value 'prod' for server variable 'env'. Allowed values: [api, staging]",
+            ex.Message
         );
     }
 

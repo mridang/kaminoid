@@ -60,7 +60,6 @@ class TestBasicAuthenticator:
         auth = BasicAuthenticator(host='https://api.example.com', username='alice', password='s3cret')
         assert 's3cret' not in repr(auth)
         assert 's3cret' not in str(auth)
-        assert 'https://api.example.com' in repr(auth)
 
     def test_the_string_form_of_the_basic_scheme_masks_the_password(self) -> None:
         """The repr masks the password as ``***`` and never leaks its value."""

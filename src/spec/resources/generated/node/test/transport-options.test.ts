@@ -269,9 +269,15 @@ describe("TransportOptions", () => {
     expect(() => TransportOptions.builder().maxRedirects(-1)).toThrow(
       TypeError,
     );
+    expect(() => TransportOptions.builder().maxRedirects(-1)).toThrow(
+      "Invalid maxRedirects: must be a non-negative integer (got -1)",
+    );
     expect(
       () => new TransportOptions({ ...directOptions, maxRedirects: -1 }),
     ).toThrow("Invalid maxRedirects: must be a non-negative integer (got -1)");
+    expect(
+      TransportOptions.builder().maxRedirects(0).build().maxRedirects,
+    ).toBe(0);
   });
 
   test("an invalid proxy URL is rejected at build not in the setter", () => {
@@ -282,6 +288,10 @@ describe("TransportOptions", () => {
       new TransportOptions({ ...directOptions, proxy: "not-a-valid-url" });
     expect(construct).toThrow(TypeError);
     expect(construct).toThrow("Invalid proxy URL: not-a-valid-url");
+    const build = () =>
+      TransportOptions.builder().proxy("not-a-valid-url").build();
+    expect(build).toThrow(TypeError);
+    expect(build).toThrow("Invalid proxy URL: not-a-valid-url");
   });
 
   test("a proxy URL is rejected with the canonical message", () => {

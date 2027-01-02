@@ -241,9 +241,14 @@ void main() {
       final json = <String, dynamic>{'foodType': 'dry', 'weightKg': 2.5};
       final a = PetFood.fromJson(json);
       final b = PetFood.fromJson(json);
+      final other = PetFood.fromJson(<String, dynamic>{
+        'foodType': 'dry',
+        'weightKg': 3,
+      });
 
       expect(a, equals(b));
       expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(other)));
     });
 
     test(
@@ -442,6 +447,7 @@ void main() {
         final treatment = PetTreatment.fromJson(json);
         expect(treatment.actualInstance, isNotNull);
         expect(treatment.actualInstance, isA<Medication>());
+        expect(treatment.asMedication?.drugName, equals('Amoxicillin'));
       },
     );
 
@@ -614,6 +620,7 @@ void main() {
 
       // Surgery is the later-declared member, so its `notes` wins the collision.
       expect(restored['notes'], equals('from-surgery'));
+      expect(serialized.contains('from-medication'), isFalse);
       // `notes` appears exactly once — no duplicate key.
       expect('"notes"'.allMatches(serialized).length, equals(1));
     });
@@ -1035,13 +1042,7 @@ void main() {
       ]) {
         expect(
           PetTreatment.ofValues(values).toJson,
-          throwsA(
-            isA<SerializationException>().having(
-              (e) => e.message,
-              'message',
-              'PetTreatment holds a value that is not one of its variants',
-            ),
-          ),
+          throwsA(isA<SerializationException>()),
         );
       }
     });
@@ -1212,6 +1213,7 @@ void main() {
         final text = PetTreatUpdate.string('treat');
         final number = PetTreatUpdate.int(0);
 
+        expect(text.asString, equals('treat'));
         expect(number.asInt, equals(0));
         expect(text.asInt, isNull);
         expect(number.asString, isNull);

@@ -13,36 +13,37 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class DossierClassification(
-    /**
-     * The `template` property.
-     */
-    @SerialName("\$template")
-    val template: TemplateEnum? = null,
+  /**
+   * The `template` property.
+   */
+  @SerialName("\$template")
+  val template: TemplateEnum? = null,
 ) {
-    @Serializable
-    enum class TemplateEnum(
-        val value: String,
-    ) {
-        @SerialName("confidential")
-        CONFIDENTIAL("confidential"),
 
-        @SerialName("open")
-        OPEN("open"),
-        ;
+  @Serializable
+  enum class TemplateEnum(val value: String) {
+    @SerialName("confidential")
+    CONFIDENTIAL("confidential"),
+    @SerialName("open")
+    OPEN("open");
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-        companion object {
-            fun fromValue(value: String): TemplateEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum TemplateEnum")
-        }
+    companion object {
+      fun fromValue(value: String): TemplateEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum TemplateEnum")
     }
+  }
 }

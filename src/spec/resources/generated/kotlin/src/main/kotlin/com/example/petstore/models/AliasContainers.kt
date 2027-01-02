@@ -12,64 +12,68 @@
 
 package com.example.petstore.models
 
+import kotlin.uuid.Uuid
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlin.uuid.Uuid
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class AliasContainers(
-    /**
-     * The `ids` property.
-     */
-    @SerialName("ids")
-    val ids: List<String>? = null,
-    /**
-     * The `uniqueIds` property.
-     */
-    @SerialName("uniqueIds")
-    val uniqueIds: Set<String>? = null,
-    /**
-     * The `idsByName` property.
-     */
-    @SerialName("idsByName")
-    val idsByName: Map<String, String>? = null,
-    /**
-     * The `sessions` property.
-     */
-    @SerialName("sessions")
-    val sessions: List<@Contextual Uuid>? = null,
-    /**
-     * The `bags` property.
-     */
-    @SerialName("bags")
-    val bags: List<Map<String, @Contextual Any>>? = null,
-    /**
-     * The `bagsByName` property.
-     */
-    @SerialName("bagsByName")
-    val bagsByName: Map<String, Map<String, @Contextual Any>>? = null,
-    /**
-     * A described alias of a free-form object.
-     */
-    @SerialName("describedBag")
-    val describedBag: @Contextual Any? = null,
-    /**
-     * The `describedBags` property.
-     */
-    @SerialName("describedBags")
-    val describedBags: List<Map<String, @Contextual Any>>? = null,
-    /**
-     * The `wrappedNotes` property.
-     */
-    @SerialName("wrappedNotes")
-    val wrappedNotes: List<Note>? = null,
-    /**
-     * The `bagsOrNone` property.
-     */
-    @SerialName("bagsOrNone")
-    @com.example.petstore.WritesNull
-    val bagsOrNone: List<Map<String, @Contextual Any>>? = listOf(),
-)
+  /**
+   * The `ids` property.
+   */
+  @SerialName("ids")
+  val ids: List<String>? = null,
+  /**
+   * The `uniqueIds` property.
+   */
+  @SerialName("uniqueIds")
+  val uniqueIds: Set<String>? = null,
+  /**
+   * The `idsByName` property.
+   */
+  @SerialName("idsByName")
+  val idsByName: Map<String, String>? = null,
+  /**
+   * The `sessions` property.
+   */
+  @SerialName("sessions")
+  val sessions: List<@Contextual Uuid>? = null,
+  /**
+   * The `bags` property.
+   */
+  @SerialName("bags")
+  val bags: List<Map<String, @Contextual Any>>? = null,
+  /**
+   * The `bagsByName` property.
+   */
+  @SerialName("bagsByName")
+  val bagsByName: Map<String, Map<String, @Contextual Any>>? = null,
+  /**
+   * A described alias of a free-form object.
+   */
+  @SerialName("describedBag")
+  val describedBag: @Contextual Any? = null,
+  /**
+   * The `describedBags` property.
+   */
+  @SerialName("describedBags")
+  val describedBags: List<Map<String, @Contextual Any>>? = null,
+  /**
+   * The `wrappedNotes` property.
+   */
+  @SerialName("wrappedNotes")
+  val wrappedNotes: List<Note>? = null,
+  /**
+   * The `bagsOrNone` property.
+   */
+  @SerialName("bagsOrNone")
+  @com.example.petstore.WritesNull
+  val bagsOrNone: List<Map<String, @Contextual Any>>? = listOf(),
+) {
+}

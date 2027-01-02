@@ -37,5 +37,6 @@ class RequestOptions(
     val omitHeaders: List<String>? = null,
     val shouldRetry: ((RetryInfo, Boolean) -> Boolean)? = null,
 ) {
-    override fun toString(): String = "RequestOptions(timeout=$timeout, maxRetries=$maxRetries, credentialOrigins=$credentialOrigins, omitHeaders=$omitHeaders)"
+    override fun toString(): String =
+        "RequestOptions(timeout=$timeout, maxRetries=$maxRetries, credentialOrigins=$credentialOrigins, omitHeaders=$omitHeaders)"
 }

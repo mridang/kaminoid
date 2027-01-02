@@ -26,6 +26,9 @@ public sealed class SchemeAuthenticatorTest
             .ToList();
 
         Assert.NotEmpty(authenticators);
+{{#schemeAuthTests}}
+        Assert.Contains(typeof({{qualifiedAuthenticator}}), authenticators);
+{{/schemeAuthTests}}
     }
 
     [Fact(DisplayName = "scheme authenticators accept the same arguments as their base authenticators")]
@@ -245,6 +248,7 @@ public sealed class SchemeAuthenticatorTest
         {
             var masked = new {{qualifiedAuthenticator}}(Host, ExplicitValue("apiKey"));
             Assert.DoesNotContain(ExplicitValue("apiKey"), masked.ToString(), StringComparison.Ordinal);
+            Assert.Contains("***", masked.ToString(), StringComparison.Ordinal);
         }
 {{/csApiKeys}}
 {{/schemeAuthTests}}
@@ -736,6 +740,9 @@ public sealed class SchemeAuthenticatorTest
 
             Assert.Equal("Bearer " + token, auth.GetAuthHeaders()["Authorization"]);
             Assert.DoesNotContain(token, auth.ToString(), StringComparison.Ordinal);
+
+            var ex = Assert.Throws<ArgumentException>(() => new {{qualifiedAuthenticator}}(Host, token: ""));
+            Assert.StartsWith("Bearer token must not be empty", ex.Message, StringComparison.Ordinal);
         }
 {{/csBearers}}
 {{/schemeAuthTests}}

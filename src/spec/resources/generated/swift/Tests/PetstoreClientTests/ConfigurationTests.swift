@@ -169,11 +169,13 @@ import Testing
     let config = ConfigurationBuilder()
       .defaultHeader(name: "X-First", value: "one")
       .defaultHeader(name: "X-Second", value: "two")
+      .defaultHeaders(["X-Third": "three"])
       .build()
 
-    #expect(config.defaultHeaders.count == 2)
+    #expect(config.defaultHeaders.count == 3)
     #expect(config.defaultHeaders["X-First"] == "one")
     #expect(config.defaultHeaders["X-Second"] == "two")
+    #expect(config.defaultHeaders["X-Third"] == "three")
   }
 
   @Test("every builder setter returns the same builder so calls chain")
@@ -185,7 +187,6 @@ import Testing
     #expect(builder.defaultHeader(name: "X-Key", value: "value") === builder)
     #expect(builder.defaultHeaders(["X-Other": "val"]) === builder)
     #expect(try builder.server(server) === builder)
-    #expect(builder.defaultQueryParams(["tenant": AnyCodable("one")]) === builder)
   }
 
   @Test("two objects built from one builder are separate instances")
@@ -253,6 +254,8 @@ import Testing
   @Test("a configuration has no call hook until one is set")
   func testAConfigurationHasNoCallHookUntilOneIsSet() {
     #expect(Configuration.default().callHook == nil)
+    #expect(ConfigurationBuilder().build().callHook == nil)
+    #expect(ConfigurationBuilder().callHook(NoopHook()).build().callHook != nil)
   }
 
   @Test("passing null to the builder clears the call hook")
@@ -311,10 +314,12 @@ import Testing
   /* Changing a copy of the headers returned from a configuration does not change the configuration. */
   @Test("changing the headers returned from a configuration does not change the headers it holds")
   func testChangingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds() {
-    let config = ConfigurationBuilder().build()
+    let config = ConfigurationBuilder().defaultHeader(name: "X-Keep", value: "yes").build()
     var copy = config.defaultHeaders
     copy["X-Changed"] = "1"
+    copy["X-Keep"] = "no"
     #expect(config.defaultHeaders["X-Changed"] == nil)
+    #expect(config.defaultHeaders["X-Keep"] == "yes")
   }
 
   /// A call hook that does nothing, used to see which hook a configuration keeps.

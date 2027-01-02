@@ -138,10 +138,22 @@ fn an_error_built_without_a_response_has_null_headers_and_a_null_body() {
 
 #[test]
 fn an_api_error_carries_its_status_in_its_string_form() {
-    let err = ApiException::new(500, "boom".to_string(), None, None);
+    let mut headers = HashMap::new();
+    headers.insert("x-request-id".to_string(), "abc".to_string());
+    let err = ApiException::new(
+        500,
+        "boom".to_string(),
+        Some(petstore::ResponseHeaders::from(headers)),
+        Some("the body".to_string()),
+    );
 
     let _as_error: &dyn std::error::Error = &err;
-    assert_eq!("boom\nHTTP status code: 500", err.to_string());
+    assert_eq!(500, err.status_code());
+    assert_eq!("boom", err.message());
+    assert_eq!(
+        "boom\nHTTP status code: 500\nResponse headers: {\"x-request-id\":\"abc\"}\nResponse body: the body",
+        err.to_string()
+    );
 }
 
 /// The text is the message followed by one labelled line for each piece of
@@ -185,8 +197,11 @@ fn response_headers_render_in_the_error_text_as_compact_sorted_json() {
 fn status_error_constructors_default_the_response_context_to_null() {
     let err = ApiException::new(404, "missing".to_string(), None, None);
 
+    assert_eq!(404, err.status_code());
+    assert_eq!("missing", err.message());
     assert!(err.response_headers().is_none());
     assert!(err.response_body().is_none());
+    assert!(err.error_body().is_none());
 }
 
 #[test]
@@ -668,13 +683,29 @@ fn an_error_body_within_the_shared_depth_limit_is_parsed_and_kept_as_structured_
 
 #[test]
 fn a_deeply_nested_error_body_is_refused() {
-    let err = ApiException::new(400, "bad".to_string(), None, Some(nested_array(1001)));
+    let nested = nested_array(1001);
+    let err = ApiException::from_response(
+        400,
+        &petstore::ResponseHeaders::from(HashMap::new()),
+        &nested,
+        None,
+        None,
+    );
+    let bad = err
+        .downcast_ref::<BadRequestException>()
+        .expect("a 400 maps to BadRequestException");
+    let api = bad.client_error().api_error();
 
+    assert_eq!(
+        api.response_body(),
+        Some(nested.as_str()),
+        "the raw body is retained"
+    );
     assert!(
-        err.error_body().is_none(),
+        api.error_body().is_none(),
         "a 1001-deep error body must not parse"
     );
-    let failure = err
+    let failure = api
         .typed_error_body::<serde_json::Value>()
         .expect_err("a 1001-deep error body must be rejected");
     assert_eq!(
@@ -747,16 +778,22 @@ fn an_error_body_that_starts_with_a_bom_is_parsed() {
 
 #[test]
 fn from_response_leaves_the_error_body_null_when_the_body_is_not_json() {
-    let no_body = ApiException::new(500, "boom".to_string(), None, None);
-    assert!(no_body.error_body().is_none());
-
-    let not_json = ApiException::new(
-        500,
-        "boom".to_string(),
+    let err = ApiException::from_response(
+        599,
+        &petstore::ResponseHeaders::default(),
+        "<html>bad gateway</html>",
         None,
-        Some("<html>oops</html>".to_string()),
+        None,
     );
-    assert!(not_json.error_body().is_none());
+
+    assert!(is_a::<ServerException>(&*err));
+    let base = std::iter::successors(Some(&*err as &(dyn std::error::Error + 'static)), |&e| {
+        e.source()
+    })
+    .find_map(|e| e.downcast_ref::<ApiException>())
+    .expect("the ServerException wraps the base ApiException");
+    assert_eq!(base.response_body(), Some("<html>bad gateway</html>"));
+    assert!(base.error_body().is_none());
 }
 
 // -- Branded error hierarchy: OpenAPIException ---------------------------------
@@ -1454,6 +1491,25 @@ fn the_error_handling_example_has_five_arms_and_ends_with_the_root_error() {
         places.push(example.find(label));
     }
     assert!(places.is_sorted(), "the arms are in order in: {example}");
+    let arms: Vec<&str> = example
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            line.starts_with("Err(") || line.starts_with("Some(") || line.starts_with("None =>")
+        })
+        .collect();
+    assert_eq!(
+        arms,
+        [
+            r#"Err(Error::NotFound(e)) => println!("Not found: {e}"),"#,
+            r#"Err(e) => match e.api_error().map(|api| api.status_code()) {"#,
+            r#"Some(status @ 400..=499) => println!("Client error {status}: {e}"),"#,
+            r#"Some(500..=599) => println!("Server error: {e}"),"#,
+            r#"Some(_) => println!("API error: {e}"),"#,
+            r#"None => println!("SDK error: {e}"),"#,
+        ],
+        "the error example has the five arms, from the most specific to the root error"
+    );
     let last_arm = example
         .lines()
         .rfind(|line| line.contains("=>") && line.contains("println!"));
@@ -1487,6 +1543,28 @@ fn the_error_handling_example_leaves_no_undefined_variable() {
         .split_once("```")
         .expect("the example fence is closed")
         .0;
+    let signature = &example[example
+        .find("async fn ")
+        .expect("the example has a function")..];
+    let parameters = &signature[signature.find('(').expect("the signature opens") + 1
+        ..signature.find(") {").expect("the signature closes")];
+    let declared: Vec<&str> = parameters
+        .lines()
+        .map(|line| line.trim().trim_end_matches(','))
+        .filter(|line| !line.is_empty())
+        .filter_map(|line| line.split(':').next())
+        .filter(|name| *name != "client")
+        .collect();
+    let call = &example[example
+        .find("match client.")
+        .expect("the example calls the operation")..];
+    let arguments = &call[call.find('(').expect("the call opens") + 1
+        ..call.find(").await").expect("the call closes")];
+    let passed: Vec<&str> = arguments.split(',').map(str::trim).collect();
+    assert_eq!(
+        passed, declared,
+        "the call passes the declared parameters of the example: {example}"
+    );
     let mut rest = example;
     while let Some(open) = rest.find('{') {
         let after = &rest[open + 1..];

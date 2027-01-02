@@ -88,7 +88,7 @@ import Testing
     @Test("shared authenticator state is safe under concurrent use")
     func testSharedAuthenticatorStateIsSafeUnderConcurrentUse() async throws {
         let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
+        client.responses.append(makeResponse(body: "{\"access_token\":\"t\",\"expires_in\":3600}"))
         let auth = try createAuthenticator()
         auth.setApiClient(client)
         let descriptions = await withTaskGroup(of: String.self) { group in
@@ -110,6 +110,18 @@ import Testing
             $0.contains("tokenExchanged: true") || $0.contains("tokenExchanged: false")
         })
         #expect(auth.description.contains("tokenExchanged: true"))
+        let headers = await withTaskGroup(of: [String: String].self) { group in
+            for _ in 0..<100 {
+                group.addTask { (try? await auth.authHeaders()) ?? [:] }
+            }
+            var seen: [[String: String]] = []
+            for await received in group {
+                seen.append(received)
+            }
+            return seen
+        }
+        #expect(headers.count == 100)
+        #expect(headers.allSatisfy { $0["Authorization"] == "Bearer t" })
     }
 
     @Test("builds authorization url with required params")
@@ -333,15 +345,17 @@ import Testing
     func testAuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() async throws {
         let auth = try createAuthenticator()
 
-        var message = ""
+        var caught: OAuth2AuthorizationCodeException?
         do {
             _ = try await auth.authHeadersOrThrow()
             Issue.record("expected authHeadersOrThrow to throw before exchangeCode")
+        } catch let error as OAuth2AuthorizationCodeException {
+            caught = error
         } catch {
-            message = error.localizedDescription
+            Issue.record("unexpected error type: \(error)")
         }
-        #expect(message.contains("exchangeCode()"),
-            "the error must name the exchange call to make first, got: \(message)")
+        #expect(caught == .codeNotExchanged)
+        #expect(caught?.errorDescription == "Must call exchangeCode() before making API requests")
     }
 
     @Test("auth headers before exchange returns recoverable error")
@@ -544,6 +558,8 @@ import Testing
 
         #expect(repr.contains("host: https://api.example.com"))
         #expect(repr.contains("clientID: my-client-id"))
+        #expect(repr.contains("clientSecret: ***"))
+        #expect(!repr.contains("my-client-secret"))
         #expect(repr.contains("authorizationURL: https://auth.example.com/authorize"))
         #expect(repr.contains("tokenURL: https://auth.example.com/token"))
         #expect(repr.contains("redirectURI: https://app.example.com/callback"))
@@ -728,9 +744,12 @@ import Testing
         try await auth.exchangeCode("b")
 
         #expect(auth.tokenManager.refreshToken == "")
-        await #expect(throws: OAuth2TokenException.noRefreshToken) {
+        let error = await #expect(throws: OAuth2TokenException.self) {
             _ = try await auth.authHeaders()
         }
+        #expect(error == .noRefreshToken)
+        #expect(error?.localizedDescription == "The access token has expired and no refresh token is held")
+        #expect(client.urls.count == 2)
     }
 
     /* A failed exchange keeps the previous session. */

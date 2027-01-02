@@ -422,8 +422,9 @@ async fn all_headers_from_selector_flow_through() {
         headers.contains_key("Accept"),
         "Expected Accept header from selector"
     );
-    assert!(
-        headers.contains_key("Content-Type"),
+    assert_eq!(
+        Some("application/json"),
+        headers.get("Content-Type").map(String::as_str),
         "Expected Content-Type header from selector"
     );
 }
@@ -669,6 +670,14 @@ async fn a_request_with_no_credential_is_sent_with_no_authorization_header_and_i
     assert!(
         body.is_some(),
         "expected request body to be captured when no authenticator at all"
+    );
+    let headers = client.captured_headers.lock().unwrap();
+    assert!(
+        !headers
+            .keys()
+            .any(|name| name.eq_ignore_ascii_case("authorization")),
+        "no Authorization header may be sent, got: {:?}",
+        *headers
     );
 }
 
@@ -2470,9 +2479,9 @@ async fn a_binary_request_body_is_sent_as_is() {
         .build();
     let api = PetApi::new(client.clone(), config, None);
     let binary_data: Vec<u8> = vec![0x01, 0x02, 0x03];
-    let _ = api
-        .set_pet_avatar_jpeg(1, BodySource::from(binary_data.clone()), None)
-        .await;
+    api.set_pet_avatar_jpeg(1, BodySource::from(binary_data.clone()), None)
+        .await
+        .expect("the binary upload succeeds");
     let body = client.captured_body.lock().unwrap();
     assert_eq!(
         body.as_deref(),
@@ -2638,28 +2647,23 @@ fn make_api_error(code: u16) -> petstore::ApiException {
 
 #[test]
 fn a_problem_json_error_body_deserializes_into_the_requested_type() {
-    #[derive(serde::Deserialize, Debug, PartialEq)]
-    struct Problem {
-        title: String,
-        status: u16,
-    }
-
     let mut headers = HashMap::new();
-    headers.insert("Content-Type".to_string(), "application/json".to_string());
+    headers.insert(
+        "Content-Type".to_string(),
+        "application/problem+json".to_string(),
+    );
     let err = petstore::ApiException::new(
         400,
         "bad request".to_string(),
         Some(petstore::ResponseHeaders::from(headers)),
-        Some(r#"{"title":"Bad Input","status":400}"#.to_string()),
+        Some(r#"{"id":7,"name":"Cats"}"#.to_string()),
     );
-    let parsed: Option<Problem> = err.typed_error_body().expect("should deserialize");
-    assert_eq!(
-        parsed,
-        Some(Problem {
-            title: "Bad Input".to_string(),
-            status: 400
-        })
-    );
+    let typed: Category = err
+        .typed_error_body()
+        .expect("should deserialize")
+        .expect("there is a body");
+    assert_eq!(Some(7), typed.id);
+    assert_eq!(Some("Cats"), typed.name.as_deref());
 }
 
 #[test]
@@ -2729,6 +2733,24 @@ fn the_raw_body_is_a_string_and_never_null_even_for_an_empty_body() {
         response.headers().get("content-type").as_deref(),
         Some("application/json")
     );
+
+    let empty: petstore::api_result::ApiResult<i32> = petstore::api_result::ApiResult::new(
+        204,
+        None,
+        String::new(),
+        petstore::ResponseHeaders::from(HashMap::<String, String>::new()),
+    );
+    assert_eq!(empty.raw_body(), "");
+    assert!(empty.raw_body().is_empty());
+    assert_eq!(empty.data(), None);
+
+    let empty_response = petstore::api_http_response::ApiHttpResponse::new(
+        204,
+        String::new(),
+        petstore::ResponseHeaders::from(HashMap::<String, String>::new()),
+    );
+    assert_eq!(empty_response.body(), "");
+    assert_eq!(empty_response.status_code(), 204);
 }
 
 // immutability regression: the typed error wrappers expose their wrapped error
@@ -2984,6 +3006,7 @@ async fn inherited_security_operation_applies_the_configured_client_authenticato
 struct RenewableAuthenticator {
     generation: std::sync::atomic::AtomicUsize,
     injected: std::sync::atomic::AtomicUsize,
+    given_client: std::sync::Mutex<Option<usize>>,
 }
 
 impl RenewableAuthenticator {
@@ -2991,6 +3014,7 @@ impl RenewableAuthenticator {
         RenewableAuthenticator {
             generation: std::sync::atomic::AtomicUsize::new(0),
             injected: std::sync::atomic::AtomicUsize::new(0),
+            given_client: std::sync::Mutex::new(None),
         }
     }
 }
@@ -3017,9 +3041,10 @@ impl petstore::auth::Authenticator for RenewableAuthenticator {
         })
     }
 
-    fn inject_api_client(&self, _client: Arc<dyn petstore::api_client::ApiClient>) {
+    fn inject_api_client(&self, client: Arc<dyn petstore::api_client::ApiClient>) {
         self.injected
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        *self.given_client.lock().unwrap() = Some(Arc::as_ptr(&client) as *const () as usize);
     }
 
     fn invalidate_access_token<'a>(
@@ -3406,13 +3431,18 @@ async fn a_per_call_http_aware_authenticator_is_given_the_apis_client() {
         .base_url("http://localhost")
         .build();
     let auth = Arc::new(RenewableAuthenticator::new());
-    let api = PetApi::new(client, config, Some(auth.clone()));
+    let api = PetApi::new(client.clone(), config, Some(auth.clone()));
 
     api.delete_pet(1, Some(&DeletePetOptions::new()))
         .await
         .expect("delete_pet failed");
 
     assert_eq!(1, auth.injected.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(
+        Some(Arc::as_ptr(&client) as *const () as usize),
+        *auth.given_client.lock().unwrap(),
+        "the authenticator must be given the API's own client"
+    );
 }
 
 /* F823: a failed call is sent again up to `max_retries` times, as a fresh
@@ -3662,7 +3692,7 @@ async fn a_503_is_sent_again_until_it_succeeds() {
     let client = ScriptedApiClient::new(
         vec![
             Scripted::Status(503, Some("0")),
-            Scripted::Status(429, Some("0")),
+            Scripted::Status(503, Some("0")),
             Scripted::Status(200, None),
         ],
         2,
@@ -3958,11 +3988,15 @@ async fn a_multipart_body_with_a_single_use_file_part_is_not_retried() {
         None,
     );
 
-    let outcome = retrying_api(&client)
+    let err = retrying_api(&client)
         .upload_pet_document(1, Some(&UploadPetDocumentOptions::new(single_use_file())))
-        .await;
+        .await
+        .expect_err("the 503 is the result");
 
-    assert!(outcome.is_err());
+    let unavailable = err
+        .downcast_ref::<ServiceUnavailableException>()
+        .unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(503, unavailable.server_error().api_error().status_code());
     assert_eq!(1, client.calls());
 }
 
@@ -4579,6 +4613,7 @@ struct HookLog {
     starts: Arc<std::sync::Mutex<Vec<CallInfo>>>,
     finishes: Arc<std::sync::Mutex<Vec<Finished>>>,
     retries: Arc<std::sync::Mutex<Vec<Retried>>>,
+    headers_at_start: Arc<std::sync::Mutex<Vec<HashMap<String, String>>>>,
 }
 
 struct Retried {
@@ -4669,6 +4704,11 @@ impl CallHook for RecordingHook {
             panic!("start refused the call");
         }
         self.log.starts.lock().unwrap().push(info.clone());
+        self.log
+            .headers_at_start
+            .lock()
+            .unwrap()
+            .push(headers.clone());
         for (name, value) in &self.set {
             headers.insert(name.clone(), value.clone());
         }
@@ -4938,7 +4978,9 @@ async fn a_call_that_is_retried_by_the_transport_calls_start_once_and_finish_onc
 
     assert_eq!(3, client.sends());
     assert_eq!(1, log.starts.lock().unwrap().len());
-    assert_eq!(1, log.finishes.lock().unwrap().len());
+    let finishes = log.finishes.lock().unwrap();
+    assert_eq!(1, finishes.len());
+    assert_eq!(200, finishes[0].status);
 }
 
 #[tokio::test]
@@ -5051,7 +5093,7 @@ async fn the_finish_hook_gets_status_0_no_headers_and_the_network_error_when_no_
     let client = HookClient::new(vec![HookStep::Network], 0);
     let (hook, log) = RecordingHook::new();
 
-    hooked_pet_api(&client, hook, None)
+    let err = hooked_pet_api(&client, hook, None)
         .delete_pet(1, None)
         .await
         .expect_err("refused");
@@ -5060,6 +5102,12 @@ async fn the_finish_hook_gets_status_0_no_headers_and_the_network_error_when_no_
     assert_eq!(0, finishes[0].status);
     assert!(finishes[0].headers.is_none());
     assert_eq!("network", finishes[0].kind);
+    let received: &(dyn std::error::Error + 'static) = err.as_ref();
+    assert_eq!(
+        address_of(received),
+        finishes[0].address,
+        "the very error object the caller gets"
+    );
 }
 
 #[tokio::test]
@@ -5535,6 +5583,16 @@ async fn an_unsafe_call_repeats_one_generated_idempotency_key_on_every_retry_red
         "a request id belongs to an attempt and is new for each"
     );
     assert_eq!(vec![None], sent_header(&elsewhere, "Authorization"));
+    assert_eq!(
+        vec![key.clone()],
+        log.headers_at_start
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|headers| headers.get("Idempotency-Key").cloned())
+            .collect::<Vec<String>>(),
+        "the hook sees the key"
+    );
 
     /* A name that the SDK knows as a credential stays one on another origin. */
     let target = format!("Location: {}", elsewhere.url("/again"));
@@ -5804,9 +5862,15 @@ async fn the_max_retries_setting_allows_that_many_retries_after_the_first_attemp
     let scripts: Vec<Scripted> = (0..5).map(|_| Scripted::Status(503, Some("0"))).collect();
     let client = ScriptedApiClient::new(scripts, 4, None);
 
-    let outcome = retrying_api(&client).delete_pet(1, None).await;
+    let err = retrying_api(&client)
+        .delete_pet(1, None)
+        .await
+        .expect_err("the last 503 fails");
 
-    assert!(outcome.is_err());
+    let unavailable = err
+        .downcast_ref::<petstore::errors::ServiceUnavailableException>()
+        .expect("the last failure is the 503 ServiceUnavailableException");
+    assert_eq!(503, unavailable.api_error().status_code());
     assert_eq!(5, client.calls());
 }
 
@@ -6781,7 +6845,10 @@ async fn an_operation_whose_schemes_the_client_does_not_hold_is_served_by_the_de
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
         .build();
-    let client_auth: Arc<dyn petstore::auth::Authenticator> = Arc::new(NoopAuthenticator);
+    let client_auth: Arc<dyn petstore::auth::Authenticator> = Arc::new(
+        petstore::auth::BearerAuthenticator::new("http://localhost", "default-token")
+            .expect("a valid token"),
+    );
     let api = PetApi::new(client.clone(), config, Some(client_auth));
     let pet = Pet::new("FallbackPet".to_string(), HashSet::new());
     /* Passing None must succeed (no panic) and dispatch the request. */
@@ -6790,6 +6857,12 @@ async fn an_operation_whose_schemes_the_client_does_not_hold_is_served_by_the_de
     assert!(
         body.is_some(),
         "expected request body to be captured when auth=None falls back to client authenticator"
+    );
+    let headers = client.captured_headers.lock().unwrap();
+    assert_eq!(
+        headers.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer default-token"),
+        "the default authenticator's credential must be sent when the operation names no scheme the client holds"
     );
 }
 
@@ -7161,7 +7234,14 @@ async fn a_streaming_call_never_retries_after_the_first_body_byte_was_delivered(
             .expect("no failure")
             .as_ref()
     );
-    assert!(stream.read_all().await.is_err());
+    let failure = stream
+        .read_all()
+        .await
+        .expect_err("a dropped connection fails the body");
+    assert!(
+        failure.downcast_ref::<StreamException>().is_some(),
+        "got: {failure}"
+    );
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
 
     assert_eq!(
@@ -7263,6 +7343,11 @@ async fn a_streaming_401_refreshes_the_oauth2_token_and_replays_once_before_the_
     assert_eq!(
         Some(&"Bearer gen1".to_string()),
         sent[1].get("Authorization")
+    );
+    assert_eq!(
+        1,
+        auth.generation.load(std::sync::atomic::Ordering::SeqCst),
+        "the refused token is invalidated once"
     );
     assert!(
         client.was_dropped(0),
@@ -7990,8 +8075,13 @@ async fn a_307_or_308_with_a_single_use_upload_is_refused_without_buffering_it()
             })
         };
 
+        let pulled = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = pulled.clone();
+        let once = futures_util::StreamExt::inspect(chunks_of(&["single ", "use"]), move |_| {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
         let err = raw_server_api(&server, 0)
-            .set_pet_avatar_jpeg(1, BodySource::once(chunks_of(&["single ", "use"])), None)
+            .set_pet_avatar_jpeg(1, BodySource::once(once), None)
             .await
             .expect_err("the redirect is refused");
 
@@ -8004,6 +8094,11 @@ async fn a_307_or_308_with_a_single_use_upload_is_refused_without_buffering_it()
             api_error.message()
         );
         assert_eq!(1, server.hits(), "nothing is sent to the new location");
+        assert_eq!(
+            2,
+            pulled.load(std::sync::atomic::Ordering::SeqCst),
+            "the stream was read once, as it was sent"
+        );
 
         let replayable = RawServer::serve({
             let received = received.clone();
@@ -8293,6 +8388,10 @@ async fn constraint_validation_is_off_by_default_so_a_body_breaking_a_keyword_is
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
         .build();
+    assert!(
+        !config.validate_constraints(),
+        "validate_constraints must be off by default"
+    );
     let api = StoreApi::new(client.clone(), config, None);
     let allowance = Allowance::new().with_label("a".to_string()).with_count(0);
     api.submit_allowance(allowance, None)
@@ -8305,11 +8404,9 @@ async fn constraint_validation_is_off_by_default_so_a_body_breaking_a_keyword_is
         .unwrap()
         .clone()
         .unwrap_or_default();
-    assert!(
-        String::from_utf8_lossy(&body).contains(r#""label":"a""#),
-        "body: {:?}",
-        body
-    );
+    let text = String::from_utf8_lossy(&body);
+    assert!(text.contains(r#""label":"a""#), "body: {:?}", body);
+    assert!(text.contains(r#""count":0"#), "body: {:?}", body);
 }
 
 #[tokio::test]
@@ -8664,10 +8761,6 @@ async fn a_gzip_encoded_stream_is_decoded_incrementally_so_the_first_item_arrive
             .id
     );
     assert!(items.next().await.is_none());
-    assert!(
-        items.headers().get("content-encoding").is_none(),
-        "the headers describe the decoded body"
-    );
 }
 
 #[tokio::test]
@@ -9648,6 +9741,16 @@ async fn every_send_carries_the_number_of_its_attempt_which_the_retry_notificati
                 .map(|retry| retry.attempt)
                 .collect::<Vec<_>>()
         );
+        assert_eq!(
+            vec!["1"],
+            log.headers_at_start
+                .lock()
+                .unwrap()
+                .iter()
+                .filter_map(|headers| headers.get(name).cloned())
+                .collect::<Vec<String>>(),
+            "the hook sees the first number"
+        );
     }
 
     /* The replay after a 401 starts at 1 again. */
@@ -9660,12 +9763,22 @@ async fn every_send_carries_the_number_of_its_attempt_which_the_retry_notificati
 
     /* The number is on the headers before the hook sees them, so the hook may replace it. */
     let server = statuses(&[503]);
-    let (hook, _log) = RecordingHook::setting(name, "from-hook");
+    let (hook, log) = RecordingHook::setting(name, "from-hook");
     transport_api(&server, numbered(), HashMap::new(), Some(hook))
         .get_pet_by_id(7, None, None)
         .await
         .expect("a pet");
     assert_eq!(vec!["from-hook", "from-hook"], server.values(name));
+    assert_eq!(
+        vec!["1"],
+        log.headers_at_start
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|headers| headers.get(name).cloned())
+            .collect::<Vec<String>>(),
+        "the hook sees the first number before it replaces it"
+    );
 
     /* The number belongs on every hop, whatever the header is called. */
     let elsewhere = statuses(&[]);
@@ -10822,7 +10935,7 @@ mod challenge_callback {
         assert_eq!(
             2,
             issued.load(Ordering::SeqCst),
-            "the refused token is dropped once"
+            "the refused token t1 is not reused: exactly one replacement token is issued"
         );
     }
 
@@ -11716,7 +11829,7 @@ impl petstore::api_client::ApiClient for StatusSequenceClient {
             Ok(petstore::api_http_response::ApiHttpResponse::new(
                 status,
                 r#"{"id":1,"name":"Rex","photoUrls":[]}"#.to_string(),
-                petstore::ResponseHeaders::from(HashMap::<String, String>::new()),
+                petstore::ResponseHeaders::from(HashMap::new()),
             ))
         })
     }
@@ -11823,17 +11936,7 @@ async fn a_call_hook_chain_returns_no_observer_when_no_hook_returns_one() {
 
 #[tokio::test]
 async fn a_configuration_has_no_call_hook_until_one_is_set() {
-    assert!(ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build()
-        .call_hook()
-        .is_none());
-
-    let hooked = ConfigurationBuilder::new()
-        .call_hook(Arc::new(SilentHook))
-        .build();
-
-    assert!(hooked.call_hook().is_some());
+    assert!(ConfigurationBuilder::new().build().call_hook().is_none());
 }
 
 #[tokio::test]

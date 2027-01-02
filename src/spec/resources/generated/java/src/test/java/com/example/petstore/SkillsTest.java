@@ -222,6 +222,17 @@ class SkillsTest {
     assertTrue(
         section.contains("named after the scheme"),
         "expected the credential to be named after its scheme");
+    for (String name :
+        new String[] {
+          "petStoreBasic", "adminBasic", "archiveDigest", "petStoreBearer", "serviceToken",
+          "apiKeyHeader", "internalApiKey", "apiKeyQuery", "sessionCookie", "apiKey",
+          "machineAuth", "legacyAuth", "userAuth", "browserAuth", "deviceAuth",
+          "adoptionAuth", "pkceAuth", "adoptionClientAuth", "ssoAuth", "partnerAuth"
+        }) {
+      assertTrue(
+          section.contains(name),
+          "the skills guide does not document the credential of the " + name + " scheme");
+    }
   }
 
   @Test

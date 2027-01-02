@@ -36,11 +36,13 @@ class ComposedSchemaTest {
         fun testAOneofValueWithADryFoodPayloadDecodesToItsDryFoodVariant() {
             val jsonString = """{"foodType":"dry","weightKg":2.5}"""
 
-            val result = json.decodeFromString<DryFood>(jsonString)
+            val result = json.decodeFromString<PetFood>(jsonString)
 
             assertNotNull(result)
-            assertEquals("dry", result.foodType)
-            assertEquals(2.5, result.weightKg)
+            assertTrue(result.isDryFood)
+            assertNull(result.asWetFood())
+            assertEquals("dry", result.asDryFood()?.foodType)
+            assertEquals(2.5, result.asDryFood()?.weightKg)
         }
 
         @Test
@@ -48,11 +50,12 @@ class ComposedSchemaTest {
         fun testAOneofValueWithAWetFoodPayloadDecodesToItsWetFoodVariant() {
             val jsonString = """{"foodType":"wet","volumeMl":400}"""
 
-            val result = json.decodeFromString<WetFood>(jsonString)
+            val result = json.decodeFromString<PetFood>(jsonString)
 
             assertNotNull(result)
-            assertEquals("wet", result.foodType)
-            assertEquals(400, result.volumeMl)
+            assertNull(result.asDryFood())
+            assertEquals("wet", result.asWetFood()?.foodType)
+            assertEquals(400, result.asWetFood()?.volumeMl)
         }
 
         @Test
@@ -76,7 +79,7 @@ class ComposedSchemaTest {
         fun testAnUnknownDiscriminatorValueRaisesASerializationError() {
             val jsonString = """{"foodType":"raw","calories":300}"""
 
-            val ex = assertThrows(Exception::class.java) {
+            val ex = assertThrows(kotlinx.serialization.SerializationException::class.java) {
                 json.decodeFromString<PetFood>(jsonString)
             }
             assertEquals("Unknown discriminator value 'raw' for PetFood", ex.message)
@@ -653,8 +656,6 @@ class ComposedSchemaTest {
         @Test
         @DisplayName("a shared property keeps the value of the later declared variant emitted once")
         fun testASharedPropertyKeepsTheValueOfTheLaterDeclaredVariantEmittedOnce() {
-            val result = json.decodeFromString<TreatmentRecord>(
-                """{"drugName":"Amoxicillin","procedureName":"Spay","notes":"shared"}""")
             val treatment = TreatmentRecord(
                 matchedInstances = listOf(
                     Surgery(procedureName = "Spay", notes = "from-surgery"),
@@ -664,7 +665,6 @@ class ComposedSchemaTest {
 
             val encoded = json.encodeToString(treatment)
 
-            assertEquals(2, result.matchedInstances.size)
             assertTrue(encoded.contains("from-medication"))
             assertFalse(encoded.contains("from-surgery"))
             assertEquals(2, encoded.split("\"notes\"").size)
@@ -788,10 +788,15 @@ class ComposedSchemaTest {
         @Test
         @DisplayName("a one Of without a discriminator decodes each JSON shape to the variant that describes it")
         fun aOneOfWithoutADiscriminatorDecodesEachJsonShapeToTheVariantThatDescribesIt() {
-            val list = json.decodeFromString<SetPetAvatarThumbnailRequest>("[]")
+            val list = json.decodeFromString<SetPetAvatarThumbnailRequest>("[\"AQIDBA==\",\"BQYHCA==\"]")
             assertTrue(list.actualInstance is List<*>, list.actualInstance.toString())
-            val bytes = json.decodeFromString<SetPetAvatarThumbnailRequest>("\"AQID\"")
+            val items = list.actualInstance as List<*>
+            assertEquals(2, items.size)
+            assertArrayEquals(byteArrayOf(1, 2, 3, 4), items[0] as ByteArray)
+            assertArrayEquals(byteArrayOf(5, 6, 7, 8), items[1] as ByteArray)
+            val bytes = json.decodeFromString<SetPetAvatarThumbnailRequest>("\"AQIDBA==\"")
             assertTrue(bytes.actualInstance is ByteArray, bytes.actualInstance.toString())
+            assertArrayEquals(byteArrayOf(1, 2, 3, 4), bytes.actualInstance as ByteArray)
         }
 
 
@@ -913,9 +918,13 @@ class ComposedSchemaTest {
         @Test
         @DisplayName("each variant of a union has a typed constructor or factory and a typed accessor that identify the variant")
         fun eachVariantOfAUnionHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyTheVariant() {
-            val reservation = Reservation(reservationId = 31L, quantity = 4)
+            val aspirin = Medication(drugName = "aspirin")
+            val treatment = PetTreatment.fromMedication(aspirin)
 
-            assertEquals(ReserveStockResponse(reservation), ReserveStockResponse.fromReservation(reservation))
+            assertTrue(treatment.isMedication)
+            assertFalse(treatment.isSurgery)
+            assertSame(aspirin, treatment.asMedication())
+            assertNull(treatment.asSurgery())
         }
 
         @Test

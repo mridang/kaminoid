@@ -288,6 +288,10 @@ public static class HeaderSelectorTest
         public void DoesNotSetAcceptHeaderForNullAccepts()
         {
             Assert.Equal(string.Empty, HeaderSelector.SelectAcceptHeader(null));
+
+            var headers = HeaderSelector.SelectHeaders(null!, "application/json", false);
+            Assert.False(headers.ContainsKey("Accept"));
+            Assert.Equal("application/json", headers["Content-Type"]);
         }
 
         [Fact(DisplayName = "the Accept header is empty when every entry is blank")]

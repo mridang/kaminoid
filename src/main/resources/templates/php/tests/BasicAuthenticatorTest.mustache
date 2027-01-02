@@ -213,7 +213,7 @@ test('the string form of a basic authenticator never contains the password', fun
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret-pass');
     expect(json_encode($auth))->not->toContain('s3cret-pass');
     expect(print_r($auth, true))->not->toContain('s3cret-pass');
-    expect(print_r($auth, true))->toContain('https://api.example.com');
+    expect(print_r($auth, true))->toContain('{{secretPlaceholder}}');
 });
 
 /**
@@ -353,6 +353,13 @@ test('a password property is masked in the string and debug forms of a model', f
     expect($printR)->toContain('{{secretPlaceholder}}');
     // Username is non-secret and should still be visible for debugging.
     expect($printR)->toContain('alice');
+
+    $account = new \{{modelPackage}}\Account(username: 'user', password: new \{{invokerPackage}}\{{secretTypeName}}('p@ss-word-value'));
+    expect((string) $account)->not->toContain('p@ss-word-value');
+    expect((string) $account)->toContain('password={{secretPlaceholder}}');
+    expect(print_r($account, true))->not->toContain('p@ss-word-value');
+    expect(print_r($account, true))->toContain('{{secretPlaceholder}}');
+    expect(\{{invokerPackage}}\ObjectSerializer::serialize($account))->toContain('"password":"p@ss-word-value"');
 });
 {{#phpSupport.digests}}
 

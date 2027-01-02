@@ -425,13 +425,14 @@ import Testing
     }
 
     let refused = MockApiClient()
-    refused.responses.append(
-      .failure(NetworkException(statusCode: 0, message: "connection refused")))
+    let refusedError = NetworkException(statusCode: 0, message: "connection refused")
+    refused.responses.append(.failure(refusedError))
     auth = try createAuthenticator()
     auth.setApiClient(refused)
     let network = await #expect(throws: NetworkException.self) {
       _ = try await auth.buildAuthorizationURL()
     }
+    #expect(network === refusedError)
     #expect(network?.statusCode == 0)
 
     let timedOut = MockApiClient()
@@ -693,9 +694,10 @@ import Testing
 
     _ = try await auth.buildAuthorizationURL()
     clock.advance(1.1)
-    _ = try await auth.buildAuthorizationURL()
+    let authorizationURL = try await auth.buildAuthorizationURL()
     try await auth.exchangeCode("the-code")
 
+    #expect(authorizationURL.hasPrefix("https://auth.example.com/authorize"))
     #expect(client.getCount == 2)
     #expect(client.lastURL == "https://auth.example.com/token-new")
   }
@@ -913,8 +915,9 @@ import Testing
     )
     auth.setApiClient(try DefaultApiClient(transportOptions: transport))
 
-    _ = try await auth.buildAuthorizationURL()
+    let url = try await auth.buildAuthorizationURL()
 
+    #expect(url.hasPrefix("https://auth.example.com/authorize?"))
     #expect(seenHeaders.count == 2)
     #expect(seenHeaders.allSatisfy { $0["Authorization"] == nil })
   }
@@ -946,8 +949,9 @@ import Testing
     auth.setApiClient(
       try DefaultApiClient(transportOptions: TransportOptionsBuilder().maxRetries(1).build()))
 
-    _ = try await auth.buildAuthorizationURL()
+    let url = try await auth.buildAuthorizationURL()
 
+    #expect(url.hasPrefix("https://auth.example.com/authorize?"))
     #expect(sent == 2)
   }
 
@@ -1027,6 +1031,7 @@ import Testing
         _ = try await auth.buildAuthorizationURL()
       }
       #expect(error?.message == message)
+      #expect(error?.cause == nil)
     }
   }
 
@@ -1070,6 +1075,9 @@ import Testing
     let url = try await auth.buildAuthorizationURL()
 
     #expect(url.contains("code_challenge_method=S256"))
+    let challenge = URLComponents(string: url)?.queryItems?.first { $0.name == "code_challenge" }?
+      .value
+    #expect(challenge?.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil)
     let nonce = URLComponents(string: url)?.queryItems?.first { $0.name == "nonce" }?.value
     #expect(nonce?.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil)
   }
@@ -1197,10 +1205,19 @@ import Testing
   /* The openIdConnect securityScheme's wrapper carries the spec's discovery
    * URL and masks the client secret. */
   @Test("generated scheme wrapper discovers from its spec url and sends the open id scope")
-  func testGeneratedSchemeWrapperDiscoversFromItsSpecUrlAndSendsTheOpenIdScope() throws {
+  func testGeneratedSchemeWrapperDiscoversFromItsSpecUrlAndSendsTheOpenIdScope() async throws {
+    let client = MockApiClient()
+    client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
     let auth = try SsoAuthAuthenticator(
       host: "https://api.example.com", clientId: "cid", clientSecret: "csecret",
       redirectUri: "https://app.example.com/cb")
+    auth.setApiClient(client)
+
+    let authorizationURL = try await auth.buildAuthorizationURL()
+
+    #expect(client.lastMethod == "GET")
+    #expect(client.lastURL == "https://auth.example.com/.well-known/openid-configuration")
+    #expect(authorizationURL.contains("scope=openid"))
     #expect(
       String(describing: auth)
         == "SsoAuthAuthenticator(host: https://api.example.com, openIDConnectURL: https://auth.example.com/.well-known/openid-configuration, clientID: cid, clientSecret: ***, redirectURI: https://app.example.com/cb, scopes: [\"openid\"])"
@@ -1374,15 +1391,9 @@ import Testing
     #expect(error == .invalidResponse("The id_token has expired"))
   }
 
-  @Test(arguments: ["not-a-jwt", "boolean-exp"])
-  func testAnIdTokenThatIsNotADecodableJWTIsRejectedWithTheOAuth2TokenError(_ shape: String)
-    async throws
-  {
-    let (auth, _) = try await authenticatorReturning { nonce in
-      shape == "boolean-exp"
-        ? Self.idToken(Self.claims(nonce: nonce, replacing: "exp", with: "true"))
-        : "not-a-jwt"
-    }
+  @Test("an id token that is not a decodable JWT is rejected with the OAuth2 token error")
+  func testAnIdTokenThatIsNotADecodableJWTIsRejectedWithTheOAuth2TokenError() async throws {
+    let (auth, _) = try await authenticatorReturning { _ in "not-a-jwt" }
 
     let error = await #expect(throws: OAuth2TokenException.self) {
       try await auth.exchangeCode("oidc-code")

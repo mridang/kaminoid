@@ -36,6 +36,7 @@ class ConfigurationTest {
         fun aDefaultConstructedOrBuiltConfigurationUsesTheBaseUrlFromTheSpec() {
             val config = Configuration.builder().build()
             assertEquals("/api/v3", config.baseUrl)
+            assertEquals("/api/v3", Configuration.defaultConfiguration().baseUrl)
         }
 
         @Test
@@ -127,10 +128,12 @@ class ConfigurationTest {
                     .builder()
                     .defaultHeader("X-First", "one")
                     .defaultHeader("X-Second", "two")
+                    .defaultHeaders(mapOf("X-Third" to "three"))
                     .build()
-            assertEquals(2, config.defaultHeaders.size)
+            assertEquals(3, config.defaultHeaders.size)
             assertEquals("one", config.defaultHeaders["X-First"])
             assertEquals("two", config.defaultHeaders["X-Second"])
+            assertEquals("three", config.defaultHeaders["X-Third"])
         }
     }
 
@@ -243,6 +246,7 @@ class ConfigurationTest {
             val first = Configuration.defaultConfiguration()
             val second = Configuration.defaultConfiguration()
             assertNotSame(first, second)
+            assertEquals("/api/v3", first.baseUrl)
             assertEquals(first.baseUrl, second.baseUrl)
         }
     }

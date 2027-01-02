@@ -385,6 +385,7 @@ class TestUserAgentHeader:
         body = json.loads(response.body)
         assert body["headers"]["user-agent"] == "MyApp"
         assert body["headers"]["x-request-id"] == "abc"
+        assert "(python)" not in response.body
 
 
 class TestRequestIdInjection:
@@ -615,14 +616,18 @@ class TestRedirectSecurityGuards:
         headers = {
             "Authorization": "Bearer secret",
             "Cookie": "sid=abc",
+            "Proxy-Authorization": "Basic c2VjcmV0",
             "X-Custom-Auth-Key": "k",
+            "Accept": "application/json",
         }
         client.send_request("GET", "https://example.com/start", headers, None)
         assert len(pool.calls) == 2
-        followup = {k.lower() for k in pool.calls[1][2]}
+        followup = {k.lower(): v for k, v in pool.calls[1][2].items()}
         assert "authorization" not in followup
         assert "cookie" not in followup
+        assert "proxy-authorization" not in followup
         assert "x-custom-auth-key" not in followup
+        assert followup["accept"] == "application/json"
 
     def test_on_a_cross_origin_redirect_the_sdk_keeps_its_own_proxy_credential_and_drops_authorization_headers(
         self,
@@ -644,6 +649,7 @@ class TestRedirectSecurityGuards:
                 return None
 
         observed_proxy_headers_on_followup: dict[str, str] = {}
+        observed_request_headers: list[set[str]] = []
 
         class _FakePool:
             headers = HTTPHeaderDict()
@@ -656,6 +662,9 @@ class TestRedirectSecurityGuards:
 
             def request(self, method: str, url: str, **kwargs: Any) -> Any:
                 self.calls.append((method, url))
+                observed_request_headers.append(
+                    {key.lower() for key in (kwargs.get("headers") or {})}
+                )
                 if len(self.calls) == 1:
                     return _FakeResp(
                         302, {"location": "https://other.example.com/dest"}
@@ -666,8 +675,20 @@ class TestRedirectSecurityGuards:
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _FakePool()
         client = DefaultApiClient(transport, pool_manager=pool)
-        client.send_request("GET", "https://example.com/start", {}, None)
+        client.send_request(
+            "GET",
+            "https://example.com/start",
+            {
+                "Authorization": "Bearer caller-secret",
+                "X-Tenant-Token": "tenant-secret",
+            },
+            None,
+        )
         assert len(pool.calls) == 2
+        # The caller's credentials reach the first origin but are dropped cross-origin on the follow-up.
+        assert {"authorization", "x-tenant-token"} <= observed_request_headers[0]
+        assert "authorization" not in observed_request_headers[1]
+        assert "x-tenant-token" not in observed_request_headers[1]
         # During the cross-origin follow-up, Proxy-Authorization is still present.
         assert observed_proxy_headers_on_followup == {
             "Proxy-Authorization": "Basic dXNlcjpwYXNz"
@@ -1154,6 +1175,7 @@ class TestConcurrentRedirects:
         client = DefaultApiClient()
         response = client.send_request("PATCH", chasm_http_url + "/test/echo", {}, None)
         assert response.status_code == 200
+        assert json.loads(response.body)["method"] == "PATCH"
 
 
 class TestMultipartBody:
@@ -1240,7 +1262,9 @@ class TestRepeatedGetIsNotCached:
 
         assert first.status_code == 200
         assert second.status_code == 200
+        assert json.loads(first.body)["headers"]["x-probe"] == "one"
         assert json.loads(second.body)["headers"]["x-probe"] == "two"
+        assert "cookie" not in json.loads(second.body)["headers"]
 
 
 class TestTlsVerificationEnforced:
@@ -1412,21 +1436,28 @@ class TestCancellation:
         assert not isinstance(cancelled.value, OpenAPIException)
 
     async def test_a_call_whose_signal_is_already_aborted_is_rejected_with_an_abort_error_not_a_timeout(
-        self, chasm_http_url: Any
+        self, raw_server: Any
     ) -> None:
         from petstore_client.default_api_client import RequestHandle
         from petstore_client.errors import NetworkTimeoutException
 
+        server = raw_server(
+            lambda connection: connection.head(200, "Content-Length: 0")
+        )
         client = DefaultApiClient(TransportOptions.builder().timeout(20000).build())
         handle = RequestHandle()
         handle.cancel()
 
         with pytest.raises(RuntimeError, match="cancelled") as excinfo:
             client.send_request(
-                "GET", chasm_http_url + "/test/echo", {}, None, False, handle
+                "GET", server.url("/test/echo"), {}, None, False, handle
             )
 
         assert not isinstance(excinfo.value, NetworkTimeoutException)
+        await asyncio.sleep(0.2)
+        assert server.heads == [], (
+            "a call whose signal is already aborted sends nothing"
+        )
 
 
 class TestSuppliedPoolManager:
@@ -1444,11 +1475,15 @@ class TestDefaultConfigurationRequests:
     def test_a_client_built_with_default_configuration_or_only_a_timeout_completes_a_request(
         self, chasm_http_url: Any
     ) -> None:
-        response = DefaultApiClient().send_request(
-            "POST", chasm_http_url + "/test/echo", {}, None
+        defaults = DefaultApiClient().send_request(
+            "GET", chasm_http_url + "/test/echo", {}, None
         )
+        timed = DefaultApiClient(
+            TransportOptions.builder().timeout(5000).build()
+        ).send_request("GET", chasm_http_url + "/test/echo", {}, None)
 
-        assert response.status_code == 200
+        assert defaults.status_code == 200
+        assert timed.status_code == 200
 
 
 def _alpn_options(ca_cert_path: str) -> TransportOptionsBuilder:

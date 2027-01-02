@@ -326,15 +326,17 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @DisplayName("one token is requested and cached per scope set")
   void oneTokenIsRequestedAndCachedPerScopeSet() {
     List<String> sent = new java.util.ArrayList<>();
+    List<String> replies = new java.util.ArrayList<>(List.of("read", "write-read", "base"));
     ApiClient client =
         (method, url, headers, body) -> {
           String form = String.valueOf(body);
           sent.add(form.substring(form.indexOf("scope=") + 6));
           return new ApiHttpResponse(
               200,
-              "{\"access_token\":\"t\",\"expires_in\":3600}",
+              "{\"access_token\":\"" + replies.remove(0) + "\",\"expires_in\":3600}",
               ApiHttpResponse.ResponseHeaders.empty());
         };
+    List<String> tokens = new java.util.ArrayList<>();
     OAuth2ClientCredentialsAuthenticator auth =
         new OAuth2ClientCredentialsAuthenticator(
             "https://api.example.com",
@@ -351,7 +353,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         com.example.petstore.auth.Authenticator found = resolveSchemeAuth(scopes, "first");
         HttpAwareAuthenticator used = found == null ? auth : (HttpAwareAuthenticator) found;
         used.setApiClient(client);
-        used.getAuthHeaders();
+        tokens.add(used.getAuthHeaders().get("Authorization"));
       }
     }
 
@@ -364,6 +366,15 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     api.send(Map.of());
     api.send(Map.of());
     assertEquals(List.of("read", "write+read", "base"), sent);
+    assertEquals(
+        List.of(
+            "Bearer read",
+            "Bearer write-read",
+            "Bearer read",
+            "Bearer write-read",
+            "Bearer base",
+            "Bearer base"),
+        tokens);
   }
 
   @Test
@@ -446,10 +457,12 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   void theRedactedReprShowsTheNonSecretFields() {
     OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
     String repr = auth.toString();
-    assertTrue(repr.contains("clientId=my-client-id"), repr);
-    assertTrue(repr.contains("tokenUrl=https://auth.example.com/token"), repr);
-    assertTrue(repr.contains("scopes=[read, write]"), repr);
-    assertTrue(repr.contains("clientAuthMethod=BODY"), repr);
+    assertFalse(repr.contains("my-client-secret"), repr);
+    assertEquals(
+        "OAuth2ClientCredentialsAuthenticator(host=https://api.example.com, clientId=my-client-id, "
+            + "clientSecret=***, tokenUrl=https://auth.example.com/token, "
+            + "scopes=[read, write], clientAuthMethod=BODY)",
+        repr);
   }
 
   @Test

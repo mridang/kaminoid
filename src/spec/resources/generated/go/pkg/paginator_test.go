@@ -539,14 +539,22 @@ func TestPaginator_ARepeatedCursorOrAnOffsetThatDoesNotAdvanceRaisesAPaginationE
 		return okReply(`{"items":[` + petJSON(fmt.Sprintf("p%d", n)) + `],"next_cursor":"c1"}`)
 	})
 
-	names, err := petNames(petApiFor(t, server, 0, nil).ListPetCatalogPages(context.Background(), nil).Items())
+	var names []string
+	var failures []error
+	for pet, err := range petApiFor(t, server, 0, nil).ListPetCatalogPages(context.Background(), nil).Items() {
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		names = append(names, pet.Name)
+	}
 
 	if len(names) != 2 || names[0] != "p1" || names[1] != "p2" {
 		t.Errorf("expected the page that repeated the cursor to be delivered, got %v", names)
 	}
 	var repeated *pkgerrors.PaginationException
-	if !errors.As(err, &repeated) {
-		t.Fatalf("expected a *PaginationException, got %T: %v", err, err)
+	if len(failures) != 1 || !errors.As(failures[0], &repeated) {
+		t.Fatalf("expected one *PaginationException and the end of the iteration, got %v", failures)
 	}
 	if repeated.RequestPath() != "/pet/catalog" {
 		t.Errorf("expected the request path, got %q", repeated.RequestPath())

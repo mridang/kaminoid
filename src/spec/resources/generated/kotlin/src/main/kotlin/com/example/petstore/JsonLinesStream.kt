@@ -73,13 +73,7 @@ class JsonLinesStream<T>(
 
     /** Whether the body is framed in records: what its media type says, or what the operation declares when it names no framing. */
     private val recordSeparated: Boolean =
-        when (
-            contentType[0]
-                .trim()
-                .lowercase()
-                .substringAfterLast('/')
-                .substringAfterLast('+')
-        ) {
+        when (contentType[0].trim().lowercase().substringAfterLast('/').substringAfterLast('+')) {
             "json-seq" -> true
             "x-ndjson", "jsonl", "jsonlines" -> false
             else -> recordSeparated && !multipart
@@ -290,10 +284,7 @@ class JsonLinesStream<T>(
     }
 
     /** Decodes a finished part; null for a part with a blank body. */
-    private fun decodePart(
-        text: StringBuilder,
-        number: Long,
-    ): T? {
+    private fun decodePart(text: StringBuilder, number: Long): T? {
         val value = text.toString()
         if (value.isBlank()) {
             return null
@@ -307,13 +298,11 @@ class JsonLinesStream<T>(
         return decoded ?: throw failure("Part $number of the multipart response does not decode: the item is null", null)
     }
 
-    private fun missingBoundary(): SerializationException = failure("The multipart response has no boundary in its Content-Type", null)
+    private fun missingBoundary(): SerializationException =
+        failure("The multipart response has no boundary in its Content-Type", null)
 
     /** Decodes a finished record; null for a record with no content. */
-    private fun decodeRecord(
-        text: StringBuilder,
-        number: Long,
-    ): T? {
+    private fun decodeRecord(text: StringBuilder, number: Long): T? {
         val value = text.toString()
         if (value.isBlank()) {
             return null
@@ -327,7 +316,8 @@ class JsonLinesStream<T>(
         return decoded ?: throw failure("Record $number of the JSON sequence response does not decode: the item is null", null)
     }
 
-    private fun missingSeparator(): SerializationException = failure("Record 1 of the JSON sequence response does not start with the record separator (RS, 0x1E)", null)
+    private fun missingSeparator(): SerializationException =
+        failure("Record 1 of the JSON sequence response does not start with the record separator (RS, 0x1E)", null)
 
     private fun decode(line: String): T {
         val value =
@@ -363,13 +353,7 @@ class JsonLinesStream<T>(
     }
 
     override fun toString(): String =
-        "JsonLinesStream(statusCode=${source.statusCode}, linesRead=${if (multipart) {
-            partNumber
-        } else if (recordSeparated) {
-            recordNumber
-        } else {
-            lineNumber
-        }})"
+        "JsonLinesStream(statusCode=${source.statusCode}, linesRead=${if (multipart) partNumber else if (recordSeparated) recordNumber else lineNumber})"
 
     private companion object {
         /** The record separator of RFC 7464. */

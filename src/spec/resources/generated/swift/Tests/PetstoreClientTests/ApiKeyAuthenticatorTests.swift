@@ -175,7 +175,7 @@ import Testing
   }
 
   @Test("a valid cookie API key is added to the request cookies")
-  func testAValidCookieApiKeyIsAddedToTheRequestCookies() throws {
+  func testAValidCookieApiKeyIsAddedToTheRequestCookies() async throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com",
       keyParamName: "session",
@@ -183,6 +183,8 @@ import Testing
       location: .cookie
     )
     #expect(auth.cookieParams() == ["session": "abc123"])
+    #expect(try await auth.authHeaders() == [:])
+    #expect(auth.queryParams() == [:])
   }
 
   /* authenticator-secret-in-default-string-repr: the default string
@@ -389,6 +391,7 @@ import Testing
   @Test(arguments: ["ApiKeyHeader", "InternalApiKey", "ApiKeyQuery", "SessionCookie"])
   func testGeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(scheme: String) throws {
     let auth = try Self.schemeWrapper(scheme, apiKey: "debug-key-value")
+    #expect(String(reflecting: auth).contains("apiKey: ***"))
     #expect(!String(reflecting: auth).contains("debug-key-value"))
   }
 
@@ -578,11 +581,21 @@ import Testing
   /* A secret passed to an authenticator never appears in its description or dump. */
   @Test("a secret passed to an authenticator never appears in a stack trace error message or dump")
   func testASecretPassedToAnAuthenticatorNeverAppearsInAStackTraceErrorMessageOrDump() throws {
-    let auth = try ApiKeyAuthenticator(
-      host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: "key-secret-018",
-      location: .header)
-    #expect(!String(describing: auth).contains("key-secret-018"))
-    #expect(!String(reflecting: auth).contains("key-secret-018"))
+    let error = #expect(throws: ConfigurationException.self) {
+      _ = try ApiKeyAuthenticator(
+        host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: "key-secret-018\r\n",
+        location: .header)
+    }
+    guard case .invalidArgument(let message)? = error else {
+      Issue.record(
+        "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+      return
+    }
+    #expect(
+      message == "API key value for 'X-API-Key' contains forbidden control characters (CR/LF/NUL)")
+    #expect(!message.contains("key-secret-018"))
+    #expect(!String(describing: error).contains("key-secret-018"))
+    #expect(!String(reflecting: error).contains("key-secret-018"))
   }
 
   /* A header key is sent under its fixed name with its value unchanged. */
@@ -651,15 +664,25 @@ import Testing
   func testACredentialIsSentWithTheSecuritySchemeTheOperationDeclaresSuchAsAnAPIKeyHeader()
     async throws
   {
+    let server = try LoopbackServer.mount { _, _ in .ok() }
+    defer { server.stop() }
     let auth = try ApiKeyAuthenticator(
-      host: "https://api.example.com",
+      host: server.origin,
       keyParamName: "X-API-Key",
       apiKey: "key-1",
       location: .header
     )
-    let headers = try await auth.authHeaders()
-    #expect(headers["X-API-Key"] == "key-1")
-    #expect(headers["Authorization"] == nil)
+    let config = ConfigurationBuilder().baseURL(server.origin).build()
+    let api = BaseApi(apiClient: DefaultApiClient(), config: config, authenticator: auth)
+    let params = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/items", queryParams: [:], headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json", returnType: "String",
+      auth: nil)
+    _ = try? await api.invokeAPI(params)
+
+    #expect(server.requests.count == 1)
+    #expect(server.requests.first?.header("X-API-Key") == "key-1")
+    #expect(server.requests.first?.header("Authorization") == nil)
   }
 
   @Test("a credential given as a secret is sent plain and never printed")

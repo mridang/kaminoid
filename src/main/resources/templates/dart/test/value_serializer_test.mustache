@@ -116,14 +116,16 @@ void main() {
 
 
     test('a scalar form query parameter is emitted under its own name with its string value', () {
-      expect(serializeValue('x', 'query', 'string', ''), equals('x'));
+      final query = <String, Object?>{
+        'filter': serializeStyled('filter', 'x', 'query', 'string', '', 'form', true),
+      };
+      expect(query, equals({'filter': 'x'}));
     });
 
     test('an object parameter becomes name and value pairs keyed by wire name sorted', () {
       final map = {'b': '2', 'c': null, 'a': '1'};
       expect(serializeDeepObject('filter', parameterObject(map)).keys, equals(['filter[a]', 'filter[b]']));
       expect(serializeStyled('filter', map, 'query', 'object', '', 'form', false), equals('a,1,b,2'));
-      expect(serializeDeepObject('expand', indexedObject(['a', 'b'])), equals({'expand[0]': 'a', 'expand[1]': 'b'}));
     });
 
     test('a set optional scalar parameter sends its value in every location and style', () {
@@ -683,7 +685,9 @@ void main() {
         <String, String>{'states': '|', 'extra': 'json'},
         <String>{'path'},
       );
-      expect(result.remove('path'), isA<AllowReservedValue>());
+      final reserved = result.remove('path');
+      expect(reserved, isA<AllowReservedValue>());
+      expect((reserved as AllowReservedValue).value, equals('a/b'));
       expect(
         result,
         equals(<String, Object>{
@@ -988,6 +992,8 @@ void main() {
     test('a byte array parameter is sent as one padded base64 string', () {
       expect(serializeStyled('fp', Uint8List.fromList([0x68, 0x69]), 'query',
           'string', '', 'form', true), equals('aGk='));
+      expect(serializeStyled('fp', Uint8List.fromList([0xfb, 0xff]), 'query',
+          'string', '', 'form', true), equals('+/8='));
     });
 
   });

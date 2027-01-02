@@ -32,11 +32,11 @@ func TestServerConfiguration_SubstitutesVariablesWithTheirDefaultValues(t *testi
 		},
 	)
 
-	url, err := server.URL(map[string]string{"env": "staging", "version": "v2"})
+	url, err := server.URL(map[string]string{})
 	if err != nil {
 		t.Fatalf("URL() returned error: %v", err)
 	}
-	if want := "https://staging.example.com/api/v2"; url != want {
+	if want := "https://api.example.com/api/v3"; url != want {
 		t.Errorf("URL = %q, want %q", url, want)
 	}
 }
@@ -413,8 +413,19 @@ func TestServerConfiguration_ChangingTheVariablesMapAServerConfigurationWasBuilt
 	}
 	config := petstore.NewServerConfiguration("https://{env}.example.com", "server", variables)
 	variables["env"] = petstore.NewServerVariable("changed", "changed", []string{"changed"})
+	variables["extra"] = petstore.NewServerVariable("x", "", []string{"x"})
 	if got := config.Variables()["env"].DefaultValue(); got != "prod" {
 		t.Errorf("expected the built default kept, got %q", got)
+	}
+	if _, ok := config.Variables()["extra"]; ok {
+		t.Error("expected the variable added after the build to be absent")
+	}
+	url, err := config.URL(nil)
+	if err != nil {
+		t.Fatalf("URL() returned error: %v", err)
+	}
+	if want := "https://prod.example.com"; url != want {
+		t.Errorf("URL = %q, want %q", url, want)
 	}
 }
 

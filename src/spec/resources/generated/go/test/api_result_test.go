@@ -76,6 +76,13 @@ func TestApiResult_BuildingAResultLeavesTheCallersOwnHeaderMapUnchanged(t *testi
 	if got := result.Headers.Names(); len(got) != 1 || got[0] != "content-type" {
 		t.Errorf("expected the result to carry only content-type, got %v", got)
 	}
+	if got := result.Headers.Get("Content-Type"); got != "application/json" {
+		t.Errorf("expected the result's content-type to be application/json, got %q", got)
+	}
+	source["X-Added"] = []string{"later"}
+	if got := result.Headers.Get("X-Added"); got != "" {
+		t.Errorf("expected a header added to the caller's map later to stay out of the result, got %q", got)
+	}
 }
 
 func TestApiResult_AnAPIResultExposesTheDeserializedModelAsItsData(t *testing.T) {

@@ -237,13 +237,15 @@ public class PetApiTest
     [Fact(DisplayName = "get pet by name sends the required query param on the wire")]
     public async global::System.Threading.Tasks.Task GetPetByNameSendsTheRequiredQueryParamOnTheWire()
     {
-        var result = await _api.GetPetByNameAsync(
+        var client = new UrlCapturingApiClient();
+        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await api.GetPetByNameAsync(
             "Rex",
-            new GetPetByNameOptions { Category = "dogs", XCorrelationId = "corr-1" }
+            new GetPetByNameOptions { Category = "cats", XCorrelationId = "corr-1" }
         );
 
-        Assert.NotNull(result);
-        Assert.NotNull(result.Name);
+        Assert.Contains("category=cats", client.CapturedUrl!.Query, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a path value containing replacement patterns is inserted literally")]
@@ -297,8 +299,11 @@ public class PetApiTest
     [Fact(DisplayName = "an empty required path parameter is refused")]
     public async global::System.Threading.Tasks.Task AnEmptyRequiredPathParameterIsRefused()
     {
+        var client = new QueryCapturingApiClient();
+        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
+        var api = new PetApi(client, config);
         var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
-            _api.GetPetByNameAsync(
+            api.GetPetByNameAsync(
                 "",
                 new GetPetByNameOptions { Category = "c", XCorrelationId = "r" }
             )
@@ -308,6 +313,7 @@ public class PetApiTest
             ex.Message,
             StringComparison.Ordinal
         );
+        Assert.Null(client.CapturedUrl);
     }
 
     [Fact(DisplayName = "a null required form field raises an argument error naming the field")]
@@ -733,6 +739,14 @@ public class PetApiTest
                 method.ReturnType
             );
         }
+
+        var withHttpInfo = typeof(IPetApi)
+            .GetMethods()
+            .Single(m => m.Name == "GetPetAvatarWithHttpInfoAsync");
+        Assert.Equal(
+            typeof(global::System.Threading.Tasks.Task<ApiResult<ByteStream>>),
+            withHttpInfo.ReturnType
+        );
     }
 
     [Fact(DisplayName = "getting a pet photo returns the photo bytes")]
@@ -1993,10 +2007,15 @@ public class PetApiTest
         // kept escaped, so the double-encoded "%25xx" artifacts survive
         // canonicalisation and are the reliable regression signal.
         string url = client.CapturedUrl!.AbsoluteUri;
-        // '/' inside the value is always kept as %2F by .NET Uri.
-        Assert.Contains("b%2Fc", url, StringComparison.Ordinal);
+        // A space is sent as %20 and '/' inside the value as %2F by .NET Uri.
+        Assert.Contains("a%20b%2Fc", url, StringComparison.Ordinal);
         // matrix style on petId -> ";petId=7".
         Assert.Contains(";petId=7", url, StringComparison.Ordinal);
+
+        // A lone percent sign is encoded once, as %25, in the final URL.
+        var percentClient = new UrlCapturingApiClient();
+        await new PetApi(percentClient, config).GetPetTagAsync(7L, "a%b", new GetPetTagOptions());
+        Assert.Contains("a%25b", percentClient.CapturedUrl!.AbsoluteUri, StringComparison.Ordinal);
         // The double-encoded artifacts (the old api-template bug) must NOT appear.
         Assert.DoesNotContain("%2520", url, StringComparison.Ordinal);
         Assert.DoesNotContain("%252F", url, StringComparison.Ordinal);
@@ -2723,9 +2742,11 @@ public class PetApiTest
     {
         var mockApi = NewPetApiForMock(404, "application/json", "{\"message\":\"Pet not found\"}");
 
-        await Assert.ThrowsAsync<PetstoreClient.Errors.NotFoundException>(async () =>
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NotFoundException>(async () =>
             await mockApi.GetPetByIdAsync(99999L)
         );
+        Assert.Equal(404, ex.StatusCode);
+        Assert.Equal("{\"message\":\"Pet not found\"}", ex.ResponseBody);
     }
 
     [Fact(DisplayName = "an empty body on an operation that returns a value raises an API error")]
@@ -2809,9 +2830,11 @@ public class PetApiTest
             "{\"message\":\"Internal server error\"}"
         );
 
-        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(async () =>
-            await mockApi.GetPetByIdAsync(1L)
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(
+            async () =>
+                await mockApi.GetPetByIdAsync(1L)
         );
+        Assert.Equal(500, ex.StatusCode);
     }
 
     [Fact(DisplayName = "downloading a binary mock returns the bytes")]
@@ -3249,9 +3272,10 @@ public class PetApiTest
 
         await api.AttachPetImageAsync(1L, new AttachPetImageOptions { Image = imageData });
 
-        Assert.Matches(
-            "Content-Disposition: form-data; name=\"image\"; [^\r\n]*\r\nContent-Type: application/octet-stream\r\n\r\n",
-            handler.Body
+        Assert.Contains(
+            "Content-Disposition: form-data; name=\"image\"; filename=\"image\"\r\nContent-Type: application/octet-stream\r\n\r\n\u0089PNG",
+            System.Text.Encoding.Latin1.GetString(handler.BodyBytes),
+            StringComparison.Ordinal
         );
     }
 
@@ -3738,7 +3762,7 @@ public class PetApiTest
         var client = new DateWireCapturingApiClient { ResponseBody = "\"ok\"" };
         var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
 
-        await api.GetPetSummaryAsync(
+        string summary = await api.GetPetSummaryAsync(
             7L,
             new DateOnly(2024, 1, 15),
             new GetPetSummaryOptions
@@ -3748,6 +3772,7 @@ public class PetApiTest
             }
         );
 
+        Assert.Equal("ok", summary);
         Assert.Contains(
             "/pet/7/summary/;asOf=2024-01-15",
             client.CapturedUrl!.AbsoluteUri,

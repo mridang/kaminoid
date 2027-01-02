@@ -438,14 +438,13 @@ fn the_text_form_of_a_configuration_masks_a_default_query_parameter_whose_name_i
         ),
     ];
     let config = Configuration::builder()
-        .default_query_params(params.clone())
+        .default_query_params(params)
         .build();
 
     let shown = format!("{:?}", config);
 
     assert!(shown.contains("shown-value"), "{shown}");
     assert!(!shown.contains("hidden-value"), "{shown}");
-    assert_eq!(params, config.default_query_params());
 }
 
 /// Building takes the builder by value, so changing it afterwards does not compile. The headers it

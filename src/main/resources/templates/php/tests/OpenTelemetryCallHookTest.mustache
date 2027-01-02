@@ -267,9 +267,11 @@ test('metric instruments carry a name and a unit but no description', function (
 
     expect($exported[0]->getStatus()->getDescription())->toBe('');
     $recorded = HookTelemetry::metrics($reader, $metrics);
-    expect($recorded)->not->toBe([]);
+    expect(array_keys($recorded))->toEqualCanonicalizing(['http.client.request.count', 'http.client.request.duration']);
+    expect($recorded['http.client.request.count']->unit)->toBe('{request}');
+    expect($recorded['http.client.request.duration']->unit)->toBe('s');
     foreach ($recorded as $metric) {
-        expect($metric->unit)->not->toBe('');
+        expect($metric->name)->not->toBe('');
         expect((string) $metric->description)->toBe('');
     }
 });

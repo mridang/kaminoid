@@ -13,21 +13,26 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class NoticeAcknowledgement(
-    /**
-     * The `ok` property.
-     */
-    @SerialName("ok")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val ok: Boolean,
-    /**
-     * A line of the container's hosts file, as IP_address canonical_hostname \[aliases...\]
-     */
-    @SerialName("hosts")
-    val hosts: String? = null,
-)
+  /**
+   * The `ok` property.
+   */
+  @SerialName("ok")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val ok: Boolean,
+  /**
+   * A line of the container's hosts file, as IP_address canonical_hostname \[aliases...\]
+   */
+  @SerialName("hosts")
+  val hosts: String? = null,
+) {
+}

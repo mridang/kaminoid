@@ -21,6 +21,7 @@ public class ApiExceptionTest
         );
 
         Assert.Equal(404, ex.StatusCode);
+        Assert.Equal("not found", ex.Message);
         Assert.Equal("{\"id\":7,\"name\":\"missing\"}", ex.ResponseBody);
         Assert.Equal("application/json", (ex.ResponseHeaders!.GetValues("content-type") is [var first30, ..] ? first30 : null)!);
         Assert.Null(ex.ErrorBody);
@@ -103,10 +104,9 @@ public class ApiExceptionTest
             })
         );
 
-        Assert.Contains(
-            "\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}",
-            ex.ToString(),
-            StringComparison.Ordinal
+        Assert.Equal(
+            "moved\nHTTP status code: 302\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}",
+            ex.ToString()
         );
     }
 
@@ -147,7 +147,7 @@ public class ApiExceptionTest
     public void FromResponseRecordsTheRequestMethodAndPathWithoutTheQueryString()
     {
         var ex = ApiException.FromResponse(
-            404, ResponseHeaders.Empty, "{}", "GET", "/items/7");
+            404, ResponseHeaders.Empty, "{}", "GET", "/items/7?token=secret#top");
 
         Assert.IsType<NotFoundException>(ex);
         Assert.Equal("GET", ex.RequestMethod);
@@ -157,6 +157,7 @@ public class ApiExceptionTest
             "API returned status code 404\nHTTP status code: 404\nRequest: GET /items/7",
             ex.ToString(),
             StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", ex.ToString(), StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a transport failure keeps the underlying transport error reachable as its cause")]
@@ -270,6 +271,9 @@ public class ApiExceptionTest
         var ex = new ApiException(500, "down", null, "oops");
 
         Assert.Equal("down\nHTTP status code: 500\nResponse body: oops", ex.ToString());
+        Assert.Equal("down\nHTTP status code: 500", new ApiException(500, "down", ResponseHeaders.Empty, "").ToString());
+        Assert.Equal("missing\nHTTP status code: 404", new ApiException(404, "missing", ResponseHeaders.Empty, "").ToString());
+        Assert.Equal("connection reset", new ApiException(0, "connection reset", null, null).ToString());
     }
 
     [Fact(DisplayName = "an error with no message whether null or empty renders a default message text")]
@@ -728,11 +732,11 @@ public class ApiExceptionTest
         );
 
         string rendered = ex.ToString();
-        Assert.DoesNotContain("s3cret", rendered, StringComparison.Ordinal);
-        Assert.DoesNotContain("Bearer realm", rendered, StringComparison.Ordinal);
-        Assert.DoesNotContain("k-123", rendered, StringComparison.Ordinal);
-        Assert.Contains("\"set-cookie\":[\"{{secretPlaceholder}}\"]", rendered, StringComparison.Ordinal);
-        Assert.Contains("\"x-request-id\":\"abc\"", rendered, StringComparison.Ordinal);
+        Assert.Equal(
+            "denied\nHTTP status code: 401\nResponse headers: {\"set-cookie\":[\"{{secretPlaceholder}}\"],\"www-authenticate\":\"{{secretPlaceholder}}\",\"x-api-key\":\"{{secretPlaceholder}}\",\"x-request-id\":\"abc\"}",
+            rendered
+        );
+        Assert.Equal((System.Collections.Generic.IEnumerable<string>)["session=s3cret"], ex.ResponseHeaders!.GetValues("Set-Cookie"));
     }
 
     [Fact(DisplayName = "every set cookie line is masked in the rendered message and both lines are kept")]
@@ -780,6 +784,28 @@ public class ApiExceptionTest
         Assert.Same(cause, new InternalServerErrorException("boom", cause).InnerException);
         Assert.Same(cause, new ClientException(418, "teapot", cause).InnerException);
         Assert.Same(cause, new ServerException(503, "unavailable", cause).InnerException);
+
+        Assert.Null(new BadRequestException("bad").InnerException);
+        Assert.Null(new UnauthorizedException("unauthorized").InnerException);
+        Assert.Null(new ForbiddenException("forbidden").InnerException);
+        Assert.Null(new NotFoundException("missing").InnerException);
+        Assert.Null(new ConflictException("conflict").InnerException);
+        Assert.Null(new UnprocessableEntityException("invalid").InnerException);
+        Assert.Null(new TooManyRequestsException("boom").InnerException);
+        Assert.Null(new PaymentRequiredException("boom").InnerException);
+        Assert.Null(new MethodNotAllowedException("boom").InnerException);
+        Assert.Null(new RequestTimeoutException("boom").InnerException);
+        Assert.Null(new GoneException("boom").InnerException);
+        Assert.Null(new PayloadTooLargeException("boom").InnerException);
+        Assert.Null(new UnsupportedMediaTypeException("boom").InnerException);
+        Assert.Null(new LockedException("boom").InnerException);
+        Assert.Null(new NotImplementedStatusException("boom").InnerException);
+        Assert.Null(new BadGatewayException("boom").InnerException);
+        Assert.Null(new ServiceUnavailableException("boom").InnerException);
+        Assert.Null(new GatewayTimeoutException("boom").InnerException);
+        Assert.Null(new InternalServerErrorException("boom").InnerException);
+        Assert.Null(new ClientException(418, "teapot", null!).InnerException);
+        Assert.Null(new ServerException(503, "unavailable", null!).InnerException);
     }
 
 
@@ -1003,10 +1029,11 @@ public class ApiExceptionTest
     [Fact(DisplayName = "a declared error schema exception holds no typed body until a body is decoded.")]
     public void ADeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded()
     {
-        var ex = new {{className}}({{#csFamilies}}{{sampleStatus}}, {{/csFamilies}}"declared");
+        var ex = new {{className}}({{#csFamilies}}{{sampleStatus}}, {{/csFamilies}}"declared", ResponseHeaders.Empty, "{\"code\":\"denied\"}");
 
         Assert.IsAssignableFrom<{{parentClassName}}>(ex);
         Assert.Null(ex.ErrorBody);
+        Assert.Equal("{\"code\":\"denied\"}", ex.ResponseBody);
     }
 {{/csFirstErrorSchemas}}
 
@@ -1214,12 +1241,25 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "error fields cannot be changed after the error is built.")]
-
     public void ErrorFieldsCannotBeChangedAfterTheErrorIsBuilt()
     {
         var property = typeof(ApiException).GetProperty("StatusCode");
 
         Assert.NotNull(property);
         Assert.Null(property!.SetMethod);
+
+        var ex = new ApiException(
+            404,
+            "not found",
+            ResponseHeaders.From(new Dictionary<string, string> { { "k", "v" } }),
+            "body",
+            "parsed"
+        );
+
+        Assert.Equal(404, ex.StatusCode);
+        Assert.Equal("not found", ex.Message);
+        Assert.Equal("body", ex.ResponseBody);
+        Assert.Equal("parsed", ex.ErrorBody);
+        Assert.Equal("v", ex.ResponseHeaders!.FirstValue("k"));
     }
 }

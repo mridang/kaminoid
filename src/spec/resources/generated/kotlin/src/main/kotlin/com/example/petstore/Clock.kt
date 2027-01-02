@@ -24,6 +24,7 @@ import kotlin.time.TimeMark
  * through this clock.
  */
 interface Clock {
+
     /** The current wall-clock instant. */
     fun now(): Instant
 
@@ -43,9 +44,7 @@ interface Clock {
  * waits in real time otherwise. Internal: it is not part of the public API.
  */
 internal interface DeadlineClock {
+
     /** Runs [block] and returns its result, or null when [duration] passes first; the block is then cancelled. */
-    suspend fun <T> withDeadlineOrNull(
-        duration: Duration,
-        block: suspend () -> T,
-    ): T?
+    suspend fun <T> withDeadlineOrNull(duration: Duration, block: suspend () -> T): T?
 }

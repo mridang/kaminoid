@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PetstoreClient\ServerConfiguration;
 use PetstoreClient\ServerVariable;
 
 test('a null description is allowed', function (): void {
@@ -14,6 +15,10 @@ test('empty enum values means any value allowed', function (): void {
     $variable = new ServerVariable(defaultValue: 'v3');
 
     expect($variable->enumValues)->toBe([]);
+    expect($variable->description)->toBeNull();
+
+    $server = new ServerConfiguration('https://{env}.api.example.com', null, ['env' => $variable]);
+    expect($server->getUrl(['env' => 'anything-at-all']))->toBe('https://anything-at-all.api.example.com');
 });
 
 test('exposes the default value description and enum values', function (): void {
@@ -35,14 +40,15 @@ test('enum does not contain a value outside the allowed set', function (): void 
 });
 
 test('a server variable freezes its enum values so they cannot be mutated', function (): void {
-    $variable = new ServerVariable(defaultValue: 'v3', enumValues: ['v2', 'v3']);
+    $variable = new ServerVariable(defaultValue: 'prod', enumValues: ['prod', 'staging']);
 
     expect(function () use ($variable): void {
         $values = (new \ReflectionProperty(ServerVariable::class, 'enumValues'))->getValue($variable);
         \assert(is_array($values));
-        $values[] = 'v4';
+        $values[] = 'dev';
         (new \ReflectionProperty(ServerVariable::class, 'enumValues'))->setValue($variable, $values);
     })->toThrow(\Error::class);
+    expect($variable->enumValues)->toBe(['prod', 'staging']);
 });
 
 test('changing the allowed values a server variable was built from does not change them', function (): void {

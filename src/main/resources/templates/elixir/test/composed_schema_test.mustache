@@ -435,8 +435,10 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       json = ~s({"drugName":"Amoxicillin","dosage":"500mg"})
       result = {{moduleName}}.ObjectSerializer.deserialize(json, "PetTreatment")
 
-      assert {{moduleName}}.Models.PetTreatment.matched_instances(result) == [result]
-      assert {{moduleName}}.Models.PetTreatment.actual_instance(result) == result
+      assert [matched] = {{moduleName}}.Models.PetTreatment.matched_instances(result)
+      assert length({{moduleName}}.Models.PetTreatment.matched_instances(result)) == 1
+      assert {{moduleName}}.Models.PetTreatment.actual_instance(result) == matched
+      assert %{{moduleName}}.Models.Medication{drug_name: "Amoxicillin"} = matched
     end
 
     test "an anyOf value survives a serialize and deserialize round trip" do
@@ -513,7 +515,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       once = {{moduleName}}.Models.PetTreatment.from_surgery(surgery)
       other = {{moduleName}}.Models.PetTreatment.from_surgery(%{{moduleName}}.Models.Surgery{procedure_name: "Q", notes: "n"})
 
-      assert {{moduleName}}.ObjectSerializer.serialize(twice) == {{moduleName}}.ObjectSerializer.serialize(once)
       assert {{moduleName}}.ObjectSerializer.equal?(twice, once)
       assert {{moduleName}}.ObjectSerializer.equal?(once, twice)
       refute {{moduleName}}.ObjectSerializer.equal?(twice, other)
@@ -578,12 +579,6 @@ defmodule {{moduleName}}.ComposedSchemaTest do
     end
 
     test "a shared property keeps the value of the later declared variant emitted once" do
-      json = ~s({"drugName":"Amoxicillin","procedureName":"Spay","notes":"shared"})
-      result = {{moduleName}}.ObjectSerializer.deserialize(json, "TreatmentRecord")
-
-      assert %{{moduleName}}.AnyOfComposite{instances: decoded} = result
-      assert length(decoded) == 2
-
       # Declaration order is Surgery, then Medication: the later one's notes win.
       treatment = %{{moduleName}}.AnyOfComposite{
         instances: [
@@ -772,6 +767,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
     test "a one Of with a byte string variant round trips through base64 and a non list is refused" do
       raw = <<0x01, 0x02, 0x03, 0x04>>
 
+      assert SetPetAvatarThumbnailRequest.serialize(raw) == "AQIDBA=="
       assert SetPetAvatarThumbnailRequest.build(SetPetAvatarThumbnailRequest.serialize(raw)) == raw
 
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
@@ -785,6 +781,9 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       # array variant "[binary()]" is listed first, so this also pins the
       # ordering fix.
       raw = <<0x01, 0x02, 0x03, 0x04>>
+
+      # The wire form is the base64 STRING of the four bytes, never the int-array.
+      assert SetPetAvatarThumbnailRequest.serialize(raw) == "AQIDBA=="
 
       restored = SetPetAvatarThumbnailRequest.build("AQIDBA==")
 

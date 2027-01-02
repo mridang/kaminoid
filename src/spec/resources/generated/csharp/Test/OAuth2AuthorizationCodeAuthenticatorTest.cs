@@ -478,6 +478,20 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
             auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken)
         );
         Assert.Equal("Must call ExchangeCodeAsync() before making API requests", ex.Message);
+
+        var manager = new OAuth2TokenManager();
+        var managerClient = new FakeApiClient();
+        managerClient.Enqueue("{\"error\":\"invalid_grant\"}", statusCode: 400);
+        manager.SetApiClient(managerClient);
+        _ = await Assert.ThrowsAsync<OAuth2ServerException>(() =>
+            manager.ExchangeAsync(
+                new Uri("https://auth.example.com/token"),
+                new Dictionary<string, string> { ["grant_type"] = "authorization_code" },
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.False(manager.IsExchanged);
+        Assert.Null(manager.RefreshToken);
     }
 
     [Fact(
@@ -642,11 +656,15 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         var auth = CreateAuthenticatorWithRedirect(new Uri(redirect));
         auth.SetApiClient(client);
 
+        var query = System.Web.HttpUtility.ParseQueryString(auth.BuildAuthorizationUrl("s").Query);
         await auth.ExchangeCodeAsync("auth-code-xyz");
+        var form = System.Web.HttpUtility.ParseQueryString(client.LastBody!);
 
         Assert.NotNull(client.LastBody);
         Assert.Contains(expected, client.LastBody!, StringComparison.Ordinal);
         Assert.DoesNotContain(expected + "%2F", client.LastBody!, StringComparison.Ordinal);
+        Assert.Equal(43, form["code_verifier"]!.Length);
+        Assert.Equal(S256(form["code_verifier"]!), query["code_challenge"]);
     }
 
     /// <summary>
@@ -696,6 +714,11 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         string url = auth.BuildAuthorizationUrl("s!t(a)te'").OriginalString;
 
         Assert.Contains("client_id=id~%2A%21%27%28%29&", url, StringComparison.Ordinal);
+        Assert.Contains(
+            "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&",
+            url,
+            StringComparison.Ordinal
+        );
         Assert.Contains("scope=a~b%20c%2Ad", url, StringComparison.Ordinal);
         Assert.Contains("state=s%21t%28a%29te%27", url, StringComparison.Ordinal);
     }

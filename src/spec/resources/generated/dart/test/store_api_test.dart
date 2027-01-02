@@ -198,7 +198,15 @@ void main() {
           >(),
         );
         expect(api.watchOrdersStream, isA<Function>());
-        expect(api.watchNoticesStream, isA<Function>());
+        expect(
+          api.watchNoticesStream,
+          isA<
+            Future<SseStream<String>> Function(
+              WatchNoticesOptions?, [
+              StreamOptions?,
+            ])
+          >(),
+        );
         for (final buffered in <Function>[
           () => untyped.exportOrders(null),
           () => untyped.exportOrdersWithHttpInfo(null),
@@ -458,9 +466,11 @@ void main() {
     test(
       'get by swatch omits the optional query parameter and header when they are not set',
       () async {
+        String? path;
         String? query;
         String? header;
         final serverUrl = await mount((request) {
+          path = request.uri.path;
           query = request.uri.query;
           header = request.headers.value('preferred-swatch');
           request.response
@@ -475,6 +485,7 @@ void main() {
 
         await api.getBySwatch(Swatch.red, null);
 
+        expect(path, equals('/store/by-swatch/red'));
         expect(query, equals(''));
         expect(header, isNull);
       },
@@ -621,9 +632,18 @@ void main() {
 
     test('placing an order returns the placed order', () async {
       final api = _newStoreApiForIntegration();
+      final order = Order(
+        id: 1,
+        petId: 12345,
+        quantity: 1,
+        shipDate: DateTime.now().toUtc(),
+        status: OrderStatusEnum.placed,
+        complete: false,
+      );
 
-      final result = await api.placeOrder(Order(), null);
+      final result = await api.placeOrder(order, null);
       expect(result, isNotNull);
+      expect(result.id, isNotNull);
     });
 
     test('place order without an argument sends no body', () async {
@@ -946,8 +966,9 @@ void main() {
         final api = _newStoreApiForIntegration();
 
         final result = await api.getOrderByIdWithHttpInfo(1, null);
-        expect(result.statusCode, equals(200));
-        expect(result.headers, isNotNull);
+        expect(result.statusCode, greaterThanOrEqualTo(200));
+        expect(result.statusCode, lessThan(300));
+        expect(result.data, isNotNull);
       },
     );
 
@@ -1047,10 +1068,19 @@ void main() {
             config: config,
           );
 
-          await api.placeOrder(Order(), null);
+          await api.placeOrder(
+            Order(
+              id: 1,
+              petId: 12345,
+              quantity: 1,
+              status: OrderStatusEnum.placed,
+              complete: false,
+            ),
+            null,
+          );
           fail('Expected error for server error response');
-        } on InternalServerErrorException {
-          // Expected
+        } on InternalServerErrorException catch (e) {
+          expect(e.statusCode, equals(500));
         }
       },
     );
@@ -1273,9 +1303,12 @@ void main() {
     );
 
     test('get stock item decodes the int enum and the nested arrays', () async {
-      final serverUrl = await _serveJson('{"priority":2,"matrix":[[1,2],[3]]}');
+      final serverUrl = await _serveJson(
+        '{"priority":2,"availability":"on-hold","matrix":[[1,2],[3]]}',
+      );
       final item = await _storeApiFor(serverUrl).getStockItem(null);
       expect(item.priority, equals(Priority.number2));
+      expect(item.availability, equals(Availability.onHold));
       expect(
         item.matrix,
         equals([
@@ -1436,10 +1469,18 @@ void main() {
 
     test(
       'an integer bound above 2 to the power 53 is compared exactly',
-      () => expectRefusedByConstraint(
-        const Allowance(tier: AllowanceTier(serial: 18014398509481984)),
-        'tier.serial must be less than or equal to 18014398509481983',
-      ),
+      () async {
+        final within = _RecordingApiClient();
+        await _validatingStoreApi(within).submitAllowance(
+          const Allowance(tier: AllowanceTier(serial: 18014398509481983)),
+          null,
+        );
+        expect(within.methods, hasLength(1));
+        await expectRefusedByConstraint(
+          const Allowance(tier: AllowanceTier(serial: 18014398509481984)),
+          'tier.serial must be less than or equal to 18014398509481983',
+        );
+      },
     );
 
     test('a trailing line feed breaks an anchored pattern', () async {

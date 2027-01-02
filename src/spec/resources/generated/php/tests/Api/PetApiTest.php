@@ -207,6 +207,7 @@ test('adding a pet sends the pet and returns the stored pet', function (): void 
     $result = $this->api->addPet($pet, new AddPetOptions());
 
     expect($result)->toBeInstanceOf(Pet::class);
+    expect($result->name)->not->toBeNull();
 });
 
 test('add pet with http info returns the full result with its status code', function (): void {
@@ -252,6 +253,8 @@ test('get pet by id with http info returns the full result with its status code'
 
     expect($result->statusCode)->toBe(200);
     expect($result->data)->toBeInstanceOf(Pet::class);
+    expect($result->headers)->toBeInstanceOf(ResponseHeaders::class);
+    expect($result->rawBody)->not->toBe('');
 });
 
 test('update pet with http info returns the full result with its status code', function (): void {
@@ -807,15 +810,12 @@ test('a request target shown in an error is reduced to its path without query or
 test('a call sends the matrix date segment the session cookie and the date array', function (): void {
     [$api, $captured] = newBodyCapturingPetApi();
 
-    try {
-        $api->getPetSummary(7, new \DateTime('2024-01-15'), new GetPetSummaryOptions(
-            session: 'abc',
-            days: [new \DateTime('2024-02-01'), new \DateTime('2024-02-02')]
-        ));
-    } catch (\Throwable) {
-        // Only the captured request matters here.
-    }
+    $summary = $api->getPetSummary(7, new \DateTime('2024-01-15'), new GetPetSummaryOptions(
+        session: 'abc',
+        days: [new \DateTime('2024-02-01'), new \DateTime('2024-02-02')]
+    ));
 
+    expect($summary)->toContain('saved');
     expect($captured->url)->toContain('/pet/7/summary/;asOf=2024-01-15');
     expect($captured->url)->toContain('days=2024-02-01&days=2024-02-02');
     expect($captured->headers['Cookie'] ?? null)->toBe('session=abc');
@@ -943,6 +943,7 @@ test('an array form field emits repeated keys', function (): void {
         tags: ['friendly', 'calm'],
     ));
 
+    expect($captured->body)->toContain('nickname=Rex');
     expect($captured->body)->toContain('tags=friendly');
     expect($captured->body)->toContain('tags=calm');
     // The csv form (tags=friendly,calm) and the bracket form (tags[]=) are
@@ -1368,6 +1369,7 @@ test('multipart parts are built and sent in declaration order', function (): voi
 
     $api->uploadPetDocument(1, new UploadPetDocumentOptions(
         BodySource::ofFile($tmpFile),
+        documentType: 'vaccination_record',
         notes: 'declared second',
         isPrimary: true,
         pageCount: 3,
@@ -1378,7 +1380,7 @@ test('multipart parts are built and sent in declaration order', function (): voi
 
     $sent = (string) $stub->requests[0]->getBody();
     $offsets = [];
-    foreach (['file', 'notes', 'isPrimary', 'pageCount', 'takenAt', 'swatch'] as $name) {
+    foreach (['file', 'documentType', 'notes', 'isPrimary', 'pageCount', 'takenAt', 'swatch'] as $name) {
         $offset = strpos($sent, 'name="' . $name . '"');
         expect($offset)->toBeInt();
         $offsets[] = (int) $offset;
@@ -1561,8 +1563,12 @@ test('a list operation that receives a bare JSON null body raises an API error',
     $api = newPetApiForMock(200, 'application/json', 'null');
 
     expect(fn (): mixed => $api->findPetsByStatus(new FindPetsByStatusOptions('available')))->toThrow(
-        ApiException::class,
-        'Expected a response body for findPetsByStatus',
+        function (\Exception $e): void {
+            expect($e)->toBeInstanceOf(ApiException::class);
+            assert($e instanceof ApiException);
+            expect($e->getStatusCode())->toBe(200);
+            expect($e->getMessage())->toContain('Expected a response body for findPetsByStatus');
+        }
     );
 });
 
@@ -1657,6 +1663,7 @@ test('a caller stream sent as a multipart part is never closed by the SDK', func
 
     $api->attachPetFiles(1, new AttachPetFilesOptions(file: BodySource::once($stream), caption: 'hello'));
 
+    expect($server->body())->toContain('name="file"');
     expect($server->body())->toContain('part-bytes');
     expect(is_resource($stream))->toBeTrue();
     fclose($stream);
@@ -1687,6 +1694,7 @@ test('a caller supplied reader used as an upload part sends exactly its bytes', 
 
     $api->addPetPhotos(1, new AddPetPhotosOptions([BodySource::once($stream)], new PhotoMetadata()));
 
+    expect($server->body())->toContain('name="files"');
     expect($server->body())->toContain("\r\n\r\nin-memory-photo\r\n--");
     fclose($stream);
 });
@@ -1755,7 +1763,8 @@ function newHeaderCapturingPetApi(): array
  * @param array<string, \PetstoreClient\Auth\Authenticator> $schemes
  * @return array{0: PetApi, 1: \stdClass}
  */
-function newSchemeCapturingPetApi(array $schemes): array
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+function newSchemeCapturingPetApi(array $schemes, ?\PetstoreClient\Auth\Authenticator $clientAuthenticator = null): array
 {
     $captured = new \stdClass();
     $captured->headers = [];
@@ -1782,7 +1791,7 @@ function newSchemeCapturingPetApi(array $schemes): array
     };
     $config = Configuration::builder()->baseUrl('http://api.invalid')->build();
 
-    return [new PetApi($client, $config, null, $schemes), $captured];
+    return [new PetApi($client, $config, $clientAuthenticator, $schemes), $captured];
 }
 
 test('add pet uses the credential of the scheme the spec requires', function (): void {
@@ -2106,10 +2115,14 @@ test('a null required form field raises an argument error naming the field', fun
 });
 
 test('an empty required path parameter is refused', function (): void {
-    [$api] = newBodyCapturingPetApi();
+    [$api, $captured] = newBodyCapturingPetApi();
 
     expect(fn (): mixed => $api->getPetByName('', new GetPetByNameOptions(category: 'dogs', xCorrelationId: 'abc')))
-        ->toThrow(\InvalidArgumentException::class);
+        ->toThrow(
+            \InvalidArgumentException::class,
+            "Missing the required parameter 'name' when calling PetApi.getPetByName",
+        );
+    expect($captured->url)->toBe('');
 });
 
 test('get pet by name rejects a dot segment before dispatch', function (string $segment): void {
@@ -2151,13 +2164,17 @@ test('a string path parameter is percent encoded exactly once in the final reque
 
 test('get pet by name sends the required query param on the wire', function (): void {
     // With both required params populated the guard passes and the request is
-    // dispatched; a header-capturing client confirms the call reached the wire.
-    [$api, $captured] = newHeaderCapturingPetApi();
+    // dispatched; a URL-capturing client confirms the required query param is on the wire.
+    [$api, $captured] = newBodyCapturingPetApi();
 
-    $result = $api->getPetByName('Rex', new GetPetByNameOptions(category: 'dogs', xCorrelationId: 'abc'));
+    try {
+        $api->getPetByName('Rex', new GetPetByNameOptions(category: 'dogs', xCorrelationId: 'abc'));
+    } catch (\Throwable) {
+        /* The canned reply is not a Pet; only the request on the wire matters. */
+    }
 
-    expect($result)->not->toBeNull();
-    expect($captured->headers)->not->toBeEmpty();
+    expect($captured->url)->toContain('/pet/byName/Rex?');
+    expect($captured->url)->toContain('category=dogs');
 });
 
 test('a null required nullable query parameter is sent as the key with an empty value', function (): void {
@@ -2340,18 +2357,37 @@ test('an operation with several servers sends its request to the server chosen f
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a per operation server resolves its variables into the request URL', function (string $environment, string $version): void {
-    [$api, $captured] = newBodyCapturingPetApi();
+    $captured = new \stdClass();
+    $captured->url = '';
+    $client = new readonly class ($captured) implements \PetstoreClient\ApiClient {
+        public function __construct(private \stdClass $captured)
+        {
+        }
+
+        public function close(): void
+        {
+        }
+
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
+        {
+            $this->captured->url = $url;
+            return new \PetstoreClient\ApiHttpResponse(
+                200,
+                '{"name":"Dog","photoUrls":[]}',
+                new ResponseHeaders(['Content-Type' => 'application/json'])
+            );
+        }
+    };
+    $api = new PetApi(apiClient: $client, config: Configuration::builder()->baseUrl('http://api.invalid')->build());
     $server = new \PetstoreClient\Api\GetStagingPetInfoServerStagingServer(
         \PetstoreClient\Api\GetStagingPetInfoServerEnvironment::from($environment),
         \PetstoreClient\Api\GetStagingPetInfoServerVersion::from($version),
     );
 
-    try {
-        $api->getStagingPetInfo(7, $server);
-    } catch (\Throwable) {
-        /* The URL is captured during sendRequest, before deserialization. */
-    }
+    $result = $api->getStagingPetInfo(7, $server);
 
+    expect($result)->toBeInstanceOf(Pet::class);
     expect($captured->url)->toBe("https://$environment.example.com/api/$version/pet/7/staging");
 })->with([
     'staging v2' => ['staging', 'v2'],
@@ -2435,6 +2471,16 @@ test('the mirror operation server resolves reserved characters raw', function (s
     );
 
     expect($server->getUrl())->toBe($expected);
+
+    $client = new CapturingApiClient();
+    $api = new PetApi($client, Configuration::builder()->baseUrl('http://localhost')->build());
+
+    try {
+        $api->getMultiServerPetInfo(3, $server);
+    } catch (\Exception) {
+        // The capturing client answers with an empty body; only the request URL matters here.
+    }
+    expect($client->capturedUrl)->toBe($expected . '/pet/3/multi');
 })->with([
     'ampersand' => ['a&b', 'https://eu.mirror.example.com/a&b/v1'],
     'apostrophe' => ["it's", "https://eu.mirror.example.com/it's/v1"],
@@ -2448,21 +2494,25 @@ test('a server variant documents itself with the operation server description', 
 });
 
 test('add pet treatment sends the chosen any of variant as the body', function (): void {
-    [$api, $captured] = newBodyCapturingPetApi();
+    $client = new \PetstoreClient\Test\ScriptedApiClient([
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        new \PetstoreClient\ApiHttpResponse(200, '{"drugName":"aspirin","dosage":"5mg"}', new ResponseHeaders(['Content-Type' => 'application/json'])),
+    ]);
+    $api = new PetApi(apiClient: $client, config: Configuration::builder()->baseUrl('http://api.invalid')->build());
     $treatment = new \PetstoreClient\Models\PetTreatment([
         new \PetstoreClient\Models\Medication('aspirin', '5mg'),
     ]);
 
-    try {
-        $api->addPetTreatment(7, $treatment);
-    } catch (\Throwable) {
-        // The canned reply is not a treatment, so decoding it may fail; only the request matters.
-    }
+    $result = $api->addPetTreatment(7, $treatment);
 
-    expect($captured->url)->toBe('http://api.invalid/pet/7/treatment');
-    expect($captured->headers['Content-Type'] ?? null)->toBe('application/json');
-    expect($captured->body)->toContain('"drugName":"aspirin"');
-    expect($captured->body)->toContain('"dosage":"5mg"');
+    expect($client->requests)->toHaveCount(1);
+    expect($client->requests[0]['method'])->toBe('POST');
+    expect($client->requests[0]['url'])->toBe('http://api.invalid/pet/7/treatment');
+    expect($client->requests[0]['headers']['Content-Type'] ?? null)->toBe('application/json');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(json_decode(is_string($client->requests[0]['body']) ? $client->requests[0]['body'] : '', true))->toBe(['drugName' => 'aspirin', 'dosage' => '5mg']);
+    expect($result)->toBeInstanceOf(\PetstoreClient\Models\PetTreatment::class);
+    expect($result->getActualInstance())->toBeInstanceOf(\PetstoreClient\Models\Medication::class);
 });
 
 test('deprecated operations parameters and models carry the deprecation marker', function (): void {
@@ -2981,6 +3031,15 @@ test('the as request method returns the request of the call and sends nothing', 
     expect($packed->headers['X-Attempt-Number'])->toBe('1');
     expect($packed->headers['Content-Encoding'])->toBe('gzip');
     expect((string) gzdecode(is_string($packed->body) ? $packed->body : ''))->toContain('"name":"tom"');
+
+    /* An event stream has the headers its first request goes out with, and sends nothing. */
+    $store = new \PetstoreClient\Api\StoreApi(new DefaultApiClient(), new Configuration($server->url('')));
+    $watching = $store->watchOrdersStreamAsRequest(null, new \PetstoreClient\StreamOptions(lastEventId: 'e1'));
+    expect($watching->headers['Accept'])->toBe('text/event-stream');
+    expect($watching->headers['Cache-Control'])->toBe('no-cache');
+    expect($watching->headers['Accept-Encoding'])->toBe('identity');
+    expect($watching->headers['Last-Event-ID'])->toBe('e1');
+    expect($store->watchOrdersStreamAsRequest()->headers)->not->toHaveKey('Last-Event-ID');
     expect($server->hits())->toBe(2);
 });
 

@@ -331,6 +331,7 @@ void main() {
           isTrue,
         );
         expect(AbstractApiClient.isTextContentType('text/xml'), isTrue);
+        expect(AbstractApiClient.isTextContentType('application/xml'), isTrue);
         expect(
           AbstractApiClient.isTextContentType('application/javascript'),
           isTrue,
@@ -543,12 +544,14 @@ void main() {
         const rows = <(int, String, String)>[
           (301, 'POST', 'GET'),
           (302, 'POST', 'GET'),
+          (303, 'POST', 'GET'),
           (301, 'PATCH', 'PATCH'),
           (302, 'DELETE', 'DELETE'),
           (301, 'GET', 'GET'),
         ];
         var landedMethod = '';
         var landedBody = '';
+        String? landedLength;
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         server.listen((request) async {
           if (request.uri.path == '/start') {
@@ -560,6 +563,7 @@ void main() {
             return;
           }
           landedMethod = request.method;
+          landedLength = request.headers.value('content-length');
           landedBody = await utf8.decoder.bind(request).join();
           request.response
             ..statusCode = 200
@@ -575,6 +579,7 @@ void main() {
           for (final row in rows) {
             landedMethod = '';
             landedBody = '';
+            landedLength = null;
             await client.sendRequest(
               row.$2,
               'http://localhost:${server.port}/start?status=${row.$1}',
@@ -584,6 +589,11 @@ void main() {
             expect(landedMethod, equals(row.$3), reason: '${row.$1} ${row.$2}');
             if (row.$2 == 'POST') {
               expect(landedBody, isEmpty, reason: '${row.$1} POST');
+              expect(
+                landedLength,
+                isNull,
+                reason: '${row.$1} POST content-length',
+              );
             }
           }
         } finally {
@@ -668,6 +678,7 @@ void main() {
             'proxy-authorization',
           );
           received['x-access-token'] = request.headers.value('x-access-token');
+          received['x-trace'] = request.headers.value('x-trace');
           request.response
             ..statusCode = 200
             ..close();
@@ -689,9 +700,14 @@ void main() {
                 'Cookie': 'sid=1',
                 'Proxy-Authorization': 'Basic c2VjcmV0',
                 'X-Access-Token': 'secret',
+                'X-Trace': 'keep',
               }, null);
 
-          expect(received.values, everyElement(isNull));
+          expect(received['authorization'], isNull);
+          expect(received['cookie'], isNull);
+          expect(received['proxy-authorization'], isNull);
+          expect(received['x-access-token'], isNull);
+          expect(received['x-trace'], equals('keep'));
         } finally {
           await source.close();
           await target.close();
@@ -1025,28 +1041,22 @@ void main() {
     test(
       'a callers lower case accept encoding suppresses the SDKs own',
       () async {
-        List<String>? receivedUA;
-        List<String>? receivedRequestId;
+        List<String>? receivedAcceptEncoding;
         final serverUrl = await mount((request) {
-          receivedUA = request.headers['user-agent'];
-          receivedRequestId = request.headers['x-request-id'];
+          receivedAcceptEncoding = request.headers['accept-encoding'];
           request.response
             ..statusCode = 200
             ..close();
         });
 
-        final transport = TransportOptionsBuilder()
-            .userAgent('Sdk/9.9')
-            .injectRequestId(true)
-            .defaultHeader('user-agent', 'MyApp')
-            .build();
-        final client = DefaultApiClient(transportOptions: transport);
+        final client = DefaultApiClient();
 
-        await client.sendRequest('GET', '$serverUrl/test', {
-          'x-request-id': 'abc',
+        final resp = await client.sendRequest('GET', '$serverUrl/test', {
+          'accept-encoding': 'identity',
         }, null);
-        expect(receivedUA, equals(['MyApp']));
-        expect(receivedRequestId, equals(['abc']));
+        expect(resp.statusCode, equals(200));
+        expect(receivedAcceptEncoding, equals(['identity']));
+        expect(receivedAcceptEncoding?.join(','), isNot(contains('gzip')));
       },
     );
 
@@ -1069,12 +1079,14 @@ void main() {
             .build();
         final client = DefaultApiClient(transportOptions: transport);
 
-        await client.sendRequest('GET', '$serverUrl/test', {
+        final resp = await client.sendRequest('GET', '$serverUrl/test', {
           'User-Agent': 'MyApp',
           'X-REQUEST-id': 'abc',
         }, null);
+        expect(resp.statusCode, equals(200));
         expect(receivedUA, equals(['MyApp']));
         expect(receivedRequestId, equals(['abc']));
+        expect(receivedUA?.join(','), isNot(contains('Sdk/9.9')));
       },
     );
 
@@ -1189,6 +1201,13 @@ void main() {
       'a call with redirects turned off keeps the timeout and connection settings of the client',
       () async {
         final serverUrl = await mount((request) async {
+          if (request.uri.path == '/redirect') {
+            request.response
+              ..statusCode = 307
+              ..headers.set('location', '/final')
+              ..close();
+            return;
+          }
           await Future<void>.delayed(const Duration(milliseconds: 400));
           request.response
             ..statusCode = 200
@@ -1200,6 +1219,16 @@ void main() {
               .maxRetries(0)
               .build(),
         );
+
+        final redirected = await client.sendRequest(
+          'GET',
+          '$serverUrl/redirect',
+          {},
+          null,
+          noRedirect: true,
+        );
+        expect(redirected.statusCode, equals(307));
+        expect(redirected.headers.value('location'), equals('/final'));
 
         await expectLater(
           client.sendRequest(
@@ -1536,6 +1565,7 @@ void main() {
         );
         expect(response.statusCode, equals(200));
         expect(response.body, equals('payload'));
+        expect(response.headers.value('content-encoding'), equals('identity'));
       },
     );
 
@@ -2025,7 +2055,9 @@ void main() {
       () async {
         for (final status in [300, 305]) {
           final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          var served = 0;
           server.listen((request) async {
+            served++;
             await request.drain<void>();
             request.response
               ..statusCode = status
@@ -2046,6 +2078,11 @@ void main() {
               null,
             );
             expect(resp.statusCode, equals(status), reason: '$status');
+            expect(
+              served,
+              equals(1),
+              reason: '$status: exactly one request was sent',
+            );
           } finally {
             await server.close();
           }
@@ -2149,9 +2186,11 @@ void main() {
             ..statusCode = 200
             ..close();
         });
+        final sentToOrigin = <String?>[];
         final origin = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         origin.listen((request) async {
           await request.drain<void>();
+          sentToOrigin.add(request.headers.value('authorization'));
           request.response
             ..statusCode = 302
             ..headers.set('Location', 'http://127.0.0.1:${other.port}/next')
@@ -2176,6 +2215,19 @@ void main() {
               null,
             );
           }
+          expect(
+            sentToOrigin,
+            equals([
+              'Bearer caller-secret',
+              'Bearer caller-secret',
+              'Bearer caller-secret',
+            ]),
+          );
+          expect(
+            seen,
+            hasLength(3),
+            reason: 'every spelling was followed to the redirect target',
+          );
           expect(seen, everyElement(isNull));
         } finally {
           await origin.close();
@@ -2189,8 +2241,10 @@ void main() {
       () async {
         String? firstSeen;
         String? landedSeen;
+        var landedRequests = 0;
         final target = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         target.listen((request) {
+          landedRequests++;
           landedSeen = request.headers.value('x-call-token');
           request.response
             ..statusCode = 200
@@ -2219,6 +2273,7 @@ void main() {
             null,
           );
           expect(firstSeen, equals('abc'));
+          expect(landedRequests, equals(1));
           expect(landedSeen, isNull);
         } finally {
           await origin.close();
@@ -2663,23 +2718,26 @@ void main() {
       'an ISO 8859 1 error response body decodes to UTF-8 text in the error',
       () async {
         final serverUrl = await mount((request) {
-          request.response.statusCode = 400;
+          request.response.statusCode = 404;
           request.response.headers.set(
             'Content-Type',
             'text/plain; charset=ISO-8859-1',
           );
-          request.response.add([0xE9]);
+          request.response.add([0x63, 0x61, 0x66, 0xE9]);
           request.response.close();
         });
 
-        final client = DefaultApiClient();
+        final client = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder().maxRetries(0).build(),
+        );
         final resp = await client.sendRequest(
           'GET',
-          '$serverUrl/test',
+          '$serverUrl/fail',
           {},
           null,
         );
-        expect(resp.body, equals('é'));
+        expect(resp.statusCode, equals(404));
+        expect(resp.body, equals('café'));
       },
     );
 
@@ -2797,10 +2855,13 @@ void main() {
               null,
             ),
             throwsA(
-              isA<ApiException>().having(
-                (e) => e.statusCode,
-                'statusCode',
-                302,
+              allOf(
+                isA<ApiException>().having(
+                  (e) => e.statusCode,
+                  'statusCode',
+                  302,
+                ),
+                isNot(isA<NetworkException>()),
               ),
             ),
           );
@@ -3354,7 +3415,7 @@ void main() {
           request.response
             ..statusCode = 200
             ..headers.set('Content-Type', 'text/plain; charset="windows-1252"')
-            ..add(<int>[0x41, 0xE9])
+            ..add(<int>[0x80, 0x41])
             ..close();
         });
 
@@ -3365,7 +3426,7 @@ void main() {
           {},
           null,
         );
-        expect(resp.body, equals('A\u00E9'));
+        expect(resp.body, equals('\u20ACA'));
       },
     );
 
@@ -3571,19 +3632,33 @@ void main() {
 
     test('closing a client releases its transport at once', () async {
       var hits = 0;
-      final custom = MockClient((_) async {
-        hits++;
-        return http.Response('', 200);
-      });
+      final custom = _CloseTrackingClient(
+        MockClient((_) async {
+          hits++;
+          return http.Response('', 200);
+        }),
+      );
       final client = DefaultApiClient(
         transportOptions: TransportOptionsBuilder().httpClient(custom).build(),
       );
 
       client.close();
+      client.close();
 
+      expect(
+        custom.closes,
+        equals(0),
+        reason: 'a caller-supplied transport stays open',
+      );
       await expectLater(
         client.sendRequest('GET', 'http://custom.test/closed', {}, null),
-        throwsA(isA<StateError>()),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('closed'),
+          ),
+        ),
       );
       expect(hits, equals(0));
     });
@@ -3649,6 +3724,8 @@ void main() {
 
         gate.complete();
         await Future.wait([first, second]);
+        expect(tracking.closes, equals(1));
+        client.close();
         expect(tracking.closes, equals(1));
 
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -3738,25 +3815,27 @@ void main() {
       final custom = MockClient((_) async {
         return http.Response(
           '',
-          301,
+          302,
           headers: {'location': 'http://custom.test/again'},
         );
       });
       final client = DefaultApiClient(
         transportOptions: TransportOptionsBuilder()
             .httpClient(custom)
-            .maxRedirects(1)
+            .maxRedirects(2)
             .build(),
       );
 
       await expectLater(
         client.sendRequest('GET', 'http://custom.test/start', {}, null),
         throwsA(
-          isA<ApiException>().having(
-            (e) => e.message,
-            'message',
-            equals('Too many redirects (exceeded 1)'),
-          ),
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 302)
+              .having(
+                (e) => e.message,
+                'message',
+                equals('Too many redirects (exceeded 2)'),
+              ),
         ),
       );
     });
@@ -3940,6 +4019,26 @@ void main() {
             ),
           ),
         );
+
+        final refusedClient = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder()
+              .timeout(5000)
+              .httpClient(
+                MockClient(
+                  (_) async => throw http.ClientException('Connection refused'),
+                ),
+              )
+              .build(),
+        );
+        await expectLater(
+          refusedClient.sendRequest('GET', 'http://192.0.2.1/x', {}, null),
+          throwsA(
+            allOf(
+              isA<NetworkException>(),
+              isNot(isA<NetworkTimeoutException>()),
+            ),
+          ),
+        );
       },
     );
 
@@ -4064,17 +4163,44 @@ void main() {
 
     test(
       'with no ca certificate configured certificates are verified against the platform store',
-      () {
-        final source = io.File(
-          '${Directory.current.path}/lib/src/default_api_client_io.dart',
-        ).readAsStringSync();
-        expect(source, contains('final pinned = options.caCertPath != null;'));
-        expect(
-          source,
-          contains(
-            'final context = SecurityContext(withTrustedRoots: !pinned);',
-          ),
+      () async {
+        final certDir = 'test/fixtures/certs';
+        final tlsContext = SecurityContext()
+          ..useCertificateChain('$certDir/server.pem')
+          ..usePrivateKey('$certDir/server-key.pem');
+        var hits = 0;
+        final server = await HttpServer.bindSecure(
+          InternetAddress.loopbackIPv4,
+          0,
+          tlsContext,
         );
+        server.listen((request) {
+          hits++;
+          request.response
+            ..statusCode = 200
+            ..close();
+        });
+
+        try {
+          final client = DefaultApiClient(
+            transportOptions: TransportOptionsBuilder().build(),
+          );
+          // No CA file is configured, so no custom trust store is set, and the
+          // self-signed server certificate, which the platform store does not
+          // hold, is refused before any request reaches the server.
+          await expectLater(
+            client.sendRequest(
+              'GET',
+              'https://127.0.0.1:${server.port}/test/echo',
+              {},
+              null,
+            ),
+            throwsA(isA<NetworkException>()),
+          );
+          expect(hits, equals(0));
+        } finally {
+          await server.close(force: true);
+        }
       },
     );
 
@@ -4324,8 +4450,16 @@ void main() {
         await client.sendRequest('POST', '$serverUrl/upload', {}, {
           'title': 'hello',
         });
-        expect(body, contains('content-disposition: form-data; name="title"'));
-        expect(body, isNot(contains('content-transfer-encoding')));
+        expect(
+          body,
+          contains(
+            'content-disposition: form-data; name="title"\r\n\r\nhello\r\n',
+          ),
+        );
+        expect(
+          body.toLowerCase(),
+          isNot(contains('content-transfer-encoding')),
+        );
       },
     );
 
@@ -4491,6 +4625,16 @@ void main() {
         expect(
           RegExp('content-type: application/json').allMatches(lower),
           hasLength(1),
+        );
+        expect(
+          lower,
+          contains('content-disposition: form-data; name="meta"'),
+          reason: 'meta must be a form part, got: $body',
+        );
+        expect(
+          lower,
+          contains('{"k":"v"}'),
+          reason: 'meta must be sent as its JSON body, got: $body',
         );
       },
     );
@@ -5082,7 +5226,15 @@ void main() {
 
         await expectLater(
           client.sendRequest('GET', 'https://example.com', {}, null),
-          throwsA(isA<StateError>()),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              equals(
+                'ApiClient has been closed and can no longer send requests',
+              ),
+            ),
+          ),
         );
         expect(calls, equals(0));
       },
@@ -8481,6 +8633,11 @@ Future<void> main(List<String> args) async {
           expect(response.statusCode, equals(200));
           expect(latin1.decode(seen.single.bytes), contains('name="blob"'));
           expect(
+            latin1.decode(seen.single.bytes),
+            contains(String.fromCharCodes([1, 2, 3])),
+            reason: 'the stream bytes are read into the multipart body',
+          );
+          expect(
             source.finished(),
             isTrue,
             reason: 'the caller owns the stream; the SDK must not cancel it',
@@ -9504,6 +9661,28 @@ Future<void> main(List<String> args) async {
             ),
           ),
           isTrue,
+        );
+        expect(
+          doc.any(
+            (line) => line.contains(
+              'ID of pet to return # A line that starts with a hash mark',
+            ),
+          ),
+          isTrue,
+        );
+        expect(
+          doc.any((line) => line.contains('holds """ triple quotes')),
+          isTrue,
+        );
+        expect(
+          doc.any(
+            (line) => line.contains("Session token: \"a<b>\" & it's required"),
+          ),
+          isTrue,
+        );
+        expect(
+          doc.any((line) => RegExp(r'&(quot|lt|amp);').hasMatch(line)),
+          isFalse,
         );
       },
     );

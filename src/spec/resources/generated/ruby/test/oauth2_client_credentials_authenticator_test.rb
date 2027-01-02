@@ -316,8 +316,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     )
     _(auth.inspect).wont_include 'leaky_client_secret'
     _(auth.inspect).must_include '***'
+    _(auth.inspect).must_include 'OAuth2ClientCredentialsAuthenticator'
     _(auth.to_s).wont_include 'leaky_client_secret'
     _(auth.to_s).must_include '***'
+    _(auth.to_s).must_include 'OAuth2ClientCredentialsAuthenticator'
 
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.token_params = { 'audience' => 'leaky_param' }
@@ -382,6 +384,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     auth.api_client = client
 
     _(auth.auth_headers['Authorization']).must_equal 'Bearer first_cc_token'
+    _(auth.auth_headers['Authorization']).must_equal 'Bearer first_cc_token'
+    _(client.call_count).must_equal 1
     auth.invalidate_access_token
     _(auth.auth_headers['Authorization']).must_equal 'Bearer second_cc_token'
     _(client.call_count).must_equal 2

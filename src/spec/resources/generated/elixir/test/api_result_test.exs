@@ -56,6 +56,7 @@ defmodule PetstoreClient.ApiResultTest do
       assert result.status_code == 204
       assert result.data == nil
       assert result.raw_body == ""
+      assert result.headers == PetstoreClient.ResponseHeaders.new(%{})
     end
 
     test "a result built without headers has an empty header collection" do

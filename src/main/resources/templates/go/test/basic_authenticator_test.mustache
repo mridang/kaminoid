@@ -183,6 +183,9 @@ func TestBasicAuthenticator_ABasicAuthenticatorMasksThePasswordInItsDebugOutput(
 				t.Errorf("expected the password to be masked, got %q", s)
 			}
 		}
+		if s := fmt.Sprint(v); !strings.Contains(s, "***") {
+			t.Errorf("expected redaction marker '***', got %q", s)
+		}
 	}
 }
 
@@ -313,12 +316,12 @@ func TestBasicAuthenticator_TheSHA_256DigestAnswerToTheRFC_7616ExampleChallengeH
 // written.
 func TestBasicAuthenticator_AChallengeWithoutQopIsAnsweredInTheRFC2069Form(t *testing.T) {
 	t.Parallel()
-	plain := digestAnswer(t, `Digest realm="http-auth@example.org", nonce="`+digestNonce+`"`)
+	plain := digestAnswer(t, `Basic realm="other", Digest realm="http-auth@example.org", nonce="`+digestNonce+`"`)
 	if want := `Digest username="Mufasa", realm="http-auth@example.org", nonce="` + digestNonce + `", uri="/dir/index.html", response="7b2cc3b30e75b4777ea31027084363fd"`; plain != want {
 		t.Errorf("expected %q, got %q", want, plain)
 	}
-	named := digestAnswer(t, `digest realm="http-auth@example.org", nonce="`+digestNonce+`", algorithm=md5, opaque="`+digestOpaque+`"`)
-	if want := `Digest username="Mufasa", realm="http-auth@example.org", nonce="` + digestNonce + `", uri="/dir/index.html", algorithm=md5, response="7b2cc3b30e75b4777ea31027084363fd", opaque="` + digestOpaque + `"`; named != want {
+	named := digestAnswer(t, `digest realm="http-auth@example.org", nonce="`+digestNonce+`", opaque="`+digestOpaque+`"`)
+	if want := `Digest username="Mufasa", realm="http-auth@example.org", nonce="` + digestNonce + `", uri="/dir/index.html", response="7b2cc3b30e75b4777ea31027084363fd", opaque="` + digestOpaque + `"`; named != want {
 		t.Errorf("expected %q, got %q", want, named)
 	}
 }

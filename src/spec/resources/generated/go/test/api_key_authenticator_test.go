@@ -427,7 +427,10 @@ func TestApiKeyAuthenticator_AnAuthenticatorReadsOnlyTheEnvironmentVariablesItIs
 	t.Parallel()
 	a, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-Key", "", auth.ApiKeyLocationHeader)
 	if err == nil {
-		t.Errorf("expected a generic authenticator without a key to fail, got %v", a)
+		t.Fatalf("expected a generic authenticator without a key to fail, got %v", a)
+	}
+	if want := "API key value for 'X-Key' must not be empty"; err.Error() != want {
+		t.Errorf("expected message %q, got %q", want, err.Error())
 	}
 	if a != nil {
 		t.Error("expected no authenticator")

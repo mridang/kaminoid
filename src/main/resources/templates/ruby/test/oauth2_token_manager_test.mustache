@@ -8,7 +8,7 @@ require 'test_helper'
 require '{{gemName}}'
 
 class FakeTokenClient
-  attr_reader :last_url, :last_headers, :last_body, :call_count, :last_no_redirect, :bodies
+  attr_reader :last_url, :last_headers, :last_body, :call_count, :last_no_redirect, :bodies, :urls
   # The clock this client carries, as a DefaultApiClient does. A fake one, so no test sleeps.
   attr_reader :clock
 
@@ -17,10 +17,12 @@ class FakeTokenClient
     @responses = responses
     @call_count = 0
     @bodies = []
+    @urls = []
   end
 
   def send_request(_method, url, headers, body, no_redirect: false)
     @bodies << body
+    @urls << url
     @last_url = url
     @last_headers = headers
     @last_body = body
@@ -188,13 +190,15 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
 
   it 'stopping a token manager twice is a no op and a later token request fails with a typed error' do
     manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
-    manager.api_client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
+    client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
+    manager.api_client = client
     manager.stop
     manager.stop
 
     error = _ { manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' }) }
             .must_raise {{moduleName}}::Errors::OAuth2TokenException
     _(error.message).must_equal 'The token manager has been stopped.'
+    _(client.call_count).must_equal 0
   end
 
   it 'an oversized lifetime is clamped rather than overflowing' do
@@ -248,6 +252,8 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     manager.get_access_token('https://auth.example.com/token', params, refresh_url: 'https://auth.example.com/refresh')
     token = manager.get_access_token('https://auth.example.com/token', params, refresh_url: 'https://auth.example.com/refresh')
     _(token).must_equal 'tok_two'
+    _(client.urls).must_equal ['https://auth.example.com/token', 'https://auth.example.com/refresh']
+    _(client.bodies.first).must_equal 'grant_type=password&client_id=cid&client_secret=sec'
     _(client.last_url).must_equal 'https://auth.example.com/refresh'
     _(client.last_body).must_equal 'grant_type=refresh_token&refresh_token=ref_one&client_id=cid&client_secret=sec'
   end
@@ -297,6 +303,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     end
     _(manager.refresh_token).must_equal 'ref_one'
     _(manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })).must_equal 'tok_one'
+    _(client.call_count).must_equal 2
   end
 
   it 'returns cached token when not expired' do
@@ -308,7 +315,8 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
 
     token1 = manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
     token2 = manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
-    _(token1).must_equal token2
+    _(token1).must_equal 'tok_abc'
+    _(token2).must_equal 'tok_abc'
     _(client.call_count).must_equal 1
   end
 
@@ -795,6 +803,14 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     manager.get_access_token('https://auth.example.com/token', params)
     manager.get_access_token('https://auth.example.com/token', params)
     _(client.call_count).must_equal 1
+
+    parser = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
+    ['3600.', '.5', 'NaN', '', '1e3', '-1', '0x10'].each do |text|
+      _(parser.send(:parse_expires_in, text)).must_equal 0
+    end
+    _(parser.send(:parse_expires_in, '3600')).must_equal 3600
+    _(parser.send(:parse_expires_in, '3600.5')).must_equal 3600
+    _(parser.send(:parse_expires_in, ' 12 ')).must_equal 12
   end
 
   it 'an expires in beyond one year is clamped to one year' do
@@ -1032,7 +1048,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
 
-    manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    _(manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })).must_equal('tok')
     _(manager.refresh_token).must_be_nil
   end
 
@@ -1463,24 +1479,25 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     client = FakeTokenClient.new([
       { status: 200, body: { 'access_token' => 'shared-tok', 'expires_in' => 3600 } }
     ])
-    manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
-    manager.api_client = client
-    url = 'https://auth.example.com/token'
-    params = { 'grant_type' => 'client_credentials' }
+    auth = {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+      'https://api.example.com', 'my_client_id', 'my_client_secret',
+      'https://auth.example.com/authorize', 'https://auth.example.com/token',
+      'https://app.example.com/callback', %w[read write]
+    )
+    auth.api_client = client
+    auth.exchange_code('auth_code_123')
 
     results = Queue.new
     threads = Array.new(8) do
       Thread.new do
-        50.times do
-          results << manager.get_access_token(url, params)
-          manager.exchanged?
-        end
+        50.times { results << auth.auth_headers }
       end
     end
     threads.each(&:join)
 
     _(results.size).must_equal 400
-    _(Array.new(results.size) { results.pop }.uniq).must_equal ['shared-tok']
+    _(Array.new(results.size) { results.pop['Authorization'] }.uniq).must_equal ['Bearer shared-tok']
+    _(client.call_count).must_equal 1
   end
 
   it 'two exchanges at the same time run one after the other' do
@@ -1713,6 +1730,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator do
     end
     _(err.message).must_equal 'Device authorization expired before the user approved it'
     _(pauses).must_equal [5, 5]
+    _(client.call_count).must_equal 2
   end
 
   it 'before polling completes the authenticator refuses and afterwards sends the token' do

@@ -143,9 +143,10 @@ void main() {
           isNotNull,
           reason: 'the manifest names its license by SPDX identifier',
         );
+        expect(licence!.group(1), equals('Apache-2.0'));
         expect(
           readmeText(),
-          contains('(https://spdx.org/licenses/${licence!.group(1)}.html)'),
+          contains('(https://spdx.org/licenses/${licence.group(1)}.html)'),
         );
       },
     );
@@ -153,6 +154,22 @@ void main() {
     test('the README lint note names only the linters the config runs', () {
       final readme = readmeText();
       expect(readme, contains('`package:lints/recommended.yaml`'));
+      final options = io.File(
+        '${io.Directory.current.path}/analysis_options.yaml',
+      ).readAsStringSync();
+      final manifest = io.File(
+        '${io.Directory.current.path}/pubspec.yaml',
+      ).readAsStringSync();
+      expect(
+        options,
+        contains('include: package:lints/recommended.yaml'),
+        reason: 'the config must run the linter the README names',
+      );
+      expect(
+        manifest,
+        contains('  lints: '),
+        reason: 'the manifest must depend on the lints package',
+      );
       for (final notRun in [
         'very_good_analysis',
         'flutter_lints',
@@ -224,7 +241,9 @@ void main() {
       () {
         final readme = readmeText();
         expect(readme, contains('### Automatic retries'));
-        expect(readme, isNot(contains('never happen')));
+        expect(readme, contains('`TransportOptions.builder().maxRetries(n)`'));
+        expect(readme, isNot(contains('requests are never retried')));
+        expect(readme, isNot(contains('never retries')));
       },
     );
 
@@ -290,11 +309,23 @@ void main() {
     });
 
     test('the readme names the request context that errors carry', () {
-      expect(readmeText(), contains('### Errors'));
+      final readme = readmeText();
+      final start = readme.indexOf('\n### Errors\n');
+      expect(
+        start,
+        greaterThanOrEqualTo(0),
+        reason: 'the README has an Errors section',
+      );
+      final next = readme.indexOf('\n### ', start + 1);
+      final errors = readme.substring(start, next < 0 ? readme.length : next);
+      expect(errors, contains('`requestMethod` and `requestPath`'));
+      expect(errors, contains('Request: GET /items/7'));
     });
 
     test('the readme names the versioning policy the package follows', () {
-      expect(readmeText(), contains('### Versioning'));
+      final readme = readmeText();
+      expect(readme, contains('### Versioning'));
+      expect(readme, contains('The package follows semantic versioning'));
     });
 
     test('the readme says every operation takes an options object', () {

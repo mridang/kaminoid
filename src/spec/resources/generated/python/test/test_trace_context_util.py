@@ -129,7 +129,9 @@ class TestInjectTraceContext:
         def inject() -> None:
             try:
                 for _ in range(200):
-                    inject_trace_context({})
+                    carrier = {"Authorization": "Bearer racing"}
+                    inject_trace_context(carrier)
+                    assert carrier["Authorization"] == "Bearer racing"
             except Exception as error:
                 failures.append(error)
 

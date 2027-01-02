@@ -793,11 +793,35 @@ class TestPerCallOptions:
             ["application/json"],
             "application/json",
             None,
-            request_options=FindPetsByStatusOptions(timeout=1500),
+            request_options=FindPetsByStatusOptions(timeout=1500, max_retries=0),
         )
 
         assert client.deadline is not None
-        assert client.deadline - time.monotonic() <= 1.5
+        assert 1.0 < client.deadline - time.monotonic() <= 1.5
+
+        retrying = _ScriptedApiClient(
+            _json(503, "{}", **{"retry-after": "0"}), _json(200, "{}")
+        )
+        api = StubApi(
+            api_client=retrying, config=Configuration(base_url="https://example.test")
+        )
+        try:
+            await api.call_result(
+                "GET",
+                "/items",
+                {},
+                {},
+                None,
+                ["application/json"],
+                "application/json",
+                None,
+                request_options=FindPetsByStatusOptions(max_retries=0),
+            )
+        except (
+            Exception
+        ):  # the 503 may surface as an error; only the number of sends matters here
+            pass
+        assert len(retrying.sent) == 1
 
     async def test_the_timeout_reaches_the_transport_for_this_call_only(self) -> None:
         client = _DeadlineCapturingClient()
@@ -1331,6 +1355,18 @@ class TestQuerySerialization:
             None,
         )
         assert client.captured_url == "http://localhost/test/echo?q=%C3%A9"
+
+        await stub.call(
+            "GET",
+            "/test/echo",
+            {"q": "a+b \u00e9"},
+            {},
+            None,
+            ["application/json"],
+            "application/json",
+            None,
+        )
+        assert client.captured_url == "http://localhost/test/echo?q=a%2Bb%20%C3%A9"
 
         await stub.call(
             "POST",
@@ -1924,6 +1960,7 @@ class TestAuthInjection:
     async def test_cancelling_a_call_stops_the_token_request_it_started(self) -> None:
         started = threading.Event()
         release = threading.Event()
+        sent: list[tuple[str, str]] = []
 
         class _BlockingTokenClient(ApiClient):
             def send_request(
@@ -1937,6 +1974,7 @@ class TestAuthInjection:
                 no_default_headers: bool = False,
                 omit_default_headers: Any = (),
             ) -> ApiHttpResponse:
+                sent.append((method, url))
                 started.set()
                 release.wait(5)
                 return _json(200, '{"access_token":"tok","expires_in":3600}')
@@ -1971,12 +2009,16 @@ class TestAuthInjection:
             )
         )
         await asyncio.to_thread(started.wait, 5)
+        assert sent == [("POST", "https://auth.example.test/token")]
         call.cancel()
+        began = time.monotonic()
         try:
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(call, timeout=2)
+            assert time.monotonic() - began < 1
         finally:
             release.set()
+        assert sent == [("POST", "https://auth.example.test/token")]
 
     @pytest.mark.parametrize(
         "value", ["a b", 'a"b', "a,b", "a;b", "a\\b", "a\tb", "a\r\nb", "caf\u00e9"]
@@ -3899,6 +3941,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
             b'Content-Disposition: form-data; name="note"\r\n'
             b"Content-Type: text/plain\r\nX-Note-Format: plain\r\n\r\nhello"
         ) in pool.seen_bodies[0]
+        assert b"X-Note-Id" not in pool.seen_bodies[0]
 
 
 class TestHeaderFlowThrough:
@@ -5076,8 +5119,11 @@ class TestAutomaticRetries:
     async def test_a_503_is_sent_again_until_it_succeeds(self, scripted: Any) -> None:
         server = scripted((503, _SOON, "{}"), (503, _SOON, "{}"), _OK)
 
-        await _get(_retry_api(server))
+        response = await _retry_api(server).call_result(
+            "GET", "/x", {}, {}, None, ["application/json"], "application/json", None
+        )
 
+        assert response.status_code == 200
         assert len(server.requests) == 3
 
     async def test_stops_after_max_retries_and_returns_the_last_response(
@@ -5126,8 +5172,11 @@ class TestAutomaticRetries:
     ) -> None:
         server = scripted((503, {}, "{}"), _OK)
 
-        await _get(_retry_api(server, clock=fake_clock))
+        result = await _retry_api(server, clock=fake_clock).call_result(
+            "GET", "/x", {}, {}, None, ["application/json"], "application/json", None
+        )
 
+        assert result.status_code == 200
         assert len(server.requests) == 2
         assert len(fake_clock.sleeps) == 1
         assert 0.375 <= fake_clock.sleeps[0] <= 0.5
@@ -5171,8 +5220,11 @@ class TestAutomaticRetries:
         when = formatdate(fake_clock.now().timestamp() + 5, usegmt=True)
         server = scripted((503, {"Retry-After": when}, "{}"), _OK)
 
-        await _get(_retry_api(server, clock=fake_clock))
+        result = await _retry_api(server, clock=fake_clock).call_result(
+            "GET", "/x", {}, {}, None, ["application/json"], "application/json", None
+        )
 
+        assert result.status_code == 200
         assert fake_clock.sleeps == [5.0]
         assert len(server.requests) == 2
 
@@ -5270,8 +5322,11 @@ class TestAutomaticRetries:
     ) -> None:
         server = scripted((503, {"Retry-After": "1"}, "{}"), _OK)
 
-        await _get(_retry_api(server, clock=fake_clock, timeout=1500))
+        result = await _retry_api(server, clock=fake_clock, timeout=1500).call_result(
+            "GET", "/x", {}, {}, None, ["application/json"], "application/json", None
+        )
 
+        assert result.status_code == 200
         assert fake_clock.sleeps == [1.0]
         assert len(server.requests) == 2
 
@@ -5665,7 +5720,7 @@ class TestAutomaticRetries:
         api = _retry_api(server)
         body = {"a": "b", "file": BodySource.once(io.BytesIO(b"file-bytes"), 10)}
 
-        with pytest.raises(ServerException):
+        with pytest.raises(ServiceUnavailableException) as refused:
             await api.call(
                 "POST",
                 "/x",
@@ -5677,6 +5732,10 @@ class TestAutomaticRetries:
                 None,
             )
 
+        assert type(refused.value) is ServiceUnavailableException, (
+            "the original error is raised unchanged"
+        )
+        assert refused.value.status_code == 503
         assert len(server.requests) == 1
 
     async def test_a_multipart_body_whose_file_parts_are_replayable_is_retried(
@@ -5686,7 +5745,7 @@ class TestAutomaticRetries:
         api = _retry_api(server)
         body = {"a": "b", "file": BodySource.of(b"file-bytes")}
 
-        await api.call(
+        result = await api.call_result(
             "POST",
             "/x",
             {},
@@ -5697,6 +5756,7 @@ class TestAutomaticRetries:
             None,
         )
 
+        assert result.status_code == 200
         assert len(server.requests) == 2
 
     async def test_cancelling_the_caller_during_the_wait_stops_the_retrying(
@@ -5869,9 +5929,10 @@ class TestUnauthorizedReplay:
             def get_auth_headers(self) -> dict[str, str]:
                 return {"Authorization": "Bearer same"}
 
-        server = scripted((401, {}, "{}"), _OK)
+        server = scripted((401, {}, "{}"), (401, {}, "{}"))
 
-        await self._call(_retry_api(server), SameHeaders())
+        with pytest.raises(UnauthorizedException):
+            await self._call(_retry_api(server), SameHeaders())
 
         assert [r["authorization"] for r in server.requests] == [
             "Bearer same",
@@ -6428,7 +6489,7 @@ class TestChallengeCallback:
 
         with pytest.raises(asyncio.CancelledError):
             await second
-        await first
+        assert await first == 200
 
     def _answering(
         self, host: str, new_token: Optional[str]
@@ -8000,6 +8061,10 @@ class TestCallHook:
             )
 
         assert hook.outcomes[0].status_code == 200
+        assert (
+            hook.outcomes[0].headers is not None
+            and hook.outcomes[0].headers.get("content-type") == "application/json"
+        )
         assert hook.outcomes[0].error is exc_info.value
 
     async def test_finish_is_called_when_the_request_body_cannot_be_encoded_and_nothing_is_sent(
@@ -8557,6 +8622,10 @@ class TestCompressedRequests:
         assert server.raw_bodies[0] == server.raw_bodies[1]
         assert len(server.raw_bodies[0]) < len(plain)
         assert server.requests[0]["content-length"] == str(len(server.raw_bodies[0]))
+        assert _values(server, "Content-Type") == [
+            "application/json",
+            "application/json",
+        ]
 
         for content_type, value, text in (
             ("text/plain", "some text", "some text"),
@@ -8569,6 +8638,7 @@ class TestCompressedRequests:
             assert gzip.decompress(server.raw_bodies[0]).decode("utf-8") == text, (
                 content_type
             )
+            assert _values(server, "Content-Type") == [content_type], content_type
 
         for name, call in {
             "without the option": _ControlledCall("PUT", body, stream=stream),
@@ -8876,20 +8946,31 @@ class TestRetryOutcomesAndBodyReplay:
     ) -> None:
         import urllib3
 
+        for method in ("POST", "PATCH"):
+            pool = _ScriptedPool(
+                urllib3.exceptions.ProtocolError("dropped"),
+                _FakeResponse(200, {}, b"{}"),
+            )
+
+            with pytest.raises(NetworkException):
+                await _pool_api(pool, max_retries=2).call(
+                    method,
+                    "/x",
+                    {},
+                    {},
+                    '{"a":1}',
+                    ["application/json"],
+                    "application/json",
+                    None,
+                )
+
+            assert pool.calls == 1, method
+
         pool = _ScriptedPool(
             urllib3.exceptions.ProtocolError("dropped"), _FakeResponse(200, {}, b"{}")
         )
 
-        with pytest.raises(NetworkException):
-            await api_post_text(_pool_api(pool, max_retries=2), '{"a":1}')
-
-        assert pool.calls == 1
-
-        pool = _ScriptedPool(
-            urllib3.exceptions.ProtocolError("dropped"), _FakeResponse(200, {}, b"{}")
-        )
-
-        await _pool_api(pool, max_retries=1).call(
+        result = await _pool_api(pool, max_retries=1).call_result(
             "QUERY",
             "/x",
             {},
@@ -8900,6 +8981,7 @@ class TestRetryOutcomesAndBodyReplay:
             None,
         )
 
+        assert result.status_code == 200
         assert pool.calls == 2
 
     async def test_a_call_that_disables_its_deadline_is_not_cut_short_while_it_waits_to_retry(
@@ -8907,8 +8989,11 @@ class TestRetryOutcomesAndBodyReplay:
     ) -> None:
         server = scripted((503, _SOON, "{}"), _OK)
 
-        await _get(_retry_api(server, timeout=None))
+        result = await _retry_api(server, timeout=None).call_result(
+            "GET", "/x", {}, {}, None, ["application/json"], "application/json", None
+        )
 
+        assert result.status_code == 200
         assert len(server.requests) == 2
 
     async def test_a_body_is_replayed_across_a_307_or_308_from_https_to_http_only_when_it_is_empty(
@@ -9796,6 +9881,7 @@ class TestConstraintValidation:
     async def test_constraint_validation_is_off_by_default_so_a_body_breaking_a_keyword_is_sent_unchanged(
         self,
     ) -> None:
+        assert Configuration(base_url="http://localhost").validate_constraints is False
         client = _CountingApiClient()
         store = StoreApi(
             api_client=client, config=Configuration(base_url="http://localhost")

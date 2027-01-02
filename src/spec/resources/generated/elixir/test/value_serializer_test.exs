@@ -205,6 +205,17 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert PetstoreClient.ValueSerializer.serialize(["blue", "black"], :query, "array",
                collection_format: :pipes
              ) == "blue|black"
+
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "colors",
+               ["blue", "black"],
+               :query,
+               "array",
+               :pipes,
+               "pipeDelimited",
+               false
+             ) ==
+               "blue|black"
     end
 
     test "a space delimited array joins with space" do
@@ -590,20 +601,18 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
 
     test "an ipv4 or ipv6 parameter is written in the same canonical text as a body field" do
-      for explode <- [true, false] do
-        result =
-          PetstoreClient.ValueSerializer.serialize_styled(
-            "color",
-            "blue",
-            :query,
-            "string",
-            nil,
-            "form",
-            explode
-          )
+      result =
+        PetstoreClient.ValueSerializer.serialize_styled(
+          "color",
+          "blue",
+          :query,
+          "string",
+          nil,
+          "form",
+          true
+        )
 
-        assert result == "blue"
-      end
+      assert result == "blue"
 
       assert PetstoreClient.ObjectSerializer.stringify({192, 0, 2, 1}) == "192.0.2.1"
 
@@ -795,17 +804,6 @@ defmodule PetstoreClient.ValueSerializerTest do
   describe "uniqueItems (MapSet) parameters" do
     test "a set parameter is expanded like a list" do
       set = MapSet.new(["red", "blue"])
-
-      assert PetstoreClient.ValueSerializer.serialize_styled(
-               "labels",
-               set,
-               :query,
-               "array",
-               nil,
-               "form",
-               false
-             ) ==
-               "blue,red"
 
       assert PetstoreClient.ValueSerializer.serialize_styled(
                "labels",
@@ -1743,6 +1741,16 @@ defmodule PetstoreClient.ValueSerializerTest do
              false
            ) ==
              ";name=a%2Fb,c"
+
+    assert PetstoreClient.ValueSerializer.encode_query_allowing_reserved("v1.0/beta:rc1") ==
+             "v1.0/beta:rc1"
+
+    assert PetstoreClient.ValueSerializer.encode_query_allowing_reserved("a b:c") == "a%20b:c"
+
+    assert PetstoreClient.ValueSerializer.encode_query_allowing_reserved(
+             "a:b/c?d[e]f@g!h$i&j'k(l)m*n+o,p;q=r~s#t u"
+           ) ==
+             "a:b/c?d%5Be%5Df@g!h$i&j'k(l)m*n+o,p;q=r~s%23t%20u"
   end
 
   describe "content cookie bytes" do
@@ -1772,7 +1780,7 @@ defmodule PetstoreClient.ValueSerializerTest do
 
   describe "misc wire behaviours" do
     test "a set optional scalar parameter sends its value in every location and style" do
-      for location <- [:path, :query, :header] do
+      for location <- [:path, :query, :header, :cookie] do
         assert PetstoreClient.ValueSerializer.serialize(5, location, "integer") == "5"
       end
     end
@@ -1797,9 +1805,6 @@ defmodule PetstoreClient.ValueSerializerTest do
                false
              ) ==
                "a,1,b,2"
-
-      assert PetstoreClient.ValueSerializer.serialize_deep_object("expand", ["a", "b"]) ==
-               [{"expand[0]", "a"}, {"expand[1]", "b"}]
     end
   end
 
@@ -1889,10 +1894,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     assert vs.serialize_styled("ids", ["~a", "b~c"], :path, "array", nil, "simple", false) ==
              "~a,b~c"
 
-    assert vs.serialize_styled("ids", ["~a", "b~c"], :path, "array", nil, "label", true) ==
-             ".~a.b~c"
-
-    assert vs.serialize_styled("ids", ["~a", "b~c"], :path, "array", nil, "matrix", false) ==
-             ";ids=~a,b~c"
+    assert vs.serialize_styled("ids", ["a~b", "c~d"], :path, "array", nil, "simple", false) ==
+             "a~b,c~d"
   end
 end

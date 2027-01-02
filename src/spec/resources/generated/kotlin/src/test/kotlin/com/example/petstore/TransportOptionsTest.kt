@@ -35,7 +35,8 @@ class TransportOptionsTest {
     @Test
     @DisplayName("configuration mistakes and wrong call order produce errors that are not API errors")
     fun configurationMistakesAndWrongCallOrderProduceErrorsThatAreNotAPIErrors() {
-        assertThrowsExactly(IllegalArgumentException::class.java) { TransportOptions.builder().timeout(-1L).build() }
+        val error = assertThrowsExactly(IllegalArgumentException::class.java) { TransportOptions.builder().timeout(-1L).build() }
+        assertFalse(error is OpenAPIException, "a configuration mistake must not be an SDK error")
     }
 
     @Test
@@ -323,11 +324,22 @@ class TransportOptionsTest {
         @Test
         @DisplayName("an upper case proxy scheme is accepted")
         fun anUpperCaseProxySchemeIsAccepted() {
-            val ex =
-                assertThrowsExactly(IllegalArgumentException::class.java) {
-                    TransportOptions.builder().proxy("FTP://proxy:3128").build()
-                }
-            assertEquals("Invalid proxy URL (must use http or https scheme): FTP://proxy:3128", ex.message)
+            assertEquals(
+                "http://proxy.example.com:8080",
+                TransportOptions
+                    .builder()
+                    .proxy("HTTP://proxy.example.com:8080")
+                    .build()
+                    .proxy,
+            )
+            assertEquals(
+                "https://proxy.example.com:8443",
+                TransportOptions
+                    .builder()
+                    .proxy("HTTPS://proxy.example.com:8443")
+                    .build()
+                    .proxy,
+            )
         }
 
         @Test
@@ -933,7 +945,9 @@ class TransportOptionsTest {
     @Test
     @DisplayName("a zero timeout is refused when the configuration is built with an argument error")
     fun aZeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAnArgumentError() {
-        assertThrowsExactly(IllegalArgumentException::class.java) { TransportOptions.builder().timeout(0L).build() }
+        val error = assertThrowsExactly(IllegalArgumentException::class.java) { TransportOptions.builder().timeout(0L).build() }
+        val asAny: Any = error
+        assertFalse(asAny is com.example.petstore.errors.OpenAPIException, "a configuration mistake must not be an SDK error")
     }
 
     @Test

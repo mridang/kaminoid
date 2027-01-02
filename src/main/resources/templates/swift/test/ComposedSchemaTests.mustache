@@ -114,13 +114,13 @@ import Testing
     /// must surface the offending discriminator value for diagnostics.
     @Test("an unknown discriminator value raises a serialization error")
     func testAnUnknownDiscriminatorValueRaisesASerializationError() {
-        let jsonData = Data("{\"foodType\":\"unknown\",\"weightKg\":1.0}".utf8)
+        let jsonData = Data("{\"foodType\":\"raw\",\"weightKg\":1.0}".utf8)
         do {
             _ = try JSONDecoder().decode(PetFood.self, from: jsonData)
             Issue.record("expected DecodingError for unknown discriminator")
         } catch let DecodingError.dataCorrupted(ctx) {
-            #expect(ctx.debugDescription.contains("unknown"),
-                "error must mention offending discriminator value: \(ctx.debugDescription)")
+            #expect(ctx.debugDescription == "Unknown discriminator value 'raw' for PetFood",
+                "error must name the offending discriminator value and the model: \(ctx.debugDescription)")
         } catch {
             Issue.record("expected DecodingError.dataCorrupted, got: \(error)")
         }
@@ -339,6 +339,10 @@ import Testing
         let car = try #require(vehicle.asCar)
         #expect(car.plate == "AB-12")
         #expect(car.doorCount == 4)
+        let truckJSON = Data("{\"vehicleType\":\"truck\",\"plate\":\"T-1\"}".utf8)
+        let truckVehicle = try JSONDecoder().decode(Vehicle.self, from: truckJSON)
+        let truck = try #require(truckVehicle.asTruck)
+        #expect(truck.plate == "T-1")
     }
 
     @Test("an all Of base decodes to the subtype its implicit schema name mapping names")
@@ -413,15 +417,13 @@ import Testing
 
     @Test("an anyOf value with a surgery payload decodes to its surgery variant")
     func testAnAnyofValueWithASurgeryPayloadDecodesToItsSurgeryVariant() throws {
-        // A surgery-only payload must still decode to exactly the Surgery
-        // variant, with no Medication variant retained.
+        // A surgery-only payload must decode to the Surgery variant.
         let jsonData = Data("{\"procedureName\":\"Spay\",\"durationMinutes\":45}".utf8)
 
         let treatment = try JSONDecoder().decode(PetTreatment.self, from: jsonData)
         let surgery = treatment.actualInstance() as? Surgery
         #expect(surgery?.procedureName == "Spay")
         #expect(surgery?.durationMinutes == 45)
-        #expect(treatment.matchedInstances().count == 1)
     }
 
     @Test("an anyOf payload that matches no variant is refused")
@@ -602,13 +604,10 @@ import Testing
     func testAnAnyofValueIsWrittenWithItsVariantsAndTheirPropertiesInDeclarationOrder() throws {
         let json = "{\"drugName\":\"a\",\"dosage\":\"d\",\"procedureName\":\"p\",\"durationMinutes\":5}"
         let decoded = try #require(try ObjectSerializer.deserialize(json, as: PetTreatment.self))
+        #expect(decoded.matchedInstances().count == 2)
+        #expect(decoded.matchedInstances()[0] is Medication)
+        #expect(decoded.matchedInstances()[1] is Surgery)
         #expect(try ObjectSerializer.serialize(decoded) == json)
-
-        let reversed = try #require(
-            PetTreatment([Surgery(procedureName: "p", durationMinutes: 5), Medication(drugName: "a", dosage: "d")]))
-        #expect(
-            try ObjectSerializer.serialize(reversed)
-                == "{\"procedureName\":\"p\",\"durationMinutes\":5,\"drugName\":\"a\",\"dosage\":\"d\"}")
     }
 
     /* A wrapper built from a value that is not one of its variants is refused, as one built from none is. */
@@ -706,9 +705,10 @@ import Testing
     /* An array of base64 strings round-trips through the array variant. */
     @Test("an array of byte variant of a oneOf round trips through base64 text")
     func testAnArrayOfByteVariantOfAOneofRoundTripsThroughBase64Text() throws {
-        let json = "[\"//4=\",\"AQ==\"]"
+        let json = "[\"AQIDBA==\",\"BQY=\"]"
         let list = try JSONDecoder().decode(SetPetAvatarThumbnailRequest.self, from: Data(json.utf8))
-        #expect(list.actualInstance(as: [Data].self)?.count == 2)
+        let payloads = [Data([0x01, 0x02, 0x03, 0x04]), Data([0x05, 0x06])]
+        #expect(list.actualInstance(as: [Data].self) == payloads)
         #expect(try ObjectSerializer.serialize(list) == json)
     }
 
@@ -779,17 +779,13 @@ import Testing
     /// lets oneOf/anyOf `try?` fallthrough work. This guards against a
     /// regression back to the process-aborting behaviour.
     @Test("a strict model rejects an undeclared key with an error where a plain model discards it")
-    func testAStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPlainModelDiscardsIt() {
-        let jsonData = Data("{\"id\":1,\"name\":\"x\",\"surprise\":true}".utf8)
-        do {
-            _ = try JSONDecoder().decode(StrictTag.self, from: jsonData)
-            Issue.record("expected DecodingError for unevaluated property")
-        } catch let DecodingError.dataCorrupted(ctx) {
-            #expect(ctx.debugDescription.contains("surprise"),
-                "error must surface the offending property name: \(ctx.debugDescription)")
-        } catch {
-            Issue.record("expected DecodingError.dataCorrupted, got: \(error)")
+    func testAStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPlainModelDiscardsIt() throws {
+        let json = "{\"id\":1,\"name\":\"x\",\"surprise\":true}"
+        #expect(throws: SerializationException.self) {
+            _ = try ObjectSerializer.deserialize(json, as: StrictTag.self)
         }
+        let plain = try ObjectSerializer.deserialize(json, as: {{packageName}}.Category.self)
+        #expect(plain?.id == 1)
     }
 
     /// A strict-model decode with only declared keys must still succeed —

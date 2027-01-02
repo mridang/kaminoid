@@ -13,26 +13,31 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class Ship(
-    /**
-     * The `vesselType` property.
-     */
-    @SerialName("vesselType")
-    override val vesselType: String? = "ship",
-    /**
-     * The `registration` property.
-     */
-    @SerialName("registration")
-    override val registration: String,
-    /**
-     * The `tonnage` property.
-     */
-    @SerialName("tonnage")
-    @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-    val tonnage: Int,
-) : Vessel
+  /**
+   * The `vesselType` property.
+   */
+  @SerialName("vesselType")
+  override val vesselType: String? = "ship",
+  /**
+   * The `registration` property.
+   */
+  @SerialName("registration")
+  override val registration: String,
+  /**
+   * The `tonnage` property.
+   */
+  @SerialName("tonnage")
+  @Serializable(with = com.example.petstore.StrictIntSerializer::class)
+  val tonnage: Int,
+) : Vessel {
+}

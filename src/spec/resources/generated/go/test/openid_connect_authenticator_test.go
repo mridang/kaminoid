@@ -98,9 +98,15 @@ func openIdConnectAuthenticatorAt(discoveryURL string) *oauth.OpenIdConnectAuthe
 // the retry settings.
 func TestOpenIdConnectAuthenticator_ADiscoveryRequestAnsweredWithA503IsRetriedAndTheAuthorizationURLBuilt(t *testing.T) {
 	t.Parallel()
-	var hits atomic.Int32
+	var hits, tokenHits atomic.Int32
 	var issuer string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			// A 400 is not retried, so one refused token request is one request.
+			tokenHits.Add(1)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		if hits.Add(1) == 1 {
 			w.Header().Set("Retry-After", "0")
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -129,6 +135,14 @@ func TestOpenIdConnectAuthenticator_ADiscoveryRequestAnsweredWithA503IsRetriedAn
 	}
 	if !strings.HasPrefix(authorizationURL, issuer+"/authorize?") || hits.Load() != 2 {
 		t.Errorf("expected the second discovery request to answer, got %q after %d requests", authorizationURL, hits.Load())
+	}
+
+	// The token request is sent once: the refused exchange is not sent again.
+	if err := authObj.ExchangeCode("code"); err == nil {
+		t.Error("expected the token request to be refused")
+	}
+	if got := tokenHits.Load(); got != 1 {
+		t.Errorf("expected the token request to be sent once, got %d", got)
 	}
 }
 
@@ -162,8 +176,12 @@ func TestOpenIdConnectAuthenticator_DiscoveryAcceptsAMatchingIssuerWithATrailing
 	authObj := createOpenIdConnectAuthenticator()
 	authObj.SetApiClient(client)
 
-	if _, err := authObj.BuildAuthorizationURL(""); err != nil {
+	authURL, err := authObj.BuildAuthorizationURL("")
+	if err != nil {
 		t.Fatalf("expected the matching issuer with a trailing slash to be accepted, got %v", err)
+	}
+	if !strings.HasPrefix(authURL, "https://auth.example.com/authorize?") {
+		t.Errorf("expected the authorization URL on the discovered endpoint, got %q", authURL)
 	}
 }
 
@@ -549,15 +567,17 @@ func TestOpenIdConnectAuthenticator_AClearTextEndpointIsAcceptedOnALoopbackHostO
 		authObj := createOpenIdConnectAuthenticator()
 		authObj.SetApiClient(client)
 
-		_, err := authObj.BuildAuthorizationURL("")
+		authURL, err := authObj.BuildAuthorizationURL("")
 		if accepted {
 			if err != nil {
 				t.Errorf("%q: expected the host to be accepted, got %v", host, err)
+			} else if !strings.HasPrefix(authURL, "https://auth.example.com/authorize?") {
+				t.Errorf("%q: expected the authorization URL on the https endpoint, got %q", host, authURL)
 			}
 			continue
 		}
 		var refused *apierrors.SerializationException
-		if !errors.As(err, &refused) || !strings.Contains(err.Error(), "oidc discovery document 'token_endpoint' must be an https URL") {
+		if !errors.As(err, &refused) || refused.Message() != "oidc discovery document 'token_endpoint' must be an https URL" {
 			t.Errorf("%q: expected the host to be refused, got %v", host, err)
 		}
 	}
@@ -772,7 +792,10 @@ func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithStatus404RaisesTheNotF
 	_, err := authObj.BuildAuthorizationURL("")
 	var notFoundErr *apierrors.NotFoundException
 	if !errors.As(err, &notFoundErr) {
-		t.Errorf("expected *NotFoundException for a 404 discovery response, got %T: %v", err, err)
+		t.Fatalf("expected *NotFoundException for a 404 discovery response, got %T: %v", err, err)
+	}
+	if notFoundErr.StatusCode() != 404 {
+		t.Errorf("expected status 404, got %d", notFoundErr.StatusCode())
 	}
 }
 
@@ -1176,12 +1199,19 @@ func TestOpenIdConnectAuthenticator_GeneratedSchemeWrapperDiscoversFromItsSpecUr
 	}
 	authObj.SetApiClient(client)
 
-	if _, err := authObj.BuildAuthorizationURL(""); err != nil {
+	authorizeURL, err := authObj.BuildAuthorizationURL("")
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	if got := client.requests[0]; got.method != "GET" || got.url != "https://auth.example.com/.well-known/openid-configuration" {
 		t.Errorf("expected discovery at the declared URL, got %s %s", got.method, got.url)
+	}
+	if !strings.HasPrefix(authorizeURL, "https://auth.example.com/authorize?") {
+		t.Errorf("expected the authorization URL at the discovered endpoint, got %q", authorizeURL)
+	}
+	if !strings.Contains(authorizeURL, "scope=openid") {
+		t.Errorf("expected scope=openid in the authorization URL, got %q", authorizeURL)
 	}
 }
 
@@ -1575,16 +1605,24 @@ func TestOpenIdConnectAuthenticator_DiscoveryFollowsARedirectAndCarriesNoneOfThe
 	))
 	client := petstore.NewClient(authenticator, transport)
 	defer func() { _ = client.Close() }()
-	if _, err := authenticator.BuildAuthorizationURL("state"); err != nil {
+	authURL, err := authenticator.BuildAuthorizationURL("state")
+	if err != nil {
 		t.Fatalf("unexpected error from discovery: %v", err)
+	}
+	if !strings.HasPrefix(authURL, server.URL+"/authorize?") {
+		t.Errorf("expected the authorization URL on the discovered endpoint, got %q", authURL)
 	}
 
 	if got := len(seen); got != 2 {
 		t.Fatalf("expected the discovery request and its redirect, got %d requests", got)
 	}
 	for i := 0; i < 2; i++ {
-		if got := (<-seen).Get("X-Default-Header"); got != "" {
+		header := <-seen
+		if got := header.Get("X-Default-Header"); got != "" {
 			t.Errorf("expected no transport default header on request %d, got %q", i+1, got)
+		}
+		if got := header.Get("Authorization"); got != "" {
+			t.Errorf("expected no Authorization header on request %d, got %q", i+1, got)
 		}
 	}
 }

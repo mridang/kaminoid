@@ -118,5 +118,8 @@ describe('ApiResult misc behaviours', () => {
     expect(Object.isFrozen(headers)).toBe(false);
     expect(result.headers).not.toBe(headers);
     expect(headers).toEqual({ 'Content-Type': 'application/json' });
+    headers['X-Added'] = '1';
+    expect(result.headers.get('content-type')).toBe('application/json');
+    expect(result.headers.get('x-added')).toBeUndefined();
   });
 });

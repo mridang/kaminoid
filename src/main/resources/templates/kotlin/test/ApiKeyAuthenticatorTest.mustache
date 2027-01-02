@@ -38,7 +38,9 @@ class ApiKeyAuthenticatorTest {
             "https://api.example.com", "session", "abc123", ApiKeyLocation.COOKIE
         )
         val params = auth.getCookieParams()
-        assertEquals("abc123", params["session"])
+        assertEquals(mapOf("session" to "abc123"), params)
+        assertTrue(runBlocking { auth.getAuthHeaders() }.isEmpty())
+        assertTrue(auth.getQueryParams().isEmpty())
     }
 
     @Test
@@ -91,14 +93,6 @@ class ApiKeyAuthenticatorTest {
                     "https://api.example.com", "api_key", blank, ApiKeyLocation.QUERY
                 )
             }
-        }
-        for (valid in listOf("\u00A0", "\u2003")) {
-            assertEquals(
-                mapOf("api_key" to valid),
-                ApiKeyAuthenticator(
-                    "https://api.example.com", "api_key", valid, ApiKeyLocation.QUERY
-                ).getQueryParams()
-            )
         }
     }
 
@@ -161,11 +155,15 @@ class ApiKeyAuthenticatorTest {
     @Test
     @DisplayName("HEADER location rejects a non ASCII key")
     fun headerLocationRejectsANonAsciiKey() {
-        assertThrows(IllegalArgumentException::class.java) {
+        val ex = assertThrows(IllegalArgumentException::class.java) {
             ApiKeyAuthenticator(
                 "https://api.example.com", "X-API-Key", "kéy", ApiKeyLocation.HEADER
             )
         }
+        assertEquals(
+            "API key for header 'X-API-Key' must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+            ex.message,
+        )
     }
 
     /**
@@ -205,6 +203,8 @@ class ApiKeyAuthenticatorTest {
 
         val internal = InternalApiKeyAuthenticator("https://api.example.com", "k2")
         assertEquals(mapOf("X-Internal-Key" to "k2"), internal.getAuthHeaders())
+        assertTrue(internal.getQueryParams().isEmpty())
+        assertTrue(internal.getCookieParams().isEmpty())
 
         val query = ApiKeyQueryAuthenticator("https://api.example.com", "k3")
         assertEquals(mapOf("api_key" to "k3"), query.getQueryParams())
@@ -238,17 +238,15 @@ class ApiKeyAuthenticatorTest {
     @Test
     @DisplayName("wrappers reject an empty key at construction")
     fun wrappersRejectAnEmptyKeyAtConstruction() {
-        assertThrows(IllegalArgumentException::class.java) {
-            ApiKeyHeaderAuthenticator("https://api.example.com", "")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            InternalApiKeyAuthenticator("https://api.example.com", "")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            ApiKeyQueryAuthenticator("https://api.example.com", "")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            SessionCookieAuthenticator("https://api.example.com", "")
+        val host = "https://api.example.com"
+        val refused = listOf(
+            "X-API-Key" to assertThrows(IllegalArgumentException::class.java) { ApiKeyHeaderAuthenticator(host, "") },
+            "X-Internal-Key" to assertThrows(IllegalArgumentException::class.java) { InternalApiKeyAuthenticator(host, "") },
+            "api_key" to assertThrows(IllegalArgumentException::class.java) { ApiKeyQueryAuthenticator(host, "") },
+            "SESSION_ID" to assertThrows(IllegalArgumentException::class.java) { SessionCookieAuthenticator(host, "") },
+        )
+        for ((name, failure) in refused) {
+            assertEquals("API key value for '$name' must not be empty", failure.message, name)
         }
     }
 

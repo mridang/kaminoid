@@ -490,8 +490,8 @@ describe 'Metadata', 'copy, equality and enum contract' do
   end
 
   it 'an integer-backed enum is written as a JSON number and decodes to its member' do
-    _(Petstore::Client::Models::Priority::NUMBER_1).must_equal(1)
-    _(Petstore::Client::Models::Priority::NUMBER_3).must_equal(3)
+    _(Petstore::Client::ObjectSerializer.serialize(Petstore::Client::Models::Priority::NUMBER_2)).must_equal('2')
+    _(Petstore::Client::ObjectSerializer.deserialize('2', 'Priority')).must_equal(Petstore::Client::Models::Priority::NUMBER_2)
   end
 
   it 'each member of an integer backed enum carries its declared number as its value' do

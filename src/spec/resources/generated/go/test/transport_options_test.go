@@ -1142,8 +1142,15 @@ func TestTransportOptions_SupplyingYourOwnHTTPClientWithSDKProxyOrTLSSettingsIsA
 	if !errors.Is(err, petstore.ErrTransportConflict) {
 		t.Errorf("client and transport: expected ErrTransportConflict, got %v", err)
 	}
-	if _, err := petstore.NewTransportOptionsBuilder().HttpClient(&http.Client{}).FollowRedirects(false).MaxRedirects(3).Build(); err != nil {
-		t.Errorf("redirect settings: expected no conflict, got %v", err)
+	opts, err := petstore.NewTransportOptionsBuilder().HttpClient(&http.Client{}).FollowRedirects(false).MaxRedirects(3).Build()
+	if err != nil {
+		t.Fatalf("redirect settings: expected no conflict, got %v", err)
+	}
+	if opts.FollowRedirects() {
+		t.Errorf("expected FollowRedirects false, got true")
+	}
+	if opts.MaxRedirects() == nil || *opts.MaxRedirects() != 3 {
+		t.Errorf("expected maxRedirects 3 to be kept, got %v", opts.MaxRedirects())
 	}
 }
 
@@ -1239,6 +1246,9 @@ func TestTransportOptions_ConfigurationMistakesAndWrongCallOrderProduceErrorsTha
 	t.Parallel()
 	value := -1
 	_, err := petstore.NewTransportOptionsBuilder().Timeout(&value).Build()
+	if err == nil {
+		t.Fatal("expected a configuration error, got nil")
+	}
 	var status interface{ StatusCode() int }
 	if errors.As(err, &status) {
 		t.Errorf("expected a configuration error that is not an API error, got %T", err)

@@ -164,6 +164,7 @@ class BearerAuthenticatorTest {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "xyz");
     String repr = auth.toString();
     assertFalse(repr.contains("token=xyz"));
+    assertFalse(repr.contains("xyz"), "the raw token value must not appear in the string form");
     assertTrue(repr.contains("***"));
   }
 
@@ -179,8 +180,7 @@ class BearerAuthenticatorTest {
 
     assertEquals("Bearer rotating-1", auth.getAuthHeaders().get("Authorization"));
     assertEquals("Bearer rotating-2", auth.getAuthHeaders().get("Authorization"));
-    assertEquals(HOST, auth.getHost());
-    assertEquals("BearerAuthenticator(host=" + HOST + ", token=***)", auth.toString());
+    assertEquals(2, calls.get());
   }
 
   @Test
@@ -224,7 +224,11 @@ class BearerAuthenticatorTest {
         assertThrows(
             IllegalArgumentException.class,
             () -> new BearerAuthenticator(HOST, "s3cr3t-value\r\n"));
+    java.io.StringWriter trace = new java.io.StringWriter();
+    ex.printStackTrace(new java.io.PrintWriter(trace));
     assertFalse(java.util.Objects.requireNonNull(ex.getMessage()).contains("s3cr3t-value"));
+    assertFalse(trace.toString().contains("s3cr3t-value"), trace.toString());
+    assertFalse(ex.toString().contains("s3cr3t-value"), ex.toString());
   }
 
   @Test

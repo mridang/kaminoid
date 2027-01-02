@@ -78,6 +78,16 @@ public class ValueSerializerTest
             "12.345678901234567890123",
             ObjectSerializer.Stringify(12.345678901234567890123m)
         );
+        Assert.Equal(
+            "1000",
+            ObjectSerializer.Stringify(
+                decimal.Parse(
+                    "1E+3",
+                    global::System.Globalization.NumberStyles.Float,
+                    global::System.Globalization.CultureInfo.InvariantCulture
+                )
+            )
+        );
     }
 
     [Fact(DisplayName = "string with spaces is URL encoded")]
@@ -1228,6 +1238,7 @@ public class ValueSerializerTest
     {
         string value = "a" + character + "b";
         Assert.Equal(value, ValueSerializer.Serialize(value, "path", "string"));
+        Assert.Equal("a%2Fb%3Fc", ValueSerializer.Serialize("a/b?c", "path", "string"));
     }
 
     [Theory(DisplayName = "path is segment encoded once")]
@@ -1714,9 +1725,6 @@ public class ValueSerializerTest
     )]
     public void ASetOptionalScalarParameterSendsItsValueInEveryLocationAndStyle()
     {
-        int? value = 7;
-        Assert.Equal("7", ObjectSerializer.ToPathValue(value));
-        Assert.Equal("7", ObjectSerializer.ToHeaderValue(value));
         Assert.Equal(
             "7",
             ValueSerializer

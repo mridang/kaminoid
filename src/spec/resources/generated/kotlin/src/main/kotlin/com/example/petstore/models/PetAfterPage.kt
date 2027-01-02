@@ -13,26 +13,31 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class PetAfterPage(
-    /**
-     * The `data` property.
-     */
-    @SerialName("data")
-    val data: List<Pet>? = null,
-    /**
-     * Whether a further page follows
-     */
-    @SerialName("has_more")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val hasMore: Boolean? = null,
-    /**
-     * The id of the last pet on this page
-     */
-    @SerialName("last_id")
-    val lastId: String? = null,
-)
+  /**
+   * The `data` property.
+   */
+  @SerialName("data")
+  val data: List<Pet>? = null,
+  /**
+   * Whether a further page follows
+   */
+  @SerialName("has_more")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val hasMore: Boolean? = null,
+  /**
+   * The id of the last pet on this page
+   */
+  @SerialName("last_id")
+  val lastId: String? = null,
+) {
+}

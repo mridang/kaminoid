@@ -559,7 +559,7 @@ public class DefaultApiClientTest
         Assert.Equal(200, skippedResponse.StatusCode);
 
         var untrusted = new DefaultApiClient(TransportOptions.Builder().MaxRetries(2).Build());
-        await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
+        var untrustedError = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
             untrusted.SendRequestAsync(
                 "GET",
                 new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
@@ -567,6 +567,16 @@ public class DefaultApiClientTest
                 null
             )
         );
+        bool tlsFailure = false;
+        for (
+            Exception? current = untrustedError;
+            current != null && !tlsFailure;
+            current = current.InnerException
+        )
+        {
+            tlsFailure = current is System.Security.Authentication.AuthenticationException;
+        }
+        Assert.True(tlsFailure, untrustedError.ToString());
 
         var authenticated = _fixture.AuthProxyUrl.Replace(
             "http://",
@@ -1246,6 +1256,7 @@ public class DefaultApiClientTest
                 null
             );
             Assert.Equal(200, response.StatusCode);
+            Assert.False(closed.Task.IsCompleted, "the connection is kept alive after the call");
 
             client.Dispose();
 
@@ -1945,6 +1956,7 @@ public class DefaultApiClientTest
         {
             Assert.Equal("HTTP/2.0", response.Headers.FirstValue(name));
         }
+        Assert.DoesNotContain(response.Headers.Names, name => name.StartsWith(':'));
     }
 
     [Fact(

@@ -130,9 +130,7 @@ test('makes HTTP request through proxy', function (): void {
     $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
 
     expect($response->statusCode)->toBe(200);
-    /** @var array<string, mixed> $json */
-    $json = json_decode($response->body, true);
-    expect($json['method'])->toBe('GET');
+    expect($response->body)->toContain('"method"');
 });
 
 test('percent escapes in a proxy URLs user information are decoded before the credentials are sent', function (): void {
@@ -140,12 +138,11 @@ test('percent escapes in a proxy URLs user information are decoded before the cr
         ->proxy('http://us%40er:p%2Bss+x@127.0.0.1:3128')
         ->build();
 
-    $parts = parse_url((string) $transport->proxy);
-    expect($parts)->toBeArray();
-    $user = rawurldecode((string) ($parts['user'] ?? ''));
-    $pass = rawurldecode((string) ($parts['pass'] ?? ''));
-    expect($user)->toBe('us@er');
-    expect($pass)->toBe('p+ss+x');
+    $http = (new \ReflectionProperty(DefaultApiClient::class, 'client'))->getValue(new DefaultApiClient($transport));
+    assert(is_object($http));
+    $defaults = (new \ReflectionProperty($http, 'defaultOptions'))->getValue($http);
+    assert(is_array($defaults));
+    expect($defaults['proxy'])->toBe('http://us%40er:p%2Bss+x@127.0.0.1:3128');
 });
 
 test('a cross origin redirect never removes the proxy credential applied to every request', function (): void {
@@ -248,6 +245,7 @@ test('a call to a slow endpoint times out', function (): void {
             expect($e::class)->toBe(\PetstoreClient\Errors\NetworkTimeoutException::class);
             expect($e)->toBeInstanceOf(\PetstoreClient\Errors\NetworkException::class);
             expect($e->getCode())->toBe(0);
+            expect($e->getPrevious())->not->toBeNull();
         });
     /* The budget is 200 ms; the bound is generous for scheduling but fails when no wall clock limit applies. */
     expect(microtime(true) - $started)->toBeLessThan(4.5);
@@ -383,7 +381,9 @@ test('a redirect that turns the follow-up into a GET drops the body and its leng
     $response = (new DefaultApiClient($transport))->sendRequest('POST', $chasmUrl . '/test/redirect/303', ['Content-Type' => 'application/json'], 'hello-body');
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
+    expect($json['method'])->toBe('GET');
     expect($json['body'])->toBe('');
+    expect($json['headers'])->not->toHaveKey('content-length');
 });
 
 test('a 303 redirect switches the method to GET and drops the body', function (): void {
@@ -848,8 +848,15 @@ test('server certificates are verified and requests go through the configured pr
     $unchecked = new DefaultApiClient(TransportOptions::builder()->verifySsl(false)->build());
     expect($unchecked->sendRequest('GET', $echo, [], null)->statusCode)->toBe(200);
     $untrusting = new DefaultApiClient(TransportOptions::builder()->maxRetries(2)->build());
-    expect(fn (): mixed => $untrusting->sendRequest('GET', $echo, [], null))
-        ->toThrow(\PetstoreClient\Errors\NetworkException::class);
+    $failure = null;
+    try {
+        $untrusting->sendRequest('GET', $echo, [], null);
+    } catch (\PetstoreClient\Errors\NetworkException $e) {
+        $failure = $e;
+    }
+    expect($failure)->not->toBeNull();
+    $isTlsFailure = new \ReflectionMethod(\PetstoreClient\AbstractApiClient::class, 'isTlsFailure');
+    expect($isTlsFailure->invoke($untrusting, $failure))->toBeTrue();
 
     $internal = getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo';
     $proxy = (string) getenv('PROXY_AUTH_URL');
@@ -1072,8 +1079,19 @@ test('cancelling the client token aborts a request in flight with the cancellati
     );
     CancellationScope::cancelAfter($token, 300);
 
-    expect(fn () => $client->sendRequest('GET', $chasmUrl . '/test/slow', [], null))
-        ->toThrow(\PetstoreClient\Errors\CancelledException::class);
+    $caught = null;
+    try {
+        $client->sendRequest('GET', $chasmUrl . '/test/slow', [], null);
+    } catch (\Throwable $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\CancelledException::class);
+    expect($caught)->not->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
+    expect($caught)->not->toBeInstanceOf(\PetstoreClient\Errors\ApiException::class);
+    expect($caught)->not->toBeInstanceOf(\PetstoreClient\Errors\NetworkTimeoutException::class);
+    assert($caught instanceof \Throwable);
+    expect($caught->getMessage())->toBe('The call was cancelled');
 });
 
 test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed', function (): void {

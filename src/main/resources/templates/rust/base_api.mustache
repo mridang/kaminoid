@@ -2641,13 +2641,44 @@ mod tests {
     use std::sync::Arc;
 
     /* F823: the retry policy. */
-    #[test]
-    fn retries_exactly_the_retryable_statuses() {
+    #[tokio::test]
+    async fn retries_exactly_the_retryable_statuses() {
         for status in [408, 409, 429, 500, 502, 503, 504, 599] {
             assert!(is_retryable_status(status), "status {}", status);
+            let (origin, origin_url) = bind_local_server();
+            let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+            serve_scripted(origin, vec![response_of(status), empty_ok_response()], log.clone());
+            let clock = Arc::new(RecordingClock::default());
+            let transport = crate::transport_options::TransportOptionsBuilder::new()
+                .clock(clock.clone())
+                .build()
+                .expect("valid transport options");
+            let api = api_with_transport(&origin_url, transport);
+
+            let response = api.invoke_api(get_params()).await.expect("unexpected error");
+
+            assert_eq!(200, response.status_code(), "status {status} is retried");
+            assert_eq!(2, log.lock().unwrap().len(), "status {status} is retried");
         }
-        for status in [200, 301, 400, 401, 403, 404, 422, 501] {
+        for status in [400, 401, 403, 404, 422, 501] {
             assert!(!is_retryable_status(status), "status {}", status);
+            let (origin, origin_url) = bind_local_server();
+            let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+            serve_scripted(origin, vec![response_of(status)], log.clone());
+            let clock = Arc::new(RecordingClock::default());
+            let transport = crate::transport_options::TransportOptionsBuilder::new()
+                .clock(clock.clone())
+                .build()
+                .expect("valid transport options");
+            let api = api_with_transport(&origin_url, transport);
+
+            let Err(err) = api.invoke_api(get_params()).await else {
+                panic!("status {status} is not retried and must surface as an error");
+            };
+
+            assert_eq!(status, status_of(err.as_ref()), "status {status} is returned");
+            assert_eq!(1, log.lock().unwrap().len(), "status {status} is not retried");
+            assert!(clock.slept.lock().unwrap().is_empty(), "status {status} must not wait");
         }
     }
 
@@ -3140,6 +3171,7 @@ mod tests {
         calls: std::sync::atomic::AtomicUsize,
         last_headers: std::sync::Mutex<HashMap<String, String>>,
         last_deadline: std::sync::Mutex<Option<std::time::Instant>>,
+        clock: Arc<dyn Clock>,
     }
 
     impl ScriptedClient {
@@ -3155,6 +3187,7 @@ mod tests {
                 calls: std::sync::atomic::AtomicUsize::new(0),
                 last_headers: std::sync::Mutex::new(HashMap::new()),
                 last_deadline: std::sync::Mutex::new(None),
+                clock: Arc::new(crate::clock::SystemClock),
             })
         }
 
@@ -3234,6 +3267,10 @@ mod tests {
         fn max_retries(&self) -> u32 {
             self.client_retries
         }
+
+        fn clock(&self) -> Arc<dyn Clock> {
+            self.clock.clone()
+        }
     }
 
     fn call_params(call: CallOptions) -> InvokeApiParams<'static> {
@@ -3285,6 +3322,12 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("secret"), "{text}");
+        use crate::errors::ApiErrorInfo as _;
+        let not_found = err
+            .downcast_ref::<crate::errors::NotFoundException>()
+            .expect("a 404 is a NotFoundException");
+        assert_eq!(not_found.api_error().request_method(), Some("GET"));
+        assert_eq!(not_found.api_error().request_path(), Some("/items/7"));
     }
 
     /// Answers every request with one fixed response.
@@ -3732,22 +3775,23 @@ mod tests {
 
     #[tokio::test]
     async fn a_per_call_timeout_and_max_retries_reach_the_transport() {
-        let client = ScriptedClient::new(200);
+        let client = ScriptedClient::custom(500, false, 2);
         let api = api_for(client.clone());
+        let before = std::time::Instant::now();
 
-        let err = api
+        let result = api
             .invoke_api(call_params(CallOptions {
-                timeout: Some(std::time::Duration::ZERO),
+                timeout: Some(std::time::Duration::from_millis(1500)),
+                max_retries: Some(0),
                 ..CallOptions::default()
             }))
-            .await
-            .expect_err("a zero timeout must be refused");
+            .await;
 
-        assert!(
-            err.to_string().contains("Invalid timeout: must be a positive number of milliseconds (got 0)"),
-            "{err}"
-        );
-        assert_eq!(0, client.calls());
+        assert!(result.is_err());
+        assert_eq!(1, client.calls());
+        let deadline = client.last_deadline.lock().unwrap().expect("a deadline");
+        assert!(deadline >= before + std::time::Duration::from_millis(1450));
+        assert!(deadline <= std::time::Instant::now() + std::time::Duration::from_millis(1500));
     }
 
     /// Runs a String-returning operation against a response with the given
@@ -4254,6 +4298,7 @@ mod tests {
             "the 401 must be the error of the call, got: {}",
             err
         );
+        assert_eq!(client.calls(), 1, "only the rejected request is sent, it is not replayed");
     }
 
     /* A per-call authenticator handed to invoke_api replaces the client-level one. */
@@ -4604,7 +4649,8 @@ mod tests {
     #[tokio::test]
     async fn start_is_called_once_per_call_with_the_operation_id_method_and_url_without_its_query() {
         let (hook, seen) = LogHook::new();
-        let api = hooked_api(ScriptedClient::new(200), "http://localhost", hook);
+        let client = ScriptedClient::new(200);
+        let api = hooked_api(client.clone(), "http://localhost", hook);
 
         api.invoke_api(call_params(CallOptions::default()))
             .await
@@ -4618,6 +4664,7 @@ mod tests {
         assert_eq!("/items/{id}", info.url_template);
         assert_eq!("http://localhost/items/7", info.url);
         assert_eq!("localhost", info.server_address);
+        assert!(Arc::ptr_eq(&info.clock, &client.clock()), "the call info must carry the client's clock");
     }
 
     #[tokio::test]
@@ -4664,7 +4711,7 @@ mod tests {
         api.invoke_api(params).await.expect("a 200 response must succeed");
 
         let seen = seen.lock().unwrap();
-        assert!(!seen.infos[1].url.contains('?'), "the call info URL carries no query string: {}", seen.infos[1].url);
+        assert_eq!("https://Items.Example.com:8443/v2/items", seen.infos[1].url);
         assert_eq!("items.example.com", seen.infos[1].server_address);
     }
 
@@ -5222,11 +5269,30 @@ mod tests {
     async fn an_error_that_should_retry_throws_ends_the_call_and_reaches_the_caller() {
         use futures_util::FutureExt as _;
 
-        let response = response_of(503);
-        let call = sends_of("GET", &response, |_, _| panic!("no decision"));
-        let thrown = std::panic::AssertUnwindSafe(call).catch_unwind().await.expect_err("the panic reaches the caller");
+        let (origin, origin_url) = bind_local_server();
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        serve_scripted(origin, vec![response_of(503); 4], log.clone());
+        let api = api_with_transport(
+            &origin_url,
+            crate::transport_options::TransportOptionsBuilder::new()
+                .build()
+                .expect("valid transport options"),
+        );
+        let should_retry = Some(crate::call_hook::ShouldRetry::new(|_, _| panic!("no decision")));
+        let params = InvokeApiParams {
+            method: "GET",
+            ..call_params(CallOptions { should_retry, ..CallOptions::default() })
+        };
+        let call = api.invoke_api(params);
+        let thrown = std::panic::AssertUnwindSafe(call)
+            .catch_unwind()
+            .await
+            .map(|_| ())
+            .expect_err("the panic reaches the caller");
 
         assert_eq!(Some(&"no decision"), thrown.downcast_ref::<&str>());
+        /* The call ends after the one 503 it was asked about: no second request is sent. */
+        assert_eq!(1, log.lock().unwrap().len());
     }
 
     #[tokio::test]

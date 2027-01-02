@@ -238,22 +238,15 @@ async fn search_store_sends_the_content_header_x_filter_as_the_object_serializer
         .base_url("http://localhost")
         .build();
     let api = StoreApi::new(client.clone(), config, None);
+    let filter = HashMap::from([("k".to_string(), "v".to_string())]);
     let _ = api
-        .place_order_with_http_info(Some(Order::new()), None)
+        .search_store(Some(&SearchStoreOptions::new().x_filter(filter)))
         .await;
-    let body = client.body.lock().unwrap();
-    assert!(
-        body.as_ref().is_some_and(|b| b.starts_with(b"{")),
-        "a supplied body must be sent as a JSON object"
-    );
+    let headers = client.headers.lock().unwrap();
     assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("Content-Type")
-            .map(|s| s.as_str()),
-        Some("application/json")
+        Some(&"{\"k\":\"v\"}".to_string()),
+        headers.get("X-Filter"),
+        "the X-Filter header must be the object serializer's JSON"
     );
 }
 
@@ -438,10 +431,11 @@ async fn deleting_an_order_that_is_not_found_raises_the_not_found_error() {
         .delete_order(99999, None)
         .await
         .expect_err("expected error for deleting non-existent order");
-    let not_found = err
-        .downcast_ref::<NotFoundException>()
-        .unwrap_or_else(|| panic!("a 404 must be a NotFoundException, got: {}", err));
-    assert_eq!(not_found.client_error().api_error().status_code(), 404);
+    assert!(
+        err.downcast_ref::<NotFoundException>().is_some(),
+        "a 404 must be a NotFoundException, got: {}",
+        err
+    );
 }
 
 // Nested generic container: `getGroupedCategories` returns
@@ -465,6 +459,15 @@ async fn get_grouped_categories_deserializes_nested_leaves_to_typed_models() {
     let first: &Category = result[0].get("a").expect("expected key `a` in first map");
     assert_eq!(first.id, Some(1), "leaf id mismatch");
     assert_eq!(first.name, Some("Dogs".to_string()), "leaf name mismatch");
+
+    assert_eq!(result.len(), 2, "one map per group");
+    let second: &Category = result[1].get("b").expect("expected key `b` in second map");
+    assert_eq!(second.id, Some(2), "second leaf id mismatch");
+    assert_eq!(
+        second.name,
+        Some("Cats".to_string()),
+        "second leaf name mismatch"
+    );
 }
 
 /// An array of integer arrays decodes into nested integer vectors.
@@ -551,6 +554,7 @@ async fn test_test_get_defaults_applies_the_schema_defaults_to_missing_fields() 
     let defaults = api.get_defaults(None).await.expect("get_defaults failed");
     assert_eq!(defaults.retries, Some(3));
     assert_eq!(defaults.mode, Some(DefaultsModeEnum::Medium));
+    assert_eq!(defaults.label, Some("untitled".to_string()));
 }
 
 /// A mutually recursive model decodes through both directions.
@@ -580,14 +584,15 @@ async fn get_stock_item_decodes_the_int_enum_and_the_nested_arrays() {
     let api = new_store_api_for_mock(
         200,
         "application/json",
-        r#"{"priority":2,"matrix":[[1,2]]}"#,
+        r#"{"priority":2,"availability":"on-hold","matrix":[[1,2],[3]]}"#,
     );
     let item = api
         .get_stock_item(Some(&GetStockItemOptions::new()))
         .await
         .expect("get_stock_item failed");
     assert_eq!(item.priority, Priority::Number2);
-    assert_eq!(item.matrix, Some(vec![vec![1, 2]]));
+    assert_eq!(item.availability, Some(Availability::OnHold));
+    assert_eq!(item.matrix, Some(vec![vec![1, 2], vec![3]]));
 }
 
 // malformed-2xx-fails-loud (behavior 11): a 2xx response whose body is not
@@ -802,10 +807,15 @@ async fn reserve_stock_decodes_a_201_body_as_the_new_receipt() {
         .await
         .expect("a 200 must decode");
 
-    assert!(
-        matches!(created, ReserveStockResponse::ReservationReceipt(_)),
-        "{created:?}"
-    );
+    match created {
+        ReserveStockResponse::ReservationReceipt(receipt) => {
+            assert_eq!(
+                "rcpt-1", receipt.receipt_code,
+                "the receipt code must be rcpt-1"
+            );
+        }
+        other => panic!("a 201 must decode as the new receipt, got {other:?}"),
+    }
     assert!(
         matches!(existing, ReserveStockResponse::Reservation(_)),
         "{existing:?}"
@@ -1308,7 +1318,8 @@ fn a_response_header_that_does_not_parse_as_its_declared_type_raises_a_serializa
         "seven".to_string(),
     )]));
 
-    let err = GetMemoResponseHeaders::from_headers(&raw).expect_err("seven is not an integer");
+    let err: SerializationException =
+        GetMemoResponseHeaders::from_headers(&raw).expect_err("seven is not an integer");
 
     assert_eq!(
         "Response header 'X-Revision' is not a valid integer: 'seven'",

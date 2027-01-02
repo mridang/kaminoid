@@ -164,9 +164,16 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
     # HEADER location must reject anything outside printable ASCII + TAB
     # (RFC 7230 §3.2.6); non-header locations accept arbitrary chars.
     test "HEADER location rejects a non ASCII key" do
-      assert_raise ArgumentError, fn ->
-        ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "kéy", :header)
-      end
+      assert_raise ArgumentError,
+                   "API key for header 'X-Api-Key' must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                   fn ->
+                     ApiKeyAuthenticator.new(
+                       "https://api.example.com",
+                       "X-Api-Key",
+                       "kéy",
+                       :header
+                     )
+                   end
 
       query_auth =
         ApiKeyAuthenticator.new("https://api.example.com", "api_key", "kéy", :query)
@@ -227,11 +234,14 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
 
       assert ApiKeyAuthenticator.auth_headers(header) == %{"X-API-Key" => "abc123"}
       assert ApiKeyAuthenticator.query_params(header) == %{}
+      assert ApiKeyAuthenticator.cookie_params(header) == %{}
 
       internal =
         PetstoreClient.Auth.InternalApiKeyAuthenticator.new("https://api.example.com", "abc123")
 
       assert ApiKeyAuthenticator.auth_headers(internal) == %{"X-Internal-Key" => "abc123"}
+      assert ApiKeyAuthenticator.query_params(internal) == %{}
+      assert ApiKeyAuthenticator.cookie_params(internal) == %{}
 
       query =
         PetstoreClient.Auth.ApiKeyQueryAuthenticator.new("https://api.example.com", "abc123")

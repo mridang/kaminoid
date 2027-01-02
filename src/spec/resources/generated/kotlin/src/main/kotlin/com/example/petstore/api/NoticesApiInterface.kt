@@ -12,12 +12,12 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiResult
-import com.example.petstore.BodySource
 import com.example.petstore.BuiltRequest
+import com.example.petstore.BodySource
 import com.example.petstore.ByteStream
+import com.example.petstore.models.NoticeAcknowledgement
 import com.example.petstore.api.options.AcknowledgeNoticeOptions
 import com.example.petstore.api.options.AttachNoticeImageOptions
-import com.example.petstore.models.NoticeAcknowledgement
 
 /**
  * NoticesApiInterface is the contract of [NoticesApi]: every operation of the Notices
@@ -26,6 +26,7 @@ import com.example.petstore.models.NoticeAcknowledgement
  * default values of the parameters live here, so an override does not restate them.
  */
 interface NoticesApiInterface {
+
     /**
      * The `acknowledgeNotice` operation.
      *
@@ -69,11 +70,7 @@ interface NoticesApiInterface {
      *
      * PUT /notices/attachment
      */
-    suspend fun attachNoticeImage(
-        body: BodySource,
-        options: AttachNoticeImageOptions? = null,
-        requestContentType: String? = null,
-    ): Unit
+    suspend fun attachNoticeImage(body: BodySource, options: AttachNoticeImageOptions? = null, requestContentType: String? = null): Unit
 
     /**
      * The `attachNoticeImage` operation with its status code, headers and body.
@@ -82,11 +79,7 @@ interface NoticesApiInterface {
      *
      * PUT /notices/attachment
      */
-    suspend fun attachNoticeImageWithHttpInfo(
-        body: BodySource,
-        options: AttachNoticeImageOptions? = null,
-        requestContentType: String? = null,
-    ): ApiResult<Unit>
+    suspend fun attachNoticeImageWithHttpInfo(body: BodySource, options: AttachNoticeImageOptions? = null, requestContentType: String? = null): ApiResult<Unit>
 
     /**
      * The request that `attachNoticeImage` would send first, built and not sent.
@@ -95,9 +88,5 @@ interface NoticesApiInterface {
      *
      * PUT /notices/attachment
      */
-    suspend fun attachNoticeImageAsRequest(
-        body: BodySource,
-        options: AttachNoticeImageOptions? = null,
-        requestContentType: String? = null,
-    ): BuiltRequest
+    suspend fun attachNoticeImageAsRequest(body: BodySource, options: AttachNoticeImageOptions? = null, requestContentType: String? = null): BuiltRequest
 }

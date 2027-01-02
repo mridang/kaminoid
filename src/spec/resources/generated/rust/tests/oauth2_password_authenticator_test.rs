@@ -525,6 +525,8 @@ async fn refresh_in_body_mode_carries_the_client_credentials() {
     auth.auth_headers().await;
     auth.auth_headers().await;
 
+    assert_eq!(2, client.urls().len());
+    assert_eq!("https://auth.example.com/token", client.urls()[1]);
     assert_eq!(
         Some(
             "grant_type=refresh_token&refresh_token=ref1&client_id=my-client-id&client_secret=my-client-secret"

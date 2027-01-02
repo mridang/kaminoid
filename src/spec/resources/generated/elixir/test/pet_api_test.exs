@@ -1,6 +1,8 @@
 defmodule PetstoreClient.Api.PetApiTest do
   use ExUnit.Case, async: true
 
+  alias PetstoreClient.Api.PetApiTest.HeaderCapturingApiClient
+
   setup do
     base_url = System.get_env("API_BASE_URL", "http://localhost:4010")
     auth = PetstoreClient.Auth.BearerAuthenticator.new(base_url, "test-token")
@@ -59,7 +61,7 @@ defmodule PetstoreClient.Api.PetApiTest do
 
   test "adding a pet sends the pet and returns the stored pet", %{api: api} do
     pet = %PetstoreClient.Models.Pet{
-      id: :rand.uniform(1_000_000_000),
+      id: 12_345,
       name: "TestDog",
       photo_urls: ["http://example.com/photo.jpg"],
       status: "available"
@@ -67,6 +69,7 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     assert {:ok, result} = PetstoreClient.Api.PetApi.add_pet(api, pet)
     assert result != nil
+    assert result.name != nil
   end
 
   test "finding pets by status returns the matching pets", %{api: api} do
@@ -74,6 +77,7 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert {:ok, result} = PetstoreClient.Api.PetApi.find_pets_by_status(api, options)
     assert is_list(result)
     assert result != []
+    assert %PetstoreClient.Models.Pet{} = hd(result)
   end
 
   test "getting a pet by id returns that pet", %{api: api} do
@@ -676,6 +680,8 @@ defmodule PetstoreClient.Api.PetApiTest do
 
   test "a string path parameter is percent encoded exactly once in the final request URL" do
     assert PetstoreClient.ValueSerializer.encode_path_segment("a b/c") == "a%20b%2Fc"
+    assert PetstoreClient.ValueSerializer.encode_path_segment("a%b") == "a%25b"
+    assert PetstoreClient.ValueSerializer.encode_path_segment("a%20b") == "a%2520b"
 
     {:ok, name} = PathCapturingApiClient.start()
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
@@ -834,6 +840,12 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     assert metadata[:deprecated] == "This schema is deprecated."
     assert PetstoreClient.Models.Tag.__info__(:deprecated) == []
+
+    # A deprecated parameter is marked in the type spec comment above its field.
+    [options_file] = Path.wildcard("lib/*/api/options/find_pets_by_status_options.ex")
+
+    assert File.read!(options_file) =~
+             "# @deprecated This parameter is deprecated.\n          status: "
   end
 
   test "an operation that is not deprecated carries no deprecation marker" do
@@ -859,9 +871,27 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   test "add pet uses the client credentials when no scheme credential is held" do
-    headers = delete_with(credential("default"), %{"petStoreBearer" => credential("bearer")})
+    {:ok, name} =
+      StubResponseApiClient.start(200, ~s({"id":1,"name":"x","photoUrls":[]}), "application/json")
 
-    assert headers["Authorization"] == "default"
+    config =
+      PetstoreClient.Configuration.new(
+        base_url: "http://localhost",
+        default_headers: %{"Authorization" => "Bearer default-token"}
+      )
+
+    api = PetstoreClient.Api.PetApi.new(StubResponseApiClient, config)
+
+    pet = %PetstoreClient.Models.Pet{
+      id: 1,
+      name: "DefaultDog",
+      photo_urls: ["http://example.com/p.jpg"]
+    }
+
+    assert {:ok, _result} = PetstoreClient.Api.PetApi.add_pet(api, pet)
+    assert StubResponseApiClient.captured(name).headers["Authorization"] == "Bearer default-token"
+
+    Agent.stop(name)
   end
 
   test "upload pet document default selection still sends a multipart body", %{api: api} do
@@ -967,40 +997,55 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     assert result != nil
 
+    {:ok, name} = HeaderCapturingApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    capturing = PetstoreClient.Api.PetApi.new(HeaderCapturingApiClient, config, nil, %{})
+
+    _ =
+      PetstoreClient.Api.PetApi.get_pet_by_id(capturing, 1, nil,
+        timeout: 30_000,
+        headers: %{"X-Trace" => "1"},
+        max_retries: 0
+      )
+
+    assert Enum.any?(HeaderCapturingApiClient.captured_headers(name), fn {header, value} ->
+             String.downcase(header) == "x-trace" and value == "1"
+           end)
+
+    Agent.stop(name)
+  end
+
+  test "a per call timeout of zero or less or a negative retry count is refused before sending" do
+    {:ok, name} = HeaderCapturingApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    capturing = PetstoreClient.Api.PetApi.new(HeaderCapturingApiClient, config, nil, %{})
+
     assert_raise ArgumentError,
                  "Invalid timeout: must be a positive number of milliseconds (got 0)",
                  fn ->
-                   PetstoreClient.Api.PetApi.get_pet_by_id(api, 1, nil, timeout: 0)
+                   PetstoreClient.Api.PetApi.find_pets_by_status(
+                     capturing,
+                     %PetstoreClient.Api.Options.FindPetsByStatusOptions{
+                       status: "available",
+                       timeout: 0
+                     }
+                   )
                  end
-
-    assert_raise ArgumentError, ~r/unknown keys \[:retries\]/, fn ->
-      PetstoreClient.Api.PetApi.get_pet_by_id(api, 1, nil, retries: 1)
-    end
-  end
-
-  test "a per call timeout of zero or less or a negative retry count is refused before sending",
-       %{api: api} do
-    options = %PetstoreClient.Api.Options.FindPetsByStatusOptions{
-      status: "available",
-      timeout: 30_000,
-      headers: %{"X-Trace" => "1"},
-      max_retries: 0
-    }
-
-    assert {:ok, result} = PetstoreClient.Api.PetApi.find_pets_by_status(api, options)
-    assert is_list(result)
 
     assert_raise ArgumentError,
                  "Invalid maxRetries: must be a non-negative integer (got -1)",
                  fn ->
                    PetstoreClient.Api.PetApi.find_pets_by_status(
-                     api,
+                     capturing,
                      %PetstoreClient.Api.Options.FindPetsByStatusOptions{
                        status: "available",
                        max_retries: -1
                      }
                    )
                  end
+
+    assert HeaderCapturingApiClient.captured_headers(name) == %{}
+    Agent.stop(name)
   end
 
   defmodule UploadRecordingApiClient do
@@ -1645,6 +1690,7 @@ defmodule PetstoreClient.Api.PetApiTest do
     headers = delete_with(credential("default"), %{"adminBasic" => credential("admin")})
 
     assert headers["Authorization"] == "admin"
+    refute "default" in Map.values(headers)
   end
 
   test "each operation sends only the credential of the scheme it names" do
@@ -1659,10 +1705,14 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     pet = %PetstoreClient.Models.Pet{name: "n", photo_urls: ["u"]}
     {:ok, _result} = PetstoreClient.Api.PetApi.add_pet_with_http_info(api, pet)
-    assert HeaderCapturingApiClient.captured_headers(name)["Authorization"] == "key"
+    add_headers = HeaderCapturingApiClient.captured_headers(name)
+    assert add_headers["Authorization"] == "key"
+    refute "admin" in Map.values(add_headers)
 
     {:ok, _result} = PetstoreClient.Api.PetApi.delete_pet_with_http_info(api, 1)
-    assert HeaderCapturingApiClient.captured_headers(name)["Authorization"] == "admin"
+    delete_headers = HeaderCapturingApiClient.captured_headers(name)
+    assert delete_headers["Authorization"] == "admin"
+    refute "key" in Map.values(delete_headers)
 
     Agent.stop(name)
   end
@@ -1982,6 +2032,16 @@ defmodule PetstoreClient.Api.PetApiTest do
     for channel <- ["a&b", "it's"] do
       server = struct!(mirror, region: "eu", channel: channel)
       assert mirror.url(server) == "https://eu.mirror.example.com/#{channel}/v1"
+
+      {name, api} = stub_pet_api(@sample_pet)
+
+      assert {:ok, _result} =
+               PetstoreClient.Api.PetApi.get_multi_server_pet_info(api, 5, nil, server: server)
+
+      assert StubResponseApiClient.captured(name).url ==
+               "https://eu.mirror.example.com/#{channel}/v1/pet/5/multi"
+
+      Agent.stop(name)
     end
 
     assert_raise ArgumentError, ~r/Invalid value 'xx' for server variable 'channel'/, fn ->
@@ -2067,6 +2127,8 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     captured = StubResponseApiClient.captured(name)
     assert captured.url =~ "bornAfter=2024-01-01"
+    refute captured.url =~ "bornAfter=2024-01-01T"
+    refute captured.url =~ "bornAfter=2024-01-01%"
     assert captured.headers["Report-Date"] == "2024-02-03"
 
     Agent.stop(name)
@@ -6097,14 +6159,19 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   test "the WithStreamingResponse method raises the typed error of a status outside 2xx" do
-    api = controlled_api(PetRecorder.start([404, 404]))
+    server = PetRecorder.start([404, 404])
+    api = controlled_api(server)
 
     assert {:error, %PetstoreClient.Errors.NotFoundException{status_code: 404}} =
              PetstoreClient.Api.PetApi.get_pet_by_id_with_streaming_response(api, 7)
 
+    assert [_] = PetRecorder.requests(server)
+
     assert_raise PetstoreClient.Errors.NotFoundException, fn ->
       PetstoreClient.Api.PetApi.get_pet_by_id_with_streaming_response!(api, 7)
     end
+
+    assert [_] = PetRecorder.requests(server)
   end
 
   defmodule RefusingHook do
@@ -6218,6 +6285,20 @@ defmodule PetstoreClient.Api.PetApiTest do
       assert declared =~ "{:ok, PetstoreClient.ByteStream.t()}"
       refute declared =~ "File"
     end
+
+    # The with_http_info variant returns the response envelope; a typespec cannot name its body type.
+    assert [spec] =
+             for(
+               {{:get_pet_avatar_with_http_info, _arity}, clauses} <- specs,
+               clause <- clauses,
+               do: clause
+             )
+
+    declared =
+      :get_pet_avatar_with_http_info |> Code.Typespec.spec_to_quoted(spec) |> Macro.to_string()
+
+    assert declared =~ "{:ok, PetstoreClient.ApiResult.t()}"
+    refute declared =~ "File"
   end
 
   test "a file upload parameter is typed as the body source" do

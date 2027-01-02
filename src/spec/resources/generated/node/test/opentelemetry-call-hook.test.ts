@@ -213,7 +213,9 @@ describe("OpenTelemetryCallHook", () => {
 
     run(hook, ok);
 
-    const [span] = exporter.getFinishedSpans();
+    const spans = exporter.getFinishedSpans();
+    expect(spans).toHaveLength(1);
+    const [span] = spans;
     expect(span!.name).toBe("getItem");
     expect(span!.kind).toBe(SpanKind.CLIENT);
   });
@@ -260,10 +262,16 @@ describe("OpenTelemetryCallHook", () => {
     });
 
     expect(exporter.getFinishedSpans()[0]!.status.message).toBeUndefined();
-    expect((await points()).map((point) => point.description)).toEqual([
-      "",
-      "",
-    ]);
+    const metrics = await points();
+    expect(metrics.map((point) => point.description)).toEqual(["", ""]);
+    const count = metrics.find(
+      (point) => point.name === "http.client.request.count",
+    );
+    const duration = metrics.find(
+      (point) => point.name === "http.client.request.duration",
+    );
+    expect(count?.unit).toBe("{request}");
+    expect(duration?.unit).toBe("s");
   });
 
   test("the error type is timeout network error serialization error cancelled or OTHER as matched", () => {
@@ -366,6 +374,7 @@ describe("OpenTelemetryCallHook", () => {
     );
     expect(count!.value).toBe(1);
     expect(count!.unit).toBe("{request}");
+    expect(count!.description).toBe("");
     expect(count!.attributes).toEqual(
       exporter.getFinishedSpans()[0]!.attributes,
     );
@@ -394,10 +403,14 @@ describe("OpenTelemetryCallHook", () => {
 
     run(hook, ok, {}, 1500);
 
-    const [duration] = (await points()).filter(
+    const found = (await points()).filter(
       (point) => point.name === "http.client.request.duration",
     );
-    expect((duration!.value as { sum: number }).sum).toBeCloseTo(1.5);
+    expect(found).toHaveLength(1);
+    const [duration] = found;
+    const value = duration!.value as { count: number; sum: number };
+    expect(value.count).toBe(1);
+    expect(value.sum).toBeCloseTo(1.5);
   });
 
   test("the instrumentation scope is named after the published package and carries the SDK version", async () => {
@@ -558,8 +571,16 @@ describe("OpenTelemetryCallHook", () => {
       { Authorization: "Bearer sekret-header" },
     );
 
+    const spans = exporter.getFinishedSpans();
+    expect(spans).toHaveLength(1);
+    expect(Object.keys(spans[0]!.attributes).sort()).toEqual([
+      "http.request.method",
+      "http.response.status_code",
+      "server.address",
+      "url.template",
+    ]);
     const recorded = JSON.stringify([
-      exporter.getFinishedSpans().map((span) => span.attributes),
+      spans.map((span) => span.attributes),
       (await points()).map((point) => point.attributes),
     ]);
     expect(recorded).not.toContain("sekret");

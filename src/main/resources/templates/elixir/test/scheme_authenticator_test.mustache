@@ -471,6 +471,10 @@ defmodule {{moduleName}}.SchemeAuthenticatorTest do
 
         assert {{moduleName}}.Auth.BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic YWxpY2U6czNjcmV0"
         refute inspect(auth) =~ "s3cret"
+
+        System.put_env(user_env, "al:ice")
+        assert_raise ArgumentError, fn -> apply(module, :new, [@host]) end
+        System.put_env(user_env, "alice")
       end
     end
   end
@@ -483,6 +487,8 @@ defmodule {{moduleName}}.SchemeAuthenticatorTest do
 
         wrapper = apply(module, :new, [@host])
 
+        assert function_exported?(module, :new, 1)
+        assert %{{moduleName}}.Auth.BearerAuthenticator{host: @host} = wrapper
         assert {{moduleName}}.Auth.BearerAuthenticator.auth_headers(wrapper) ==
                  %{"Authorization" => "Bearer from-env-token"}
       end

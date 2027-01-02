@@ -77,11 +77,11 @@ func TestOAuth2AuthorizationCodeAuthenticator_BuildsAuthorizationUrlWithRequired
 	if !strings.Contains(url, "client_id=my-client-id") {
 		t.Error("expected URL to contain client_id=my-client-id")
 	}
-	if !strings.Contains(url, "redirect_uri=") {
-		t.Error("expected URL to contain redirect_uri")
+	if !strings.Contains(url, "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback") {
+		t.Errorf("expected URL to contain the encoded redirect_uri, got %q", url)
 	}
-	if !strings.Contains(url, "scope=read") {
-		t.Error("expected URL to contain scope with read")
+	if !strings.Contains(url, "scope=read%20write") {
+		t.Errorf("expected URL to contain the encoded scope read%%20write, got %q", url)
 	}
 	if !strings.HasPrefix(url, "https://auth.example.com/authorize?") {
 		t.Errorf("expected URL to start with authorization endpoint, got %q", url)
@@ -158,13 +158,20 @@ func TestOAuth2AuthorizationCodeAuthenticator_ExchangeCodeRejectsWhitespaceOnlyC
 	// oauth-exchangecode-no-empty-code-guard: a whitespace-only code is distinct
 	// from the empty-string case and must also be rejected (TrimSpace guard)
 	// before any token POST is issued.
+	client := &recordingTokenClient{responses: []fakeResponse{
+		{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
+	}}
 	authObj := createAuthCodeAuthenticator()
+	authObj.SetApiClient(client)
 	err := authObj.ExchangeCode("   ")
 	if err == nil {
 		t.Fatalf("expected error for whitespace-only code")
 	}
 	if !errors.Is(err, oauth.ErrAuthCodeEmpty) {
 		t.Errorf("expected ErrAuthCodeEmpty for whitespace-only code, got %v", err)
+	}
+	if len(client.requests) != 0 {
+		t.Errorf("expected no token request for a whitespace-only code, got %d", len(client.requests))
 	}
 }
 
@@ -360,6 +367,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLPercentEncodesR
 
 	for _, want := range []string{
 		"client_id=id~-._%2A%21%27%28%29",
+		"redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback",
 		"scope=s~%2A%21%27%28%29",
 		"state=st~%2A%21%27%28%29",
 	} {
@@ -512,18 +520,9 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeSchemeWrapperS
 func TestOAuth2AuthorizationCodeAuthenticator_TheRedactedReprShowsTheNonSecretFields(t *testing.T) {
 	t.Parallel()
 	repr := createAuthCodeAuthenticator().String()
-	for _, want := range []string{
-		`host: "https://api.example.com"`,
-		`clientID: "my-client-id"`,
-		`clientSecret: ***`,
-		`authorizationURL: "https://auth.example.com/authorize"`,
-		`tokenURL: "https://auth.example.com/token"`,
-		`redirectURI: "https://app.example.com/callback"`,
-		`scopes: ["read" "write"]`,
-	} {
-		if !strings.Contains(repr, want) {
-			t.Errorf("expected %q to contain %q", repr, want)
-		}
+	want := `OAuth2AuthorizationCodeAuthenticator{host: "https://api.example.com", clientID: "my-client-id", clientSecret: ***, authorizationURL: "https://auth.example.com/authorize", tokenURL: "https://auth.example.com/token", redirectURI: "https://app.example.com/callback", scopes: ["read" "write"]}`
+	if repr != want {
+		t.Errorf("expected the redacted repr\n%q\ngot\n%q", want, repr)
 	}
 }
 
@@ -626,6 +625,14 @@ func TestOAuth2AuthorizationCodeAuthenticator_EveryAuthorizationURLStartsANewVer
 	}
 	if strings.Contains(client.requests[1].body, "code_verifier") {
 		t.Errorf("expected no verifier on the second exchange, got %q", client.requests[1].body)
+	}
+	form, err := neturl.ParseQuery(client.requests[0].body)
+	if err != nil {
+		t.Fatalf("first exchange body does not parse: %v", err)
+	}
+	digest := sha256.Sum256([]byte(form.Get("code_verifier")))
+	if want := base64.RawURLEncoding.EncodeToString(digest[:]); second != want {
+		t.Errorf("expected the first exchange to prove the second URL's challenge %q, the S256 of its verifier is %q", second, want)
 	}
 }
 
@@ -754,8 +761,25 @@ func TestOAuth2AuthorizationCodeAuthenticator_OmitsAnEmptyStateFromTheAuthorizat
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()
 
-	if got := authObj.BuildAuthorizationURL(""); strings.Contains(got, "state=") {
-		t.Errorf("expected no state parameter for an empty state, got %q", got)
+	parse := func(raw string) neturl.Values {
+		t.Helper()
+		parsed, err := neturl.Parse(raw)
+		if err != nil {
+			t.Fatalf("expected a parsable authorization url, got %q: %v", raw, err)
+		}
+		return parsed.Query()
+	}
+	got := parse(authObj.BuildAuthorizationURL(""))
+	if got.Has("state") {
+		t.Errorf("expected no state parameter for an empty state, got %q", got.Encode())
+	}
+	// Each URL carries its own random PKCE challenge, so compare without it.
+	withState := parse(authObj.BuildAuthorizationURL("xyz"))
+	withState.Del("state")
+	got.Del("code_challenge")
+	withState.Del("code_challenge")
+	if got.Encode() != withState.Encode() {
+		t.Errorf("expected the url without a state to equal the url with one minus the state, got %q and %q", got.Encode(), withState.Encode())
 	}
 }
 

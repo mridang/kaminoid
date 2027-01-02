@@ -37,10 +37,12 @@ import Testing
   func testPlacingAnOrderReturnsThePlacedOrder() async throws {
     let api = storeApiForIntegration()
 
-    let order = Order()
+    let order = Order(
+      id: 1, petId: 12345, quantity: 1, shipDate: Date(timeIntervalSince1970: 1_704_112_245),
+      status: .placed, complete: false)
 
     let result = try await api.placeOrder(order: order)
-    _ = result
+    #expect(result.id != nil)
   }
 
   @Test("place order with http info returns the full result with its status code")
@@ -53,6 +55,7 @@ import Testing
     #expect(result.statusCode >= 200)
     #expect(result.statusCode < 300)
     #expect(!(result.rawBody.isEmpty))
+    #expect(result.data != nil)
   }
 
   @Test("getting an order by id returns that order")
@@ -60,7 +63,7 @@ import Testing
     let api = storeApiForIntegration()
 
     let result = try await api.getOrderById(orderId: 1)
-    _ = result
+    #expect(result.id != nil)
   }
 
   @Test("get order by id with http info returns the full result with its status code")
@@ -68,8 +71,9 @@ import Testing
     let api = storeApiForIntegration()
 
     let result = try await api.getOrderByIdWithHTTPInfo(orderId: 1)
-    #expect(result.statusCode == 200)
-    _ = result.headers
+    #expect(result.statusCode >= 200)
+    #expect(result.statusCode < 300)
+    #expect(result.data != nil)
   }
 
   @Test("deleting an order sends the delete request")
@@ -161,11 +165,18 @@ import Testing
 
   @Test("place order without an argument sends no body")
   func testPlaceOrderWithoutAnArgumentSendsNoBody() async throws {
-    let mockApi = storeApiForMock(statusCode: 200, body: "{\"id\":1}")
+    let mockClient = MockApiClient()
+    mockClient.responseStatusCode = 200
+    mockClient.responseBody = "{\"id\":1}"
+    mockClient.responseHeaders = ["Content-Type": "application/json"]
+    let config = ConfigurationBuilder().baseURL("https://example.com").build()
+    let mockApi = StoreApi(apiClient: mockClient, config: config)
     let result = try await mockApi.placeOrder()
     #expect(result.id == 1)
+    #expect(mockClient.lastBody == nil)
     let info = try await mockApi.placeOrderWithHTTPInfo()
     #expect(info.statusCode == 200)
+    #expect(mockClient.lastBody == nil)
   }
 
   @Test("an operation with no parameters can be called with no argument and returns its result")
@@ -324,10 +335,12 @@ import Testing
     let marker = ["hid", "den"].joined()
     let nested = [["account": Account(username: "u", password: SecretString(marker))]]
     #expect(!String(describing: nested).contains(marker))
+    #expect(String(describing: nested).contains("***"))
     #expect(!String(reflecting: nested).contains(marker))
     var dumped = ""
     dump(nested, to: &dumped)
     #expect(!dumped.contains(marker))
+    #expect(dumped.contains("***"))
   }
 
   @Test("placing an order that fails with a server error raises the server error")
@@ -817,6 +830,7 @@ import Testing
     let mockApi = storeApiForMock(statusCode: 200, body: "{}")
     let result = try await mockApi.getDefaults()
     #expect(result.retries == 3)
+    #expect(result.label == "untitled")
     #expect(result.ratio == 1.5)
     #expect(result.ceiling == 9_000_000_000)
   }

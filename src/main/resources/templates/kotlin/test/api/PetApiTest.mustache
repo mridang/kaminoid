@@ -488,11 +488,13 @@ class PetApiTest {
         @Test
         @DisplayName("a request target shown in an error is reduced to its path without query or fragment")
         fun aRequestTargetShownInAnErrorIsReducedToItsPathWithoutQueryOrFragment() {
-            val api = statusPetApi(HttpStatusCode.NotFound)
+            val api = statusPetApi(HttpStatusCode.NotFound, "http://host.example")
 
             val ex = assertThrows({{invokerPackage}}.errors.NotFoundException::class.java) { runBlocking { api.getPetById(99999L) } }
 
             assertEquals("/pet/99999", ex.requestPath)
+            assertFalse(ex.toString().contains("host.example"), "the host must not reach the error text: $ex")
+            assertFalse(ex.message.orEmpty().contains("host.example"), "the host must not reach the message")
         }
 
         @Test
@@ -642,8 +644,9 @@ class PetApiTest {
             val result = runBlocking { api.getPetByIdWithHttpInfo(1L) }
 
             assertNotNull(result)
-            assertTrue(result.statusCode in 200..299)
+            assertEquals(200, result.statusCode)
             assertNotNull(result.data)
+            assertTrue(result.rawBody.isNotEmpty())
         }
 
         @Test
@@ -732,7 +735,8 @@ class PetApiTest {
             val result = runBlocking { api.getPetPassportWithHttpInfo(1L) }
 
             assertNotNull(result)
-            assertTrue(result.statusCode in 200..299)
+            assertEquals(200, result.statusCode)
+            assertNotNull(result.data)
         }
 
         @Test
@@ -1087,7 +1091,7 @@ class PetApiTest {
                     capturedMethod = request.method.value
                     capturedPath = request.url.encodedPath
                     respond(
-                        content = """{"code":200,"type":"ok","message":"uploaded"}""",
+                        content = """{"code":200,"type":"","message":"success"}""",
                         status = HttpStatusCode.OK,
                         headers = headersOf("Content-Type", "application/json"),
                     )
@@ -1100,10 +1104,13 @@ class PetApiTest {
             val api = PetApi(DefaultApiClient(HttpClient(engine)), config)
 
             val fileBytes = byteArrayOf(0x25, 0x50, 0x44, 0x46)
-            runBlocking { api.uploadPetCertificate(1L, UploadPetCertificateOptions(BodySource.of(fileBytes))) }
+            val result =
+                runBlocking { api.uploadPetCertificate(1L, UploadPetCertificateOptions(BodySource.of(fileBytes))) }
 
             assertEquals("POST", capturedMethod)
             assertTrue(capturedPath!!.contains("/pet/1/certificate"))
+            assertEquals(200, result.code)
+            assertEquals("success", result.message)
         }
 
         @Test
@@ -1225,6 +1232,10 @@ class PetApiTest {
                 bodyText.contains("Content-Disposition"),
                 "multipart body must contain part headers",
             )
+            assertTrue(
+                bodyText.contains("name=\"file\""),
+                "multipart body must carry the file part, got: $bodyText",
+            )
         }
 
         @Test
@@ -1322,6 +1333,10 @@ class PetApiTest {
             val files = listOf(BodySource.once(java.io.ByteArrayInputStream(photo), photo.size.toLong()))
             runBlocking { api.addPetPhotos(1L, AddPetPhotosOptions(files, PhotoMetadata())) }
 
+            assertTrue(
+                capturedBody!!.contains("name=\"files\""),
+                capturedBody!!.take(200),
+            )
             assertTrue(
                 capturedBody!!.contains("\r\n\r\nin-memory-photo\r\n"),
                 capturedBody!!.take(200),
@@ -1499,6 +1514,7 @@ class PetApiTest {
                 assertThrows(ApiException::class.java) {
                     runBlocking { api.findPetsByStatus(null) }
                 }
+            assertEquals(200, exception.statusCode)
             assertTrue(
                 exception.message!!.contains("Expected a response body for findPetsByStatus but received none"),
                 "null-body message must name the operation, got: ${exception.message}",
@@ -2417,6 +2433,17 @@ class PetApiTest {
             val defaultedOpts = FindPetsByStatusOptions()
             assertNull(defaultedOpts.status)
             assertNull(defaultedOpts.filter)
+
+            val built = TransportOptions.builder().timeout(2500L).maxRetries(4).build()
+            assertEquals(2500L, built.timeout)
+            assertEquals(4, built.maxRetries)
+            assertNull(built.proxy)
+            assertNull(built.caCertPath)
+            assertNull(built.maxRedirects)
+            val empty = TransportOptions.builder().build()
+            assertNull(empty.proxy)
+            assertNull(empty.caCertPath)
+            assertNull(empty.maxRedirects)
         }
 
         @Test
@@ -3410,6 +3437,7 @@ class PetApiTest {
             assertTrue(url!!.contains("sizes=S%20M"), "spaceDelimited sizes: $url")
             assertFalse(url!!.contains("%5B"), "no debug rendering of the array: $url")
             assertFalse(url!!.contains("%5D"), "no debug rendering of the array: $url")
+            assertFalse(url!!.contains("blue%2C+black"), "no comma-joined rendering of the array: $url")
         }
 
         @Test
@@ -3540,8 +3568,7 @@ class PetApiTest {
             val api = apiRecordingUrls(urls)
             val eu = PetApi.GetMultiServerPetInfoServer.Regional(PetApi.GetMultiServerPetInfoServer.RegionalRegion.EU)
             runBlocking { api.getMultiServerPetInfo(7L, eu) }
-            assertEquals(1, urls.size)
-            assertFalse(urls[0].startsWith("https://primary.example.com/v1/"), urls[0])
+            assertEquals(listOf("https://eu.example.com/v1/pet/7/multi"), urls)
         }
 
         @Test
@@ -3555,12 +3582,19 @@ class PetApiTest {
         @Test
         @DisplayName("the mirror operation server resolves reserved characters raw")
         fun theMirrorOperationServerResolvesReservedCharactersRaw() {
-            val mirror =
-                PetApi.GetMultiServerPetInfoServer.Mirror(
-                    PetApi.GetMultiServerPetInfoServer.MirrorRegion.EU,
-                    PetApi.GetMultiServerPetInfoServer.Channel.IT_S,
+            val rows =
+                listOf(
+                    PetApi.GetMultiServerPetInfoServer.Channel.A_B to "https://eu.mirror.example.com/a&b/v1",
+                    PetApi.GetMultiServerPetInfoServer.Channel.IT_S to "https://eu.mirror.example.com/it's/v1",
                 )
-            assertEquals("https://eu.mirror.example.com/it's/v1", mirror.getUrl())
+            for ((channel, expected) in rows) {
+                val mirror =
+                    PetApi.GetMultiServerPetInfoServer.Mirror(
+                        PetApi.GetMultiServerPetInfoServer.MirrorRegion.EU,
+                        channel,
+                    )
+                assertEquals(expected, mirror.getUrl(), "the mirror url for channel $channel")
+            }
             assertEquals(
                 listOf("a&b", "it's"),
                 PetApi.GetMultiServerPetInfoServer.Channel.entries.map { it.value },
@@ -3879,6 +3913,7 @@ class PetApiTest {
                         api.getPetById(7L, options = GetPetByIdOptions(requestUrl = "${other.url}/pet/7"))
                         assertEquals(1, other.seen.size)
                         assertEquals(emptyList<String>(), other.values("Authorization"))
+                        assertEquals(0, home.seen.size, "a request to another origin never reaches home")
 
                         val named = home.url.replace("http://", "http://user:pass@")
                         api.getPetById(7L, options = GetPetByIdOptions(requestUrl = "$named/pet/7"))
@@ -4193,6 +4228,7 @@ class PetApiTest {
                         runBlocking { controlled(server).getPetByIdWithStreamingResponse(7L) }
                     }
                 assertTrue(failure.responseBody.orEmpty().contains("rex"))
+                assertEquals(1, server.seen.size, "exactly one request reaches the server")
             }
         }
     }

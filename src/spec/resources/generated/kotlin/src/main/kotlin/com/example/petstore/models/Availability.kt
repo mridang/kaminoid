@@ -13,43 +13,38 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /** Stock availability, non-lowercase string enum */
 @Serializable
-enum class Availability(
-    val value: String,
-) {
-    @SerialName("Available")
-    AVAILABLE("Available"),
+enum class Availability(val value: String) {
+  @SerialName("Available")
+  AVAILABLE("Available"),
+  @SerialName("Sold")
+  SOLD("Sold"),
+  @SerialName("on-hold")
+  ON_HOLD("on-hold"),
+  @SerialName("o'clock")
+  OCLOCK("o'clock"),
+  @SerialName("a\\b")
+  A_B("a\\b"),
+  @SerialName("\$eq")
+  EQ("\$eq"),
+  @SerialName("#{x}")
+  X("#{x}");
 
-    @SerialName("Sold")
-    SOLD("Sold"),
+  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+  override fun toString(): String = value.toString()
 
-    @SerialName("on-hold")
-    ON_HOLD("on-hold"),
-
-    @SerialName("o'clock")
-    OCLOCK("o'clock"),
-
-    @SerialName("a\\b")
-    A_B("a\\b"),
-
-    @SerialName("\$eq")
-    EQ("\$eq"),
-
-    @SerialName("#{x}")
-    X("#{x}"),
-    ;
-
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-        fun fromValue(value: String): Availability =
-            entries.firstOrNull { it.value == value }
-                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Availability")
-    }
+  companion object {
+    fun fromValue(value: String): Availability =
+      entries.firstOrNull { it.value == value }
+        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Availability")
+  }
 }

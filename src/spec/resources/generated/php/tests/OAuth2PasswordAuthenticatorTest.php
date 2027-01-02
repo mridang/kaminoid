@@ -724,7 +724,9 @@ test('the password grant posts to the token URL and refreshes at the refresh URL
     $authenticator->getAuthHeaders();
 
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/token');
+    expect($client->capturedRequests)->toHaveCount(2);
     expect($client->capturedRequests[0]['body'])->toContain('grant_type=password');
+    expect($client->capturedRequests[0]['body'])->toContain('scope=read+write');
     expect($client->capturedRequests[1]['url'])->toBe('https://auth.example.com/refresh');
     expect($client->capturedRequests[1]['body'])->toContain('grant_type=refresh_token');
 });

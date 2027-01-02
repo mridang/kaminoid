@@ -77,7 +77,9 @@ class TestOneOfPetFood:
     ) -> None:
         with pytest.raises(SerializationException) as exc_info:
             ObjectSerializer().deserialize('{"weightKg":2.5}', "PetFood")
-        assert "discriminator" in str(exc_info.value)
+        assert "Missing discriminator property 'foodType' in PetFood" in str(
+            exc_info.value
+        )
 
     def test_a_discriminator_set_to_null_inside_a_variant_payload_is_refused(
         self,
@@ -257,6 +259,7 @@ class TestOneOfPetFood:
         import json
 
         result = ObjectSerializer().deserialize('{"weightKg":2.5}', "DryFood")
+        assert isinstance(result, DryFood)
         assert result.food_type == "dry"
         assert json.loads(ObjectSerializer().serialize(result))["foodType"] == "dry"
 
@@ -430,6 +433,7 @@ class TestAllOfVehicle:
         result = ObjectSerializer().deserialize(json_str, "Vehicle")
         assert isinstance(result, Car)
         assert isinstance(result, Vehicle)
+        assert result.plate == "AB-12"
         assert result.door_count == 4
         truck = ObjectSerializer().deserialize(
             '{"vehicleType":"truck","plate":"T-1"}', Vehicle
@@ -488,6 +492,7 @@ class TestAnyOfPetTreatment:
         assert result is not None
         assert result.actual_instance is not None
         assert isinstance(result.actual_instance, Medication)
+        assert result.actual_instance.drug_name == "Amoxicillin"
 
     def test_an_any_of_value_with_a_surgery_payload_decodes_to_its_surgery_variant(
         self,
@@ -513,6 +518,8 @@ class TestAnyOfPetTreatment:
         medication = Medication(drugName="Amoxicillin", dosage="500mg")
         wrapped = PetTreatment(medication)
         assert wrapped.actual_instance is medication
+        assert isinstance(wrapped.actual_instance, Medication)
+        assert not isinstance(wrapped.actual_instance, Surgery)
 
     def test_a_status_keyed_result_identifies_the_variant_it_holds_through_its_typed_accessors(
         self,
@@ -552,7 +559,12 @@ class TestAnyOfPetTreatment:
         decoded = ObjectSerializer().deserialize(
             '{"drugName":"Amoxicillin","dosage":"500mg"}', "PetTreatment"
         )
+        decoded_again = ObjectSerializer().deserialize(
+            '{"drugName":"Amoxicillin","dosage":"500mg"}', "PetTreatment"
+        )
         built = PetTreatment(Medication(drugName="Amoxicillin", dosage="500mg"))
+        assert decoded == decoded_again
+        assert hash(decoded) == hash(decoded_again)
         assert decoded == built
 
         # Both variants of this union accept the number, and a number is one value however it is held.

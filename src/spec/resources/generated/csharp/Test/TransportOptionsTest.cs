@@ -134,6 +134,11 @@ public class TransportOptionsTest
                 .Build()
                 .IdempotencyHeader
         );
+        Assert.Contains(
+            "IdempotencyHeader=Idempotency-Key",
+            TransportOptions.Builder().IdempotencyHeader("Idempotency-Key").Build().ToString(),
+            StringComparison.Ordinal
+        );
     }
 
     [Theory(
@@ -185,6 +190,12 @@ public class TransportOptionsTest
 
         Assert.DoesNotContain(password, text, StringComparison.Ordinal);
         Assert.DoesNotContain(bearer, text, StringComparison.Ordinal);
+        Assert.Contains(
+            "Proxy=http://user:***@proxy.example.com:8080, ",
+            text,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("Authorization=***", text, StringComparison.Ordinal);
         Assert.Contains("X-Custom=value", text, StringComparison.Ordinal);
     }
 
@@ -566,6 +577,7 @@ public class TransportOptionsTest
     )]
     public void AnInjectedHTTPClientIsNoneUnlessSuppliedAndASuppliedOneIsKeptAsTheSameInstance()
     {
+        Assert.Null(TransportOptions.Builder().Build().HttpClient);
         using var client = new HttpClient();
         var opts = TransportOptions.Builder().HttpClient(client).Build();
         Assert.Same(client, opts.HttpClient);

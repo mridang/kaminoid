@@ -578,6 +578,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       assert shown =~ ~s(host: "https://api.example.com")
       assert shown =~ ~s(client_id: "my-client-id")
       assert shown =~ ~s(token_url: "https://auth.example.com/token")
+      assert shown =~ ~s(client_secret: "***")
+      refute shown =~ "my-client-secret"
     end
 
     test "a token request body encodes non ascii form values in the utf 8 character set" do

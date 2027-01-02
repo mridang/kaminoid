@@ -160,12 +160,14 @@ void main() {
       final config = ConfigurationBuilder()
           .defaultHeader('X-First', 'one')
           .defaultHeader('X-Second', 'two')
+          .defaultHeaders({'X-Third': 'three'})
           .build();
 
       final headers = config.defaultHeaders;
-      expect(headers.length, equals(2));
+      expect(headers.length, equals(3));
       expect(headers['X-First'], equals('one'));
       expect(headers['X-Second'], equals('two'));
+      expect(headers['X-Third'], equals('three'));
     });
 
 

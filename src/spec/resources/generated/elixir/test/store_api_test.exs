@@ -228,7 +228,7 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert {:error, %PetstoreClient.Errors.ApiException{message: message}} =
              PetstoreClient.Api.StoreApi.get_order_by_id(api, 1)
 
-    assert message =~ "get_order_by_id"
+    assert message == "Expected a response body for get_order_by_id but received none"
   end
 
   test "a map operation that receives a bare JSON null body raises an API error" do
@@ -314,9 +314,13 @@ defmodule PetstoreClient.Api.StoreApiTest do
     api = new_store_api_for_mock(200, "application/json", body)
 
     assert {:ok, result} = PetstoreClient.Api.StoreApi.get_grouped_categories(api)
+    assert length(result) == 2
     assert %PetstoreClient.Models.Category{} = Enum.at(result, 0)["a"]
     assert Enum.at(result, 0)["a"].id == 1
     assert Enum.at(result, 0)["a"].name == "Dogs"
+    assert %PetstoreClient.Models.Category{} = Enum.at(result, 1)["b"]
+    assert Enum.at(result, 1)["b"].id == 2
+    assert Enum.at(result, 1)["b"].name == "Cats"
   end
 
   # A module-style api_client that records the request it was handed and
@@ -540,6 +544,18 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
     assert {:ok, _inventory} = PetstoreClient.Api.StoreApi.get_inventory(api)
     refute Map.has_key?(StubApiClient.captured(name).headers, "Authorization")
+
+    basic = %{auth_headers: %{"Authorization" => "basic"}}
+
+    basic_api =
+      PetstoreClient.Api.StoreApi.new(StubApiClient, config, nil, %{"petStoreBasic" => basic})
+
+    assert {:ok, _order} =
+             PetstoreClient.Api.StoreApi.place_order(basic_api, %PetstoreClient.Models.Order{
+               id: 1
+             })
+
+    assert StubApiClient.captured(name).headers["Authorization"] == "basic"
 
     Agent.stop(name)
   end
@@ -783,20 +799,27 @@ defmodule PetstoreClient.Api.StoreApiTest do
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
-    assert {:ok, %PetstoreClient.Models.Defaults{retries: 3, mode: :medium}} =
+    assert {:ok, %PetstoreClient.Models.Defaults{retries: 3, mode: :medium, label: "untitled"}} =
              PetstoreClient.Api.StoreApi.get_defaults(api)
 
     Agent.stop(name)
   end
 
   test "get stock item decodes the int enum and the nested arrays" do
-    {:ok, name} = StubApiClient.start(~s({"priority":1,"availability":"Sold"}))
+    {:ok, name} =
+      StubApiClient.start(~s({"priority":2,"availability":"on-hold","matrix":[[1,2],[3]]}))
+
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
     options = %PetstoreClient.Api.Options.GetStockItemOptions{as_of: ~U[2024-01-15 10:30:00Z]}
 
-    assert {:ok, %PetstoreClient.Models.StockItem{priority: :number_1, availability: :sold}} =
+    assert {:ok,
+            %PetstoreClient.Models.StockItem{
+              priority: :number_2,
+              availability: :on_hold,
+              matrix: [[1, 2], [3]]
+            }} =
              PetstoreClient.Api.StoreApi.get_stock_item(api, options)
 
     assert StubApiClient.captured(name).url =~ "asOf=2024-01-15T10%3A30%3A00"

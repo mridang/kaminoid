@@ -29,6 +29,7 @@ class OAuth2PasswordAuthenticatorTest {
             private set
         var lastHeaders: Map<String, String> = emptyMap()
             private set
+        val urls = mutableListOf<String>()
 
         fun enqueue(
             body: String,
@@ -45,6 +46,7 @@ class OAuth2PasswordAuthenticatorTest {
             noRedirect: Boolean,
         ): ApiHttpResponse {
             lastUrl = url
+            urls.add(url)
             lastHeaders = headers
             lastBody = body?.toString()
             return responses.poll() ?: throw IllegalStateException("No responses queued")
@@ -193,7 +195,22 @@ class OAuth2PasswordAuthenticatorTest {
 
     @Test
     @DisplayName("a request that needs a new token uses the refresh grant first when a refresh token is held")
-    fun aRequestThatNeedsANewTokenUsesTheRefreshGrantFirstWhenARefreshTokenIsHeld() = usesRefreshTokenOnSubsequentCalls()
+    fun aRequestThatNeedsANewTokenUsesTheRefreshGrantFirstWhenARefreshTokenIsHeld() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"first","refresh_token":"r1","expires_in":0}""")
+        client.enqueue("""{"access_token":"refreshed","expires_in":3600}""")
+
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        runBlocking { auth.getAuthHeaders() }
+        val headers = runBlocking { auth.getAuthHeaders() }
+
+        assertEquals("https://auth.example.com/token", client.lastUrl)
+        assertEquals("Bearer refreshed", headers["Authorization"])
+        assertTrue(client.lastBody!!.contains("grant_type=refresh_token"), client.lastBody)
+        assertTrue(client.lastBody!!.contains("refresh_token=r1"), client.lastBody)
+    }
 
     @Test
     @DisplayName("uses refresh token on subsequent calls")
@@ -409,16 +426,28 @@ class OAuth2PasswordAuthenticatorTest {
         client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
 
-        val auth = createAuthenticator()
+        val auth =
+            OAuth2PasswordAuthenticator(
+                "https://api.example.com",
+                "my-client-id",
+                "my-client-secret",
+                "https://auth.example.com/token",
+                "testuser",
+                "testpass",
+                listOf("read"),
+                "https://auth.example.com/oauth/refresh",
+            )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
-        runBlocking { auth.getAuthHeaders() }
+        val headers = runBlocking { auth.getAuthHeaders() }
 
+        assertEquals("https://auth.example.com/oauth/refresh", client.lastUrl)
         assertEquals(
             "grant_type=refresh_token&refresh_token=ref1&client_id=my-client-id&client_secret=my-client-secret",
             client.lastBody,
         )
+        assertEquals("Bearer tok2", headers["Authorization"])
     }
 
     @Test
@@ -456,15 +485,32 @@ class OAuth2PasswordAuthenticatorTest {
         client.enqueue("""{"error":"invalid_grant"}""", statusCode = 400)
         client.enqueue("""{"access_token":"tok3","expires_in":3600}""")
 
-        val auth = createAuthenticator()
+        val auth =
+            OAuth2PasswordAuthenticator(
+                "https://api.example.com",
+                "my-client-id",
+                "my-client-secret",
+                "https://auth.example.com/token",
+                "testuser",
+                "testpass",
+                listOf("read"),
+                "https://auth.example.com/oauth/refresh",
+            )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
         val headers = runBlocking { auth.getAuthHeaders() }
 
         assertEquals("Bearer tok3", headers["Authorization"])
-        assertEquals("https://auth.example.com/token", client.lastUrl)
-        assertTrue(client.lastBody!!.contains("grant_type=password"), client.lastBody)
+        assertEquals(
+            listOf(
+                "https://auth.example.com/token",
+                "https://auth.example.com/oauth/refresh",
+                "https://auth.example.com/token",
+            ),
+            client.urls,
+        )
+        assertTrue(client.lastBody!!.startsWith("grant_type=password&"), client.lastBody)
     }
 
     @Test
@@ -498,6 +544,8 @@ class OAuth2PasswordAuthenticatorTest {
         assertEquals("https://api.example.com", auth.getHost())
         runBlocking { auth.getAuthHeaders() }
         assertEquals("https://auth.example.com/token", client.lastUrl)
+        assertTrue(client.lastBody!!.split("&").contains("client_id=my-client-id"), client.lastBody)
+        assertTrue(client.lastBody!!.split("&").contains("client_secret=my-client-secret"), client.lastBody)
         assertTrue(client.lastBody!!.split("&").contains("username=testuser"), client.lastBody)
         assertTrue(client.lastBody!!.split("&").contains("password=testpass"), client.lastBody)
     }

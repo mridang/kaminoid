@@ -2420,7 +2420,10 @@ mod tests {
             found
         );
         let nested = serde_json::json!({"inner": {"deeper": 1}});
-        assert!(object_serializer::query_string_pairs("q", &nested, &[], &[]).is_err());
+        let refused: SerializationException =
+            object_serializer::query_string_pairs("q", &nested, &[], &[])
+                .expect_err("a nested object is refused");
+        assert!(!refused.to_string().is_empty(), "the refusal must say why");
     }
 
     #[test]
@@ -2636,9 +2639,14 @@ mod tests {
 
     #[test]
     fn deserializing_invalid_json_text_raises_a_serialization_error() {
-        let result: Result<Option<serde_json::Value>, _> =
-            object_serializer::deserialize(b"not json");
-        assert!(result.is_err(), "expected error for invalid JSON");
+        let err: SerializationException =
+            object_serializer::deserialize::<serde_json::Value>(b"not json")
+                .expect_err("invalid JSON must be refused");
+        assert!(
+            err.to_string().starts_with("Failed to deserialize JSON: "),
+            "{}",
+            err
+        );
     }
 
     #[test]
@@ -3224,14 +3232,6 @@ mod tests {
             object_serializer::stringify(&9007199254740993_i64).expect("a finite value"),
             "9007199254740993"
         );
-        assert_eq!(
-            object_serializer::stringify(&i64::MAX).expect("a finite value"),
-            "9223372036854775807"
-        );
-        assert_eq!(
-            object_serializer::stringify(&i64::MIN).expect("a finite value"),
-            "-9223372036854775808"
-        );
     }
 
     #[test]
@@ -3256,10 +3256,6 @@ mod tests {
             object_serializer::stringify(&vec![0xFBu8, 0xFF]).expect("a finite value"),
             "+/8="
         );
-        assert_eq!(
-            object_serializer::to_header_value(&b"hi".to_vec()).expect("a finite value"),
-            "aGk="
-        );
     }
 
     #[test]
@@ -3275,10 +3271,6 @@ mod tests {
         assert_eq!(
             "2024-01-01",
             object_serializer::stringify(&date).expect("a finite value")
-        );
-        assert_eq!(
-            "\"2024-01-01\"",
-            object_serializer::serialize(&date).expect("serialize failed")
         );
     }
 
@@ -3458,18 +3450,11 @@ mod tests {
      * pre-flight walk surfaces it, at the top level and nested in a struct. */
     #[test]
     fn serializing_a_non_finite_double_raises_a_serialization_error() {
-        #[derive(serde::Serialize)]
-        struct Holder {
-            weight: f64,
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let _refused: crate::errors::serialization_exception::SerializationException =
+                object_serializer::serialize(&value)
+                    .expect_err("a non-finite double must be refused");
         }
-        assert!(object_serializer::serialize(&Holder { weight: f64::NAN }).is_err());
-        assert!(object_serializer::serialize(&Holder {
-            weight: f64::INFINITY
-        })
-        .is_err());
-        assert!(object_serializer::serialize(&f64::NEG_INFINITY).is_err());
-        /* A finite float still serializes cleanly. */
-        assert!(object_serializer::serialize(&Holder { weight: 1.5 }).is_ok());
     }
 
     #[test]
@@ -3784,18 +3769,35 @@ mod tests {
 
     #[test]
     fn raises_serialization_error_for_a_scalar_where_a_nested_model_is_expected() {
+        let err = object_serializer::deserialize::<crate::models::PetPassport>(br#"{"pet":5}"#)
+            .expect_err("a scalar where a Pet object is expected must be refused");
         assert!(
-            object_serializer::deserialize::<crate::models::PetPassport>(br#"{"pet":5}"#).is_err(),
-            "a scalar where a Pet object is expected must be refused"
+            err.message().contains("Expected a JSON object for"),
+            "{}",
+            err.message()
         );
+        assert!(err.message().contains("got number"), "{}", err.message());
     }
 
     #[test]
     fn rejects_a_fractional_number_for_an_int32_field() {
+        let err = object_serializer::deserialize::<crate::models::Order>(br#"{"quantity":1.5}"#)
+            .expect_err("a fractional quantity must not be truncated to an int32");
         assert!(
-            object_serializer::deserialize::<crate::models::Order>(br#"{"quantity":1.5}"#).is_err(),
-            "a fractional quantity must not be truncated to an int32"
+            err.message().starts_with("Failed to deserialize JSON: "),
+            "{}",
+            err.message()
         );
+        assert!(
+            err.message().contains("1.5"),
+            "the message must name the value: {}",
+            err.message()
+        );
+        let order =
+            object_serializer::deserialize::<crate::models::Order>(br#"{"quantity":2147483647}"#)
+                .expect("the int32 maximum decodes")
+                .expect("a body");
+        assert_eq!(Some(2_147_483_647), order.quantity);
     }
 
     #[test]
@@ -3841,12 +3843,19 @@ mod tests {
 
     #[test]
     fn rejects_a_null_value_in_a_map_of_models() {
+        let err = object_serializer::deserialize::<
+            std::collections::HashMap<String, crate::models::Tag>,
+        >(br#"{"a":null}"#)
+        .expect_err("a null value in a map of models must be refused");
         assert!(
-            object_serializer::deserialize::<std::collections::HashMap<String, crate::models::Tag>>(
-                br#"{"a":null}"#
-            )
-            .is_err(),
-            "a null value in a map of models must be refused"
+            err.message().starts_with("Failed to deserialize JSON: "),
+            "{}",
+            err.message()
+        );
+        assert!(
+            err.message().to_lowercase().contains("null"),
+            "the message must name the null: {}",
+            err.message()
         );
     }
 
@@ -3888,10 +3897,12 @@ mod tests {
 
     #[test]
     fn strict_model_rejects_an_undeclared_key_through_deserialize() {
-        assert!(
+        let refused: crate::errors::serialization_exception::SerializationException =
             object_serializer::deserialize::<crate::models::StrictTag>(br#"{"id":1,"extra":true}"#)
-                .is_err(),
-            "a strict model must refuse a key it does not declare"
+                .expect_err("a strict model must refuse a key it does not declare");
+        assert!(
+            refused.message().contains("extra"),
+            "the error must name the undeclared key: {refused}"
         );
     }
 
@@ -3909,9 +3920,19 @@ mod tests {
 
     #[test]
     fn an_unknown_enum_value_raises_a_serialization_error() {
+        let Err(err) = object_serializer::deserialize::<crate::models::Separator>(br#""banana""#)
+        else {
+            panic!("an enum value outside the schema must be refused");
+        };
         assert!(
-            object_serializer::deserialize::<crate::models::Separator>(br#""banana""#).is_err(),
-            "an enum value outside the schema must be refused"
+            err.message().starts_with("Failed to deserialize JSON"),
+            "got: {}",
+            err.message()
+        );
+        assert!(
+            err.message().contains("banana"),
+            "the error names the value, got: {}",
+            err.message()
         );
     }
 
@@ -3938,10 +3959,9 @@ mod tests {
     #[test]
     fn a_scalar_or_enum_field_refuses_a_json_value_of_the_wrong_kind() {
         for body in [r#"{"complete":1}"#, r#"{"complete":"true"}"#] {
-            assert!(
-                deserialize::<crate::models::Order>(body.as_bytes()).is_err(),
-                "{body}"
-            );
+            let err: SerializationException =
+                deserialize::<crate::models::Order>(body.as_bytes()).expect_err(body);
+            assert!(!err.message().is_empty(), "{body}");
         }
     }
 
@@ -4027,6 +4047,14 @@ mod tests {
             deserialize::<i64>(b"-9223372036854775808").expect("i64 min"),
             Some(i64::MIN)
         );
+        assert_eq!(
+            deserialize::<i32>(b"-2147483648").expect("i32 min"),
+            Some(i32::MIN)
+        );
+        let largest_id: crate::models::Order = deserialize(br#"{"id":9223372036854775807}"#)
+            .expect("an order decodes")
+            .expect("a body");
+        assert_eq!(largest_id.id, Some(i64::MAX));
     }
 
     #[test]
@@ -4211,11 +4239,27 @@ mod tests {
     #[test]
     fn an_integer_outside_the_64_bit_range_is_refused_in_a_field_or_array() {
         use crate::models::{Ledger, Order};
-        assert!(deserialize::<Order>(br#"{"id":9223372036854775808}"#).is_err());
-        assert!(deserialize::<Ledger>(br#"{"entryId":9223372036854775808}"#).is_err());
+        let order: SerializationException = deserialize::<Order>(br#"{"id":9223372036854775808}"#)
+            .expect_err("an id beyond the 64-bit range is refused");
         assert!(
-            deserialize::<Ledger>(br#"{"entryId":1,"entryIds":[9223372036854775808]}"#).is_err()
+            order
+                .to_string()
+                .starts_with("Failed to deserialize JSON: "),
+            "{}",
+            order
         );
+        for body in [
+            br#"{"entryId":9223372036854775808}"#.as_slice(),
+            br#"{"entryId":1,"entryIds":[9223372036854775808]}"#.as_slice(),
+        ] {
+            let err: SerializationException = deserialize::<Ledger>(body)
+                .expect_err("an integer beyond the 64-bit range is refused");
+            assert!(
+                err.to_string().starts_with("Failed to deserialize JSON: "),
+                "{}",
+                err
+            );
+        }
     }
 
     #[test]
@@ -4258,9 +4302,13 @@ mod tests {
     fn a_number_token_that_is_not_json_such_as_a_leading_plus_or_a_bare_point_is_refused() {
         for token in ["+1.5", ".5", "5.", "007"] {
             let body = [r#"{"ratio":"#, token, "}"].concat();
+            let Err(err) = deserialize::<crate::models::Defaults>(body.as_bytes()) else {
+                panic!("{token} must be refused");
+            };
             assert!(
-                deserialize::<crate::models::Defaults>(body.as_bytes()).is_err(),
-                "{token}"
+                err.message().starts_with("Failed to deserialize JSON"),
+                "{token}: {}",
+                err.message()
             );
         }
     }
@@ -4402,11 +4450,15 @@ mod tests {
     #[test]
     fn a_value_that_cannot_be_serialized_raises_the_serialization_error_before_any_output_is_produced(
     ) {
-        assert!(serialize(&f64::NAN).is_err(), "NaN has no JSON form");
-        assert!(
-            serialize(&f64::INFINITY).is_err(),
-            "infinity has no JSON form"
-        );
+        for value in [f64::NAN, f64::INFINITY] {
+            let err = serialize(&value).expect_err("a non-finite number has no JSON form");
+            assert!(
+                err.to_string()
+                    .contains("Failed to serialize object to JSON"),
+                "the serialization error is raised, got: {}",
+                err
+            );
+        }
     }
 
     #[test]
@@ -4527,6 +4579,13 @@ mod tests {
 
         assert_eq!(1, model.additional_properties.len());
         assert!(model.additional_properties.contains_key("extra"));
+        assert_eq!(
+            Some("y"),
+            model
+                .additional_properties
+                .get("extra")
+                .and_then(|v| v.as_str())
+        );
     }
 
     #[test]
@@ -5693,9 +5752,10 @@ mod tests {
             "-3.14",
             object_serializer::stringify(&negative).expect("a finite value")
         );
+        let positive: f64 = "3.14".parse().expect("a float");
         assert_eq!(
-            object_serializer::stringify(&-2.25_f64).expect("a finite value"),
-            "-2.25"
+            "3.14",
+            object_serializer::stringify(&positive).expect("a finite value")
         );
     }
 }

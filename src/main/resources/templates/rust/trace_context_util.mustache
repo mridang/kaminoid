@@ -111,6 +111,7 @@ mod tests {
 
         /* Should not panic with empty headers map */
         inject_trace_context(&mut headers);
+        assert!(headers.is_empty(), "got: {:?}", headers);
     }
 
     #[test]
@@ -160,6 +161,8 @@ mod tests {
 
     #[test]
     fn adding_trace_context_preserves_all_existing_headers() {
+        #[cfg(feature = "opentelemetry")]
+        let _serial = super::PROPAGATOR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut headers = HashMap::new();
         headers.insert("Authorization".to_string(), "Bearer token".to_string());
         headers.insert("Content-Type".to_string(), "application/json".to_string());
@@ -167,6 +170,7 @@ mod tests {
 
         inject_trace_context(&mut headers);
 
+        assert_eq!(headers.len(), 3, "injection adds no header when no span is current: {:?}", headers);
         assert_eq!(headers.get("Authorization").unwrap(), "Bearer token");
         assert_eq!(headers.get("Content-Type").unwrap(), "application/json");
         assert_eq!(headers.get("X-Request-ID").unwrap(), "abc-123");

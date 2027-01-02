@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace PetstoreClient\Test;
 
 use PetstoreClient\Auth\ApiKeyAuthenticator;
+use PetstoreClient\Auth\Authenticator;
 use PetstoreClient\Auth\BasicAuthenticator;
 use PetstoreClient\Auth\BearerAuthenticator;
 use PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator;
@@ -33,6 +34,7 @@ test('every generated scheme authenticator can be loaded from the package', func
     foreach ($files as $file) {
         $class = 'PetstoreClient\\Auth\\' . strtr(substr($file, strlen($root), -4), '/', '\\');
         expect(class_exists($class) || interface_exists($class))->toBeTrue($class);
+        expect(is_a($class, Authenticator::class, true))->toBeTrue($class);
     }
 });
 
@@ -405,6 +407,7 @@ test('the string form of a bearer authenticator masks the token', function (): v
     $auth = new BearerAuthenticator('https://api.example.com', 'secret-xyz');
     expect(json_encode($auth))->not->toContain('secret-xyz');
     expect(print_r($auth, true))->not->toContain('secret-xyz');
+    expect(print_r($auth, true))->toContain('***');
 });
 
 test('the bearer authenticator names itself with the token masked', function (): void {
@@ -554,11 +557,20 @@ test('a token providers value is sent as the bearer credential on the authentica
 });
 
 test('when a token provider raises an error the request fails with that same error', function (): void {
-    $auth = new BearerAuthenticator('https://api.example.com', null, function (): string {
-        throw new \RuntimeException('provider boom');
+    $failure = new \RuntimeException('provider boom');
+    $auth = new BearerAuthenticator('https://api.example.com', null, function () use ($failure): string {
+        throw $failure;
     });
 
     expect(fn () => $auth->getAuthHeaders())->toThrow(\RuntimeException::class, 'provider boom');
+
+    $thrown = null;
+    try {
+        $auth->getAuthHeaders();
+    } catch (\RuntimeException $e) {
+        $thrown = $e;
+    }
+    expect($thrown)->toBe($failure);
 });
 
 test('a credential given as a secret is sent plain and never printed', function (): void {

@@ -708,16 +708,23 @@ mod pet_store_basic_authenticator {
         }
     }
 
-    #[test]
-    fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
-        with_variables(&empty_all(), || {
-            assert!(PetStoreBasicAuthenticator::new(
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
+        let auth = with_variables(&empty_all(), || {
+            PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
                 Some("explicit-username"),
-                Some("explicit-password")
+                Some("explicit-password"),
             )
-            .is_ok());
+            .expect("the explicit credential is accepted")
         });
+        let sent = auth.auth_headers().await.len()
+            + auth.query_params().len()
+            + auth.cookie_params().len();
+        assert!(
+            sent > 0,
+            "the explicit credential is sent although the environment variable is empty"
+        );
     }
 
     #[test]
@@ -741,20 +748,31 @@ mod pet_store_basic_authenticator {
         });
     }
 
-    #[test]
-    fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
         let rest: Vec<(&str, Option<&str>)> = vec![(
             "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
-            Some("value-password"),
+            Some("explicit-password"),
         )];
-        with_variables(&rest, || {
-            assert!(PetStoreBasicAuthenticator::new(
+        let mixed = with_variables(&rest, || {
+            PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
                 Some("explicit-username"),
-                None
+                None,
             )
-            .is_ok());
+            .expect("the passed field and the environment fields construct")
         });
+        let expected = with_variables(&unset_all(), || {
+            PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password"),
+            )
+            .unwrap()
+        });
+        assert_eq!(mixed.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(mixed.query_params(), expected.query_params());
+        assert_eq!(mixed.cookie_params(), expected.cookie_params());
         let rest_unset: Vec<(&str, Option<&str>)> = vec![(
             "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
             None,
@@ -935,8 +953,8 @@ mod admin_basic_authenticator {
         ]
     }
 
-    #[test]
-    fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
+    #[tokio::test]
+    async fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
         /* The variables hold values no authenticator accepts, so the call can
          * only succeed when they were never consulted. */
         let unusable: Vec<(&str, Option<&str>)> = vec![
@@ -949,14 +967,23 @@ mod admin_basic_authenticator {
                 Some("bad\r\nvalue"),
             ),
         ];
-        with_variables(&unusable, || {
-            assert!(AdminBasicAuthenticator::new(
+        let auth = with_variables(&unusable, || {
+            AdminBasicAuthenticator::new(
                 "https://api.example.com",
                 Some("explicit-username"),
-                Some("explicit-password")
+                Some("explicit-password"),
             )
-            .is_ok());
+            .expect("explicit values need no environment variable")
         });
+        let expected = AdminBasicAuthenticator::new(
+            "https://api.example.com",
+            Some("explicit-username"),
+            Some("explicit-password"),
+        )
+        .unwrap();
+        assert_eq!(auth.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(auth.query_params(), expected.query_params());
+        assert_eq!(auth.cookie_params(), expected.cookie_params());
     }
 
     #[test]

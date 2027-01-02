@@ -465,6 +465,8 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     err = assert_raises(Petstore::Client::Errors::SerializationException) { auth.build_authorization_url }
     _(err).must_be_instance_of Petstore::Client::Errors::SerializationException
     _(err.message).must_equal 'OIDC discovery document is not a JSON object'
+    _(err.cause).must_be_nil
+    _(err.message).wont_include 'secret-text'
   end
 
   it 'malformed discovery document raises serialization exception' do
@@ -558,6 +560,10 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     _(auth.inspect).must_include '***'
     _(auth.to_s).wont_include 'leaky_client_secret'
     _(auth.to_s).must_include '***'
+    error = _(-> { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'ali:ce', 's3cr3t') }).must_raise ArgumentError
+    _(error.message).wont_include 's3cr3t'
+    basic = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cr3t')
+    _(basic.inspect).wont_include 's3cr3t'
   end
 
   def oidc_authenticator(client, discovery_url = 'https://auth.example.com/.well-known/openid-configuration')
@@ -662,13 +668,19 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
   end
 
   it 'a max age too long for an integer is read as the one year ceiling' do
-    client = FakeOidcClient.new([discovery_response.merge(headers: { 'cache-control' => 'max-age=99999999999999999999' })])
+    client = FakeOidcClient.new([discovery_response.merge(headers: { 'cache-control' => 'max-age=99999999999999999999' }),
+                                 discovery_response])
     auth = oidc_authenticator(client)
     before = Time.now
 
     auth.build_authorization_url
     _(auth.instance_variable_get(:@discovery_expiry)).must_be :>=, before + 31_536_000
     _(auth.instance_variable_get(:@discovery_expiry)).must_be :<=, Time.now + 31_536_000
+    auth.build_authorization_url
+    _(discovery_requests(client).length).must_equal 1
+    auth.instance_variable_set(:@discovery_expiry, Time.now - 1)
+    auth.build_authorization_url
+    _(discovery_requests(client).length).must_equal 2
   end
 
   it 'OIDC discovery runs again when the cached document expires or its max age is zero' do
@@ -737,7 +749,11 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
                                  discovery_response, token_response])
     auth = oidc_authenticator(client)
 
-    challenge = URI.decode_www_form(URI(auth.build_authorization_url).query.to_s).to_h['code_challenge']
+    url = auth.build_authorization_url
+    params = query_of(url)
+    challenge = params['code_challenge']
+    _(params['code_challenge_method']).must_equal 'S256'
+    _(params['nonce']).wont_be_nil
     auth.exchange_code('oidc_code_123')
     _(discovery_requests(client).length).must_equal 2
     post = client.requests.find { |r| r[:method] == :post }
@@ -761,6 +777,7 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     auth.exchange_code('oidc_code_123')
     auth.invalidate_access_token
     _(auth.auth_headers['Authorization']).must_equal 'Bearer oidc_tok2'
+    _(client.requests.last[:body]).must_include 'grant_type=refresh_token'
     _(client.requests.last[:body]).must_include 'refresh_token=oidc_ref'
   end
 
@@ -799,7 +816,8 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     client = SlowDiscoveryClient.new(discovery_response[:body])
     auth = oidc_authenticator(client)
 
-    Array.new(8) { Thread.new { auth.build_authorization_url } }.each(&:join)
+    urls = Array.new(5) { Thread.new { auth.build_authorization_url } }.map(&:value)
+    urls.each { |url| _(url).must_match(%r{\Ahttps://auth\.example\.com/authorize\?}) }
     _(client.discovery_count).must_equal 1
   end
 

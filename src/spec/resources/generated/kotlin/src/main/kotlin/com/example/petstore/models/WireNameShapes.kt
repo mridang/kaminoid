@@ -13,33 +13,38 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /** Ends a comment early with *_/ or opens one with /_*, holds a regex ^\[a-z\]+$, a generic List<String>, #{interpolation}, $variable, \(swift) and an @example tag. */
 @Serializable
 data class WireNameShapes(
-    /**
-     * A wire name that starts with a dollar sign.
-     */
-    @SerialName("\$parent")
-    val parent: String? = null,
-    /**
-     * A wire name that starts with an at sign.
-     */
-    @SerialName("@type")
-    val type: String? = null,
-    /**
-     * A wire name with a dot.
-     */
-    @SerialName("a.b")
-    val ab: String? = null,
-    /**
-     * A pattern and an example that are regexes.
-     *
-     * Example: `^\[a-zA-Z-._%+-\]+`
-     */
-    @SerialName("code")
-    val code: String? = null,
-)
+  /**
+   * A wire name that starts with a dollar sign.
+   */
+  @SerialName("\$parent")
+  val parent: String? = null,
+  /**
+   * A wire name that starts with an at sign.
+   */
+  @SerialName("@type")
+  val type: String? = null,
+  /**
+   * A wire name with a dot.
+   */
+  @SerialName("a.b")
+  val ab: String? = null,
+  /**
+   * A pattern and an example that are regexes.
+   *
+   * Example: `^\[a-zA-Z-._%+-\]+`
+   */
+  @SerialName("code")
+  val code: String? = null,
+) {
+}

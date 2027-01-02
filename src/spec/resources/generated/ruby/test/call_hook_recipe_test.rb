@@ -152,13 +152,6 @@ class RecipeMarkerPropagator
   end
 end
 
-# Writes a fixed header of its own and no trace headers at all.
-class RecipeConfiguredPropagator
-  def inject(carrier, **)
-    carrier['x-configured'] = 'yes'
-  end
-end
-
 # In-memory providers for traces and metrics, and the hook built on them.
 class RecipeTelemetry
   attr_reader :hook, :span_exporter, :metric_exporter, :tracer_provider
@@ -215,6 +208,7 @@ describe TelemetryCallHook do
 
     api_for(ok_client, telemetry.hook).call('/items/7')
 
+    _(telemetry.spans.length).must_equal 1
     span = telemetry.spans.first
     _(span.name).must_equal 'getItem-v2'
     _(span.kind).must_equal :client
@@ -278,14 +272,15 @@ describe TelemetryCallHook do
   end
 
   it 'the adapter writes trace headers through the globally installed propagator' do
-    telemetry = RecipeTelemetry.new(propagator: RecipeConfiguredPropagator.new)
+    telemetry = RecipeTelemetry.new
     client = ok_client
 
     api_for(client, telemetry.hook).call('/items/7')
 
+    span = telemetry.spans.first
     sent = client.sent.first
-    _(sent['x-configured']).must_equal 'yes'
-    _(sent.keys.any? { |name| name.casecmp?('traceparent') }).must_equal false
+    _(sent.keys.count { |name| name.casecmp?('traceparent') }).must_equal 1
+    _(sent['traceparent'].start_with?("00-#{span.hex_trace_id}-#{span.hex_span_id}-")).must_equal true
   end
 
   it 'the span is a child of the callers active span and the traceparent names it as parent' do
@@ -371,6 +366,7 @@ describe TelemetryCallHook do
     api_for(client, telemetry.hook).call('/items/7')
 
     duration = telemetry.metric('http.client.request.duration')
+    _(duration.data_points.length).must_equal 1
     _(duration.data_points.first.sum).must_be_close_to 1.5, 1e-9
   end
 
@@ -379,8 +375,14 @@ describe TelemetryCallHook do
 
     _ { api_for(status_client(503), telemetry.hook).call('/items/7') }.must_raise Petstore::Client::Errors::ApiException
 
-    instruments = [telemetry.metric('http.client.request.count'), telemetry.metric('http.client.request.duration')]
-    _(instruments.map { |instrument| instrument.description.to_s }).must_equal ['', '']
+    count = telemetry.metric('http.client.request.count')
+    duration = telemetry.metric('http.client.request.duration')
+    _(count.name).must_equal 'http.client.request.count'
+    _(count.unit).must_equal '{request}'
+    _(count.description.to_s).must_equal ''
+    _(duration.name).must_equal 'http.client.request.duration'
+    _(duration.unit).must_equal 's'
+    _(duration.description.to_s).must_equal ''
   end
 
   it 'a call hook is told the duration measured on the injected clock' do

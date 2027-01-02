@@ -1110,6 +1110,32 @@ class DefaultApiClientTest {
       assertEquals(80, httpImplicit, "implicit http port must normalize to 80");
       assertEquals(80, httpExplicit, "explicit :80 must round-trip as 80");
       assertEquals(8443, httpsCustom, "non-default ports must round-trip unchanged");
+
+      java.lang.reflect.Method sameOrigin =
+          AbstractApiClient.class.getDeclaredMethod(
+              "sameOrigin", java.net.URI.class, java.net.URI.class);
+      sameOrigin.setAccessible(true);
+      assertTrue(
+          (boolean)
+              sameOrigin.invoke(
+                  null,
+                  java.net.URI.create("https://host/x"),
+                  java.net.URI.create("https://host:443/y")),
+          "explicit :443 must be the same origin as the implicit https port");
+      assertTrue(
+          (boolean)
+              sameOrigin.invoke(
+                  null,
+                  java.net.URI.create("http://host/x"),
+                  java.net.URI.create("http://host:80/y")),
+          "explicit :80 must be the same origin as the implicit http port");
+      assertFalse(
+          (boolean)
+              sameOrigin.invoke(
+                  null,
+                  java.net.URI.create("https://host/x"),
+                  java.net.URI.create("http://host/y")),
+          "a scheme change is a different origin even on the same host");
     }
 
     /*
@@ -1327,6 +1353,8 @@ class DefaultApiClientTest {
           client.sendRequest(
               "PATCH", ChasmContainer.getBaseUrl() + "/test/echo", new HashMap<>(), null);
       assertEquals(200, response.statusCode());
+      JsonNode json = new ObjectMapper().readTree(response.body());
+      assertEquals("PATCH", json.get("method").asText());
     }
 
     @Test

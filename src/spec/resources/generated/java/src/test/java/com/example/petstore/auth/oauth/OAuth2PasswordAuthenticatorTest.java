@@ -699,11 +699,14 @@ class OAuth2PasswordAuthenticatorTest {
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     String repr = createAuthenticator().toString();
-    assertTrue(repr.contains("host=https://api.example.com"), repr);
-    assertTrue(repr.contains("clientId=my-client-id"), repr);
-    assertTrue(repr.contains("tokenUrl=https://auth.example.com/token"), repr);
-    assertTrue(repr.contains("username=testuser"), repr);
-    assertTrue(repr.contains("scopes=[read, write]"), repr);
+    assertFalse(repr.contains("my-client-secret"), repr);
+    assertFalse(repr.contains("testpass"), repr);
+    assertEquals(
+        "OAuth2PasswordAuthenticator(host=https://api.example.com, clientId=my-client-id, "
+            + "clientSecret=***, tokenUrl=https://auth.example.com/token, "
+            + "refreshUrl=https://auth.example.com/token, username=testuser, password=***, "
+            + "scopes=[read, write], clientAuthMethod=BODY)",
+        repr);
   }
 
   @Test

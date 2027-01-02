@@ -211,6 +211,9 @@ void main() {
           setup.exporter.spans.map((s) => s.attributes.get('error.type')),
           equals(errors.values),
         );
+        for (final span in setup.exporter.spans) {
+          expect(span.status.code, equals(otel.StatusCode.error));
+        }
       },
     );
 
@@ -292,7 +295,12 @@ void main() {
           span.spanContext.traceId.toString(),
           equals(parent.spanContext.traceId.toString()),
         );
-        final sent = setup.sentHeaders.single['traceparent']!;
+        final headers = setup.sentHeaders.single;
+        final names = headers.keys
+            .where((name) => name.toLowerCase() == 'traceparent')
+            .toList();
+        expect(names, hasLength(1));
+        final sent = headers[names.single]!;
         expect(sent, contains(span.spanContext.spanId.toString()));
         expect(sent, isNot(contains(parent.spanContext.spanId.toString())));
       },
@@ -308,6 +316,15 @@ void main() {
         expect(setup.sentHeaders, hasLength(3));
         expect(setup.exporter.spans, hasLength(1));
         expect(setup.counts, hasLength(1));
+        expect(
+          setup.counts.single.map((a) => '${a.key}=${a.value}').toSet(),
+          equals({
+            'http.request.method=GET',
+            'url.template=/items/{id}',
+            'server.address=api.example.com',
+            'http.response.status_code=200',
+          }),
+        );
       },
     );
 
@@ -339,6 +356,15 @@ void main() {
           }),
         );
         expect(span.attributes.get('http.response.status_code'), equals(200));
+        expect(
+          {for (final a in setup.counts.single) a.key: '${a.value}'},
+          equals({
+            for (final k in span.attributes.keys)
+              k: '${span.attributes.get(k)}',
+          }),
+          reason:
+              'the count carries the same attributes and values as the span',
+        );
       },
     );
 

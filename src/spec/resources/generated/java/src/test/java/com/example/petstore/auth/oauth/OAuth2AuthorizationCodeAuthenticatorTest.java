@@ -455,12 +455,18 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     // distinct from the empty-string case and must also be rejected before
     // any token POST is issued (trim().isEmpty() guard).
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
+    java.util.List<String> sent = new java.util.ArrayList<>();
     auth.setApiClient(
-        (method, url, headers, body) ->
-            new ApiHttpResponse(
-                200, "{\"access_token\":\"at\"}", ApiHttpResponse.ResponseHeaders.empty()));
+        (method, url, headers, body) -> {
+          sent.add(url);
+          return new ApiHttpResponse(
+              200, "{\"access_token\":\"at\"}", ApiHttpResponse.ResponseHeaders.empty());
+        });
 
-    assertThrowsExactly(IllegalArgumentException.class, () -> auth.exchangeCode("   "));
+    IllegalArgumentException thrown =
+        assertThrowsExactly(IllegalArgumentException.class, () -> auth.exchangeCode("   "));
+    assertEquals("Authorization code must not be empty", thrown.getMessage());
+    assertTrue(sent.isEmpty(), "no token request may be sent, got " + sent);
   }
 
   @Test
@@ -530,10 +536,13 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   void theRedactedReprShowsTheNonSecretFields() {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
     String repr = auth.toString();
-    assertTrue(repr.contains("clientId=my-client-id"), repr);
-    assertTrue(repr.contains("authorizationUrl=https://auth.example.com/authorize"), repr);
-    assertTrue(repr.contains("redirectUri=https://app.example.com/callback"), repr);
-    assertTrue(repr.contains("scopes=[read, write]"), repr);
+    assertFalse(repr.contains("my-client-secret"), repr);
+    assertEquals(
+        "OAuth2AuthorizationCodeAuthenticator(host=https://api.example.com, clientId=my-client-id, "
+            + "clientSecret=***, authorizationUrl=https://auth.example.com/authorize, "
+            + "tokenUrl=https://auth.example.com/token, refreshUrl=https://auth.example.com/token, "
+            + "redirectUri=https://app.example.com/callback, scopes=[read, write])",
+        repr);
   }
 
   @Test
@@ -682,13 +691,13 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   @DisplayName(
       "the authorization URL and token request bodies keep one fixed parameter order and encoding")
   void theAuthorizationURLAndTokenRequestBodiesKeepOneFixedParameterOrderAndEncoding() {
-    String url = createAuthenticator().buildAuthorizationUrl(null);
+    String url = createAuthenticator().buildAuthorizationUrl("s");
 
     assertEquals(
         "https://auth.example.com/authorize?response_type=code"
             + "&client_id=my-client-id"
             + "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"
-            + "&scope=read%20write",
+            + "&scope=read%20write&state=s",
         withoutPkce(url));
   }
 
@@ -871,11 +880,16 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
     auth.setApiClient(client);
 
-    auth.buildAuthorizationUrl(null);
+    String first = queryValue(auth.buildAuthorizationUrl(null), "code_challenge");
+    String second = queryValue(auth.buildAuthorizationUrl(null), "code_challenge");
     auth.exchangeCode("first");
     auth.exchangeCode("second");
 
-    assertNotNull(field(bodies.get(0), "code_verifier"));
+    assertNotEquals(first, second);
+    assertEquals(
+        second,
+        OAuth2AuthorizationCodeAuthenticator.pkceChallenge(
+            java.util.Objects.requireNonNull(field(bodies.get(0), "code_verifier"))));
     assertNull(field(bodies.get(1), "code_verifier"));
   }
 

@@ -543,6 +543,7 @@ public class ComposedSchemaTest
 
         Assert.Contains("from-medication", serialized, StringComparison.Ordinal);
         Assert.DoesNotContain("from-surgery", serialized, StringComparison.Ordinal);
+        Assert.Equal(2, serialized.Split("\"notes\"", StringSplitOptions.None).Length);
     }
 
     [Fact(DisplayName = "an anyOf keeps every variant that decodes even when no key matches")]
@@ -612,6 +613,7 @@ public class ComposedSchemaTest
         var bytes = new byte[] { 0x01, 0x02, 0x03, 0x04 };
         var json = _serializer.Serialize(new SetPetAvatarThumbnailRequest(bytes));
 
+        Assert.Equal("\"AQIDBA==\"", json);
         var decoded = _serializer.Deserialize<SetPetAvatarThumbnailRequest>(json);
         Assert.Equal(bytes, (byte[])decoded!.ActualInstance!);
         Assert.Throws<SerializationException>(() =>
@@ -860,6 +862,14 @@ public class ComposedSchemaTest
         Assert.IsType<Car>(result);
         Assert.Equal("AB-12", result!.Plate);
         Assert.Equal(4, ((Car)result).DoorCount);
+
+        var truck = _serializer.Deserialize<Vehicle>(
+            "{\"vehicleType\":\"truck\",\"plate\":\"T-1\"}"
+        );
+
+        Assert.NotNull(truck);
+        Assert.IsType<Truck>(truck);
+        Assert.Equal("T-1", truck!.Plate);
     }
 
     [Fact(

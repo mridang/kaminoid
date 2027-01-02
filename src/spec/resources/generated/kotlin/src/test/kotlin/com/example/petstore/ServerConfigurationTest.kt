@@ -111,7 +111,10 @@ class ServerConfigurationTest {
             }
         // A server variable outside its enum is a caller mistake, not an SDK error.
         assertFalse(OpenAPIException::class.java.isInstance(ex))
-        assertTrue(ex.message!!.contains("Invalid value"))
+        assertEquals(
+            "Invalid value 'invalid' for server variable 'env'. Allowed values: [api, staging]",
+            ex.message,
+        )
     }
 
     @Test
@@ -236,7 +239,10 @@ class ServerConfigurationTest {
         val source = mutableMapOf("env" to ServerVariable("api", null, emptyList()))
         val server = ServerConfiguration("https://{env}.example.com", null, source)
         source["env"] = ServerVariable("changed", null, emptyList())
+        source["extra"] = ServerVariable("x", null, emptyList())
         assertEquals("https://api.example.com", server.getUrl())
+        assertEquals(1, server.variables.size)
+        assertFalse(server.variables.containsKey("extra"))
     }
 
     @Test

@@ -731,8 +731,8 @@ func TestEventStream_AnEventStreamReconnectReadsTheRetryAfterHeaderByTheSameGram
 		if err != nil {
 			t.Fatalf("%q: unexpected error: %v", value, err)
 		}
-		if data, err := dataOf(stream); err != nil || len(data) != 1 {
-			t.Errorf("%q: expected one event, got %q (%v)", value, data, err)
+		if data, err := dataOf(stream); err != nil || !reflect.DeepEqual(data, []string{"a"}) {
+			t.Errorf("%q: expected the single event a, got %q (%v)", value, data, err)
 		}
 		if waited := clk.Since(start); waited != want {
 			t.Errorf("%q: expected %v of waits, got %v", value, want, waited)

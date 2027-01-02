@@ -154,6 +154,7 @@ import Testing
     #expect(throws: ConfigurationException.invalidMaxRedirects(-1)) {
       try TransportOptionsBuilder().maxRedirects(-1).build()
     }
+    #expect(try TransportOptionsBuilder().maxRedirects(0).build().maxRedirects == 0)
   }
 
   @Test("the first invalid transport option is the one reported")
@@ -567,12 +568,15 @@ import Testing
     let opts = try TransportOptionsBuilder()
       .proxy("http://user:\(password)@proxy.example.com:8080")
       .defaultHeader(name: "Authorization", value: "Bearer \(token)")
+      .defaultHeader(name: "X-Trace", value: "visible")
       .build()
     let shown = String(reflecting: opts)
     #expect(!shown.contains(password))
     #expect(!shown.contains(token))
     #expect(shown.contains("user:***@proxy.example.com:8080"))
     #expect(shown.contains("***"))
+    #expect(shown.lowercased().contains("x-trace"))
+    #expect(shown.contains("visible"))
   }
 
   #if os(Linux)

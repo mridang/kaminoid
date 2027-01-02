@@ -366,6 +366,8 @@ class CallHookTest {
         .start(INFO, new HashMap<>())
         .retry(new RetryInfo(1, Duration.ofMillis(500), 429, null));
 
+    assertEquals(1, logger.events.size());
+    assertEquals(1, logger.records().size());
     Map<String, Object> pairs = logger.records().get(0);
     assertEquals(Level.WARN, logger.events.get(0).getLevel());
     assertEquals(

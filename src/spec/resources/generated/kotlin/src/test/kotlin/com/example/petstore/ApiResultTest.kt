@@ -87,10 +87,13 @@ class ApiResultTest {
     fun copyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFieldsChanged() {
         val original = ApiResult(200, "x", "raw", ResponseHeaders.of(mapOf("h" to listOf("v"))))
         val copied = original.copy(statusCode = 201)
+        assertNotSame(original, copied)
         assertEquals(201, copied.statusCode)
         assertEquals("x", copied.data)
         assertEquals("raw", copied.rawBody)
         assertEquals(ResponseHeaders.of(mapOf("h" to listOf("v"))), copied.headers)
+        assertEquals(200, original.statusCode)
+        assertEquals("x", original.data)
     }
 
     @Test

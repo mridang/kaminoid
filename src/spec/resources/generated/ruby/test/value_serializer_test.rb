@@ -400,7 +400,9 @@ describe Petstore::Client::ValueSerializer do
       result = Petstore::Client::ValueSerializer.serialize_query_string('q', fields, { 'states' => '|', 'extra' => 'json' }, [])
       _(result).must_equal({ 'term' => 'a b', 'tags' => %w[x y], 'states' => 'on|off', 'extra' => '[1,2]' })
       reserved = Petstore::Client::ValueSerializer.serialize_query_string('q', { 'path' => 'a/b' }, {}, ['path'])
-      _(reserved['path']).wont_be_kind_of(String)
+      expected = Petstore::Client::ValueSerializer.maybe_allow_reserved('a/b', true)
+      _(reserved['path']).must_be_instance_of(expected.class)
+      _(reserved['path'].value).must_equal(expected.value)
       assert_raises(Petstore::Client::Errors::SerializationException) do
         Petstore::Client::ValueSerializer.serialize_query_string('q', { 'inner' => { 'deeper' => 1 } }, {}, [])
       end
@@ -926,9 +928,10 @@ describe Petstore::Client::ValueSerializer, 'deep object parameter built from a 
 
   it 'deep object pairs follow declaration order for a model and ascending key order for a map' do
     model = Class.new
-    model.const_set(:ATTRIBUTE_MAP, { id: 'id', quantity: 'quantity', status: 'status' }.freeze)
+    model.const_set(:ATTRIBUTE_MAP, { id: 'id', quantity: 'quantity', color: 'color', status: 'status' }.freeze)
     model.define_method(:id) { 1 }
     model.define_method(:quantity) { 3 }
+    model.define_method(:color) { nil }
     model.define_method(:status) { 'ready' }
     _(Petstore::Client::ValueSerializer.serialize_deep_object('filter', model.new).to_a)
       .must_equal [['filter[id]', '1'], ['filter[quantity]', '3'], ['filter[status]', 'ready']]

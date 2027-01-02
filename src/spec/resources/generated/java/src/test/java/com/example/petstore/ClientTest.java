@@ -172,7 +172,8 @@ class ClientTest {
   @Test
   @DisplayName(
       "after close a new request fails with a closed client error and never reaches the network")
-  void afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() {
+  void afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork()
+      throws Exception {
     Client client =
         Client.builder("/api/v3").transportOptions(TransportOptions.builder().build()).build();
 
@@ -183,6 +184,37 @@ class ClientTest {
         IllegalStateException.class,
         () ->
             client.transport().sendRequest("GET", "http://api.invalid/", java.util.Map.of(), null));
+
+    java.util.concurrent.atomic.AtomicInteger requests =
+        new java.util.concurrent.atomic.AtomicInteger();
+    HttpServer server =
+        HttpServer.create(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          requests.incrementAndGet();
+          exchange.sendResponseHeaders(200, -1);
+          exchange.close();
+        });
+    server.start();
+    try {
+      DefaultApiClient apiClient =
+          new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+      apiClient.close();
+      IllegalStateException thrown =
+          assertThrows(
+              IllegalStateException.class,
+              () ->
+                  apiClient.sendRequest(
+                      "GET",
+                      "http://127.0.0.1:" + server.getAddress().getPort() + "/after",
+                      java.util.Map.of(),
+                      null));
+      assertTrue(thrown.getMessage().contains("closed"), thrown.getMessage());
+      assertEquals(0, requests.get(), "a request after close must never reach the server");
+    } finally {
+      server.stop(0);
+    }
   }
 
   @Test
@@ -224,10 +256,14 @@ class ClientTest {
     try (Client scoped = new Client(authenticator)) {
       client = scoped;
     }
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            client.transport().sendRequest("GET", "http://api.invalid/", java.util.Map.of(), null));
+    IllegalStateException ex =
+        assertThrows(
+            IllegalStateException.class,
+            () ->
+                client
+                    .transport()
+                    .sendRequest("GET", "http://api.invalid/", java.util.Map.of(), null));
+    assertEquals("ApiClient has been closed and can no longer send requests", ex.getMessage());
   }
 
   @Test
@@ -1365,8 +1401,10 @@ class ClientTest {
       server.firstStatus = 503;
       Client client = server.client();
 
-      client.request("GET", "/retry", null, null, null, null);
+      com.example.petstore.ApiResult<Object> result =
+          client.request("GET", "/retry", null, null, null, null);
 
+      assertEquals(200, result.statusCode());
       assertEquals(2, server.count.get());
       assertEquals("Bearer test-token", server.headers.get("authorization"));
       String defaultAgent = server.headers.get("user-agent");
@@ -1694,6 +1732,9 @@ class ClientTest {
           new Client(new BearerAuthenticator("http://api.invalid", "test-token"))) {
         client.request("GET", server.url() + "/absolute/path?x=1", null, null, null, null);
         assertEquals("/absolute/path?x=1", server.target);
+        client.request(
+            "GET", server.url() + "/abs/x?y=1", java.util.Map.of("z", "2"), null, null, null);
+        assertEquals("/abs/x?y=1&z=2", server.target);
       }
 
       server

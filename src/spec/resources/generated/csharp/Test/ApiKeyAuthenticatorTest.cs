@@ -231,13 +231,18 @@ public class ApiKeyAuthenticatorTest
     [Fact(DisplayName = "HEADER location rejects a non ASCII key")]
     public void HEADERLocationRejectsANonASCIIKey()
     {
-        Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator(
                 "https://api.example.com",
                 "X-Api-Key",
                 "caf\u00E9",
                 ApiKeyLocation.Header
             )
+        );
+        Assert.StartsWith(
+            "API key for header 'X-Api-Key' must contain only printable ASCII characters (RFC 7230 \u00A73.2.6)",
+            ex.Message,
+            StringComparison.Ordinal
         );
     }
 

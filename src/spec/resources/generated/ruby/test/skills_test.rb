@@ -43,7 +43,10 @@ describe 'SKILLS' do
     positions = labels.map { |label| error_handling_example.index(label) }
     _(positions).wont_include nil
     _(positions).must_equal positions.sort
-    _(error_handling_example.scan(/^rescue (\S+)/).flatten.last).must_equal '::Petstore::Client::Errors::OpenAPIException'
+    arms = error_handling_example.scan(/^rescue (\S+)/).flatten
+    _(arms).must_equal ['Petstore::Client::Errors::NotFoundException', 'Petstore::Client::Errors::ClientException',
+                        'Petstore::Client::Errors::ServerException', 'Petstore::Client::Errors::ApiException',
+                        '::Petstore::Client::Errors::OpenAPIException']
     %w[SerializationException OAuth2ServerException OAuth2TokenException].each do |name|
       _(error_handling_example).wont_include name
     end

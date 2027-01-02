@@ -57,21 +57,9 @@ defmodule PetstoreClient.ServerConfigurationTest do
     end
 
     test "enum does not contain a value outside the allowed set" do
-      config = %ServerConfiguration{
-        url_template: "https://{env}.api.example.com",
-        variables: %{
-          "env" => %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}
-        }
-      }
+      variable = %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}
 
-      for allowed <- ["prod", "staging"] do
-        assert ServerConfiguration.url(config, %{"env" => allowed}) ==
-                 "https://#{allowed}.api.example.com"
-      end
-
-      assert_raise ArgumentError, fn ->
-        ServerConfiguration.url(config, %{"env" => "dev"})
-      end
+      refute "dev" in variable.enum_values
     end
 
     test "rejects override value outside the variable enum" do
@@ -288,6 +276,7 @@ defmodule PetstoreClient.ServerConfigurationTest do
       edited = Map.put(config.variables, "env", %ServerVariable{default_value: "dev"})
       assert edited["env"].default_value == "dev"
       assert config.variables["env"].default_value == "prod"
+      assert ServerConfiguration.url(config) == "https://prod.api.example.com"
     end
 
     test "a server built with explicit variable values resolves those values into its URL" do

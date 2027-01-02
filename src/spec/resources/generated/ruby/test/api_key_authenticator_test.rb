@@ -93,6 +93,8 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
       'https://api.example.com', 'session', 'abc123', Petstore::Client::Auth::ApiKeyLocation::COOKIE
     )
     _(auth.cookie_params).must_equal({ 'session' => 'abc123' })
+    _(auth.auth_headers).must_equal({})
+    _(auth.query_params).must_equal({})
   end
 
   it 'an empty header API key is refused at construction' do
@@ -189,11 +191,12 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   # silent UTF-8 mangling that varies per HTTP lib. Non-header locations
   # accept arbitrary chars.
   it 'HEADER location rejects a non ASCII key' do
-    _(lambda {
+    err = _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
         'https://api.example.com', 'X-Api-Key', 'kéy', Petstore::Client::Auth::ApiKeyLocation::HEADER
       )
     }).must_raise ArgumentError
+    _(err.message).must_equal "API key for header 'X-Api-Key' must contain only printable ASCII characters (RFC 7230 §3.2.6)"
   end
 
   it 'the query location accepts a non-ASCII API key' do

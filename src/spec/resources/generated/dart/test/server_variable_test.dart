@@ -52,6 +52,7 @@ void main() {
         );
 
         expect(() => variable.enumValues.add('dev'), throwsUnsupportedError);
+        expect(variable.enumValues, equals(['prod', 'staging']));
       },
     );
 

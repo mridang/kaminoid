@@ -150,6 +150,15 @@ func TestReadme_TheREADMELintNoteNamesOnlyTheLintersTheConfigRuns(t *testing.T) 
 			t.Errorf("expected the README not to claim the %s linter, which .golangci.yml does not enable", notRun)
 		}
 	}
+	config := readSourceFile(t, "../.golangci.yml")
+	if strings.Contains(config, "enable:") {
+		t.Errorf("expected .golangci.yml to enable no linter beyond the defaults the README names, got %q", config)
+	}
+	for _, notRun := range []string{"revive", "gocritic", "gosec", "bodyclose"} {
+		if strings.Contains(config, notRun) {
+			t.Errorf("expected .golangci.yml not to configure the %s linter", notRun)
+		}
+	}
 }
 
 // Every generated file carries the "Code generated" marker, which golangci-lint
@@ -158,6 +167,9 @@ func TestReadme_TheREADMELintNoteNamesOnlyTheLintersTheConfigRuns(t *testing.T) 
 func TestReadme_TheREADMELintCommandChecksTheGeneratedSources(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
+	if !strings.Contains(readme, "golangci-lint run\n") {
+		t.Errorf("expected the README to document the lint command golangci-lint run")
+	}
 	if !strings.Contains(readme, "over the generated sources as well") {
 		t.Errorf("expected the README to say golangci-lint covers the generated sources")
 	}
@@ -169,8 +181,8 @@ func TestReadme_TheREADMELintCommandChecksTheGeneratedSources(t *testing.T) {
 
 func TestReadme_TheReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray(t *testing.T) {
 	t.Parallel()
-	readme := readSourceFile(t, "../README.md")
-	for _, want := range []string{"### Schema constraints", "validated by the server", "A `uniqueItems` array is held in a `models.Set[T]`", "strings in code point order"} {
+	readme := strings.Join(strings.Fields(readSourceFile(t, "../README.md")), " ")
+	for _, want := range []string{"### Schema constraints", "validated by the server", "A `uniqueItems` array is held in a `models.Set[T]` and written in a defined order", "strings in code point order and numbers in numeric order"} {
 		if !strings.Contains(readme, want) {
 			t.Errorf("expected the README to contain %q", want)
 		}
@@ -511,6 +523,9 @@ func TestReadme_TheReadmeListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported(t *
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	notSupported := strings.Index(readme, "## Not supported")
+	if notSupported < 0 {
+		t.Fatalf("expected the README to have a ## Not supported section")
+	}
 	for _, heading := range []string{"### XML bodies", "### Link Objects", "### Mutual TLS"} {
 		if i := strings.Index(readme, heading); i < 0 || i < notSupported {
 			t.Errorf("expected %q after ## Not supported, got %d and %d", heading, i, notSupported)
@@ -578,6 +593,9 @@ func TestReadme_TheReadmeNamesTheVersioningPolicyThePackageFollows(t *testing.T)
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "### Versioning") {
 		t.Error("expected the README to name the versioning policy under Versioning")
+	}
+	if !strings.Contains(readme, "The package follows semantic versioning") {
+		t.Error("expected the versioning section to say the package follows semantic versioning")
 	}
 }
 
@@ -949,6 +967,9 @@ func TestManifest_TheLicenseNameAndURLInThePackageManifestComeFromOneLicenseChoi
 	if spdx == nil {
 		t.Fatalf("expected go.mod to declare its SPDX license identifier")
 	}
+	if spdx[1] != "Apache-2.0" {
+		t.Errorf("expected the SPDX license identifier Apache-2.0, got %q", spdx[1])
+	}
 	license := regexp.MustCompile(`(?m)^- \*\*License:\*\* .*$`).FindString(readme)
 	if !strings.HasSuffix(license, "(https://spdx.org/licenses/"+spdx[1]+".html)") {
 		t.Errorf("expected the README license %q to link the manifest license %s", license, spdx[1])
@@ -1141,6 +1162,12 @@ func TestReadme_TheIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheREADME(t 
 func TestReadme_TheReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel(t *testing.T) {
 	t.Parallel()
 	readme := strings.Join(strings.Fields(readSourceFile(t, "../README.md")), " ")
+	if !strings.Contains(readme, "Every operation takes a `ctx context.Context` as its first parameter.") {
+		t.Error("expected the README cancellation section to document the per-call context")
+	}
+	if !strings.Contains(readme, "Cancelling it aborts the request") {
+		t.Error("expected the README cancellation section to say the per-call cancel aborts the request")
+	}
 	if !strings.Contains(readme, "`NewTransportOptionsBuilder().Context(ctx)` sets a client-level context") {
 		t.Error("expected the README cancellation section to document the client-level context")
 	}

@@ -231,6 +231,7 @@ describe Petstore::Client::Configuration do
                                           .build
     [config.inspect, config.to_s].each do |text|
       %w[abc sid=1 k1].each { |secret| _(text).wont_include secret }
+      _(text).must_include '***'
       _(text).must_include 'visible'
     end
   end

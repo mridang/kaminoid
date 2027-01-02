@@ -240,6 +240,26 @@ class ValueSerializerTest {
         @DisplayName("a request url holding non ascii text is percent encoded on the wire")
         fun aRequestUrlHoldingNonAsciiTextIsPercentEncodedOnTheWire() {
             assertEquals("caf%C3%A9", ValueSerializer.serialize("caf\u00e9", "path", "string", null))
+
+            val seen = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val server = com.sun.net.httpserver.HttpServer.create(
+                java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0,
+            )
+            server.createContext("/") { exchange ->
+                seen.add(exchange.requestURI.rawPath)
+                exchange.sendResponseHeaders(200, -1)
+                exchange.close()
+            }
+            server.start()
+            val client = DefaultApiClient()
+            try {
+                val url = "http://127.0.0.1:${server.address.port}/caf\u00e9"
+                runBlocking { client.sendRequest("GET", url, emptyMap(), null) }
+                assertEquals(listOf("/caf%C3%A9"), seen, "the raw non-ASCII text never reaches the wire")
+            } finally {
+                client.close()
+                server.stop(0)
+            }
         }
 
         @Test
@@ -540,6 +560,7 @@ class ValueSerializerTest {
         @DisplayName("a byte array parameter is sent as one padded base64 string")
         fun aByteArrayParameterIsSentAsOnePaddedBase64String() {
             assertEquals("aGk=", ValueSerializer.serialize(byteArrayOf(0x68, 0x69), "header", "string", null))
+            assertEquals("+/8=", ValueSerializer.serialize(byteArrayOf(0xfb.toByte(), 0xff.toByte()), "header", "string", null))
         }
 
         @Test
@@ -1065,6 +1086,7 @@ class ValueSerializerTest {
                 ValueSerializer.serializeStyled("ids", linkedSetOf("a", "b"), "query", "array", null, "form", true),
             )
             assertEquals(listOf("a", "b"), ValueSerializer.serialize(linkedSetOf("a", "b"), "query", "array", "multi"))
+            assertEquals("a,b", ValueSerializer.serialize(linkedSetOf("a", "b"), "query", "array", "csv"))
         }
 
         @Test
@@ -1489,9 +1511,8 @@ class ValueSerializerTest {
     @Test
     @DisplayName("a json content value in a path is percent encoded once")
     fun aJsonContentValueInAPathIsPercentEncodedOnce() {
-        val encoded = ValueSerializer.serializeContent("p", mapOf("k" to "a/b"), "path") as String
-        assertTrue(encoded.contains("%2F"), "the slash of the json value is percent encoded")
-        assertFalse(encoded.contains("%25"), "the json value is percent encoded once, never twice")
+        val encoded = ValueSerializer.serializeContent("p", mapOf("a" to "b/c"), "path") as String
+        assertEquals("%7B%22a%22:%22b%2Fc%22%7D", encoded)
     }
 
     @Test

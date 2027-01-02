@@ -40,6 +40,7 @@ class TraceContextUtilTest {
     fun emptyHeadersDoNotCauseException() {
         val headers = mutableMapOf<String, String>()
         assertDoesNotThrow { TraceContextUtil.injectTraceContext(headers) }
+        assertTrue(headers.isEmpty())
     }
 
     @Test

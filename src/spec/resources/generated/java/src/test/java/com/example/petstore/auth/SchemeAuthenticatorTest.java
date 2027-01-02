@@ -215,6 +215,9 @@ class SchemeAuthenticatorTest {
           new PetStoreBasicAuthenticator("https://api.example.com", "alice", "s3cret");
       assertEquals("Basic YWxpY2U6czNjcmV0", auth.getAuthHeaders().get("Authorization"));
       assertFalse(auth.toString().contains("s3cret"));
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new PetStoreBasicAuthenticator("https://api.example.com", "ali:ce", "s3cret"));
     }
   }
 
@@ -394,6 +397,9 @@ class SchemeAuthenticatorTest {
           new PetStoreBearerAuthenticator("https://api.example.com", "tok-123");
       assertEquals("Bearer tok-123", auth.getAuthHeaders().get("Authorization"));
       assertFalse(auth.toString().contains("tok-123"));
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new PetStoreBearerAuthenticator("https://api.example.com", ""));
     }
 
     @Test
@@ -436,6 +442,12 @@ class SchemeAuthenticatorTest {
               + host
               + ", keyParamName=SESSION_ID, apiKey=***, location=COOKIE)",
           new SessionCookieAuthenticator(host, "k4").toString());
+      assertThrows(IllegalArgumentException.class, () -> new ApiKeyQueryAuthenticator(host, ""));
+      assertThrows(
+          IllegalArgumentException.class, () -> new SessionCookieAuthenticator(host, "a\r\nb"));
+      assertFalse(new ApiKeyHeaderAuthenticator(host, "k1").toString().contains("k1"));
+      assertFalse(new InternalApiKeyAuthenticator(host, "k2").toString().contains("k2"));
+      assertFalse(new ApiKeyQueryAuthenticator(host, "k3").toString().contains("k3"));
     }
 
     @Test

@@ -143,13 +143,12 @@ def test_every_generated_scheme_authenticator_can_be_loaded_from_the_package() -
 
 
 def test_scheme_authenticators_accept_the_same_arguments_as_their_base_authenticators() -> None:
-    offenders = [
-        entry[1]
-        for entry in SCHEMES
-        for parameter in inspect.signature(_scheme_class(entry[0], entry[1])).parameters.values()
-        if parameter.kind is inspect.Parameter.KEYWORD_ONLY and parameter.default is inspect.Parameter.empty
-    ]
-    assert offenders == []
+    for module, name, _variables, _bearer, _basic, _api_key in SCHEMES:
+        cls = _scheme_class(module, name)
+        base: Any = cls.__bases__[0]
+        accepted = list(inspect.signature(cls).parameters)
+        assert accepted, name
+        assert set(accepted) <= set(inspect.signature(base).parameters), f'{name} takes {accepted}'
 
 
 def test_every_scheme_authenticator_is_exported_from_the_package_entry_point_and_builds_on_its_base_authenticator() -> None:

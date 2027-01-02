@@ -51,7 +51,11 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 
     @Test("a client can be built with an authenticator alone")
     func testAClientCanBeBuiltWithAnAuthenticatorAlone() throws {
-        _ = try {{clientClassName}}(authenticator: authenticator)
+        let client = try {{clientClassName}}(authenticator: authenticator)
+        defer { client.close() }
+{{#swiftClient.firstGroups}}
+        #expect(client.{{clientPropertyName}}.config.baseURL == authenticator.host())
+{{/swiftClient.firstGroups}}
     }
 
     @Test("a client can be built with an authenticator and null transport options")
@@ -97,9 +101,11 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         let client = try schemeClient(host: host)
         defer { client.close() }
 
-        _ = try? await client.store.getInventory()
+        let pet = try await client.pet.getPetById(petId: 1)
 
-        #expect(!server.requests.isEmpty)
+        #expect(pet.name == "x")
+        #expect(server.requests.count == 1)
+        #expect(server.requests.map(\.target) == ["/pet/1"])
     }
 
     /* Closing the client cancels the streams that are open: the next read of each throws the closed-client error, and new calls are refused. */
@@ -230,6 +236,16 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         _ = try {{clientClassName}}.withToken(host: "{{{basePathLiteral}}}", accessToken: "abc.def-123")
         _ = try {{clientClassName}}.withToken(
             host: "{{{basePathLiteral}}}", accessToken: "abc", transportOptions: try TransportOptionsBuilder().build())
+        for host in [String?.none, ""] {
+            let error = #expect(throws: ConfigurationException.self) {
+                _ = try {{clientClassName}}.fromEnvironment(
+                    host: host, token: "abc", tokenProvider: nil, transportOptions: nil, environment: [:])
+            }
+            guard case .invalidArgument? = error else {
+                Issue.record("expected ConfigurationException.invalidArgument for a missing host, got \(String(describing: error))")
+                return
+            }
+        }
         for token in ["", "   ", "tok\r\nInjected: yes"] {
             let error = #expect(throws: ConfigurationException.self) {
                 _ = try {{clientClassName}}.withToken(host: "{{{basePathLiteral}}}", accessToken: token)
@@ -568,12 +584,13 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
 {{#emptyVariableTests}}
     @Test("{{emptyVariableName}}")
     func test{{className}}TreatsAnEmptyVariableAsUnset() {
-{{#firstEnvVars}}
-        let missing = ConfigurationException.invalidArgument(
-            "Missing the credential '{{field}}': pass it, or set the {{envName}} environment variable")
-{{/firstEnvVars}}
-        #expect(throws: missing) {
-            _ = try {{className}}(host: "https://api.example.com", {{#envVars}}{{field}}: nil, {{/envVars}}environment: [{{#envVars}}"{{envName}}": "", {{/envVars}}])
+        for (field, name) in [{{#envVars}}("{{field}}", "{{envName}}"), {{/envVars}}] {
+            var environment = [{{#envVars}}"{{envName}}": "filled", {{/envVars}}]
+            environment[name] = ""
+            let error = #expect(throws: ConfigurationException.self) {
+                _ = try {{className}}(host: "https://api.example.com", {{#envVars}}{{field}}: nil, {{/envVars}}environment: environment)
+            }
+            #expect(String(describing: error).contains(name), "an empty \(field) must be named, got: \(String(describing: error))")
         }
     }
 {{/emptyVariableTests}}
@@ -602,14 +619,16 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         defer { server.stop() }
         let host = server.origin
         let client = try schemeClient(
-            host: host, petStoreBearer: try BearerAuthenticator(host: host, token: "scheme-token"))
+            host: host,
+            petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"),
+            apiKeyHeader: try ApiKeyHeaderAuthenticator(host: host, apiKey: "key-token"))
         defer { client.close() }
 
-        _ = try await client.pet.getPetById(petId: 1)
+        _ = try await client.pet.addPet(pet: Pet(name: "Fido", photoUrls: []))
 
         let request = try #require(server.requests.last)
-        #expect(request.target == "/pet/1")
-        #expect(request.header("Authorization") == "Bearer scheme-token")
+        #expect(request.header("X-API-Key") == "key-token")
+        #expect(request.header("Authorization") == nil)
     }
 
     @Test("each operation sends the credential of its own scheme")
@@ -617,14 +636,24 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         let server = try itemServer()
         defer { server.stop() }
         let host = server.origin
-        let client = try schemeClient(
-            host: host, petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"))
+        let transport = try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral)).build()
+        let client = try {{clientClassName}}(
+            host: host,
+            petStoreBasic: try PetStoreBasicAuthenticator(host: host, username: "user", password: "pass"),
+            petStoreBearer: try BearerAuthenticator(host: host, token: "bearer-token"),
+            apiKeyHeader: try ApiKeyHeaderAuthenticator(host: host, apiKey: "key-token"),
+            transportOptions: transport)
         defer { client.close() }
 
         _ = try await client.pet.addPet(pet: Pet(name: "Fido", photoUrls: []))
+        var request = try #require(server.requests.last)
+        #expect(request.header("X-API-Key") == "key-token")
+        #expect(request.header("Authorization") == nil)
 
-        let request = try #require(server.requests.last)
-        #expect(request.header("Authorization") == "Bearer bearer-token")
+        _ = try? await client.pet.downloadPetDocument(petId: 1, documentId: 2)
+        request = try #require(server.requests.last)
+        #expect(request.header("Authorization") == "Basic dXNlcjpwYXNz")
+        #expect(request.header("X-API-Key") == nil)
     }
 
     @Test("every generated scheme authenticator can be loaded from the package")
@@ -653,18 +682,43 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
 
     @Test("a cancel signal set on the client or on a call cancels the same in flight request")
-    func testACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws {
+    func testACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() async throws {
+        let server = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 200, delay: 5) }
+        defer { server.stop() }
+
         let cancellation = CancellationToken()
         let transport = try TransportOptionsBuilder().cancellationToken(cancellation).build()
-        let authenticator = try BearerAuthenticator(host: "https://api.example.com", token: "test-token")
-
+        let authenticator = try BearerAuthenticator(host: server.origin, token: "test-token")
         let client = try {{clientClassName}}(
-            host: "https://api.example.com", petStoreBearer: authenticator, transportOptions: transport)
+            host: server.origin, petStoreBearer: authenticator, transportOptions: transport)
+        defer { client.close() }
+        let onTheClient = {{builtin.Task}} { try await client.request(method: "GET", path: "/slow") }
+        let deadline = Date().addingTimeInterval(10)
+        while server.requests.isEmpty && Date() < deadline {
+            try await {{builtin.Task}}.sleep(nanoseconds: 20_000_000)
+        }
+        cancellation.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await onTheClient.value
+        }
+        #expect(server.requests.count == 1)
 
-        _ = try {{clientClassName}}.withToken(
-            host: "https://api.example.com", accessToken: "test-token", transportOptions: transport)
-        _ = try {{clientClassName}}.withAuthenticator(authenticator, transportOptions: transport)
-        client.close()
+        let callServer = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 200, delay: 5) }
+        defer { callServer.stop() }
+        let callClient = try {{clientClassName}}(
+            host: callServer.origin, petStoreBearer: try BearerAuthenticator(host: callServer.origin, token: "test-token"),
+            transportOptions: try TransportOptionsBuilder().build())
+        defer { callClient.close() }
+        let onTheCall = {{builtin.Task}} { try await callClient.request(method: "GET", path: "/slow") }
+        let callDeadline = Date().addingTimeInterval(10)
+        while callServer.requests.isEmpty && Date() < callDeadline {
+            try await {{builtin.Task}}.sleep(nanoseconds: 20_000_000)
+        }
+        onTheCall.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await onTheCall.value
+        }
+        #expect(callServer.requests.count == 1)
     }
 
     /* addPet accepts apiKeyHeader first and petStoreBearer second, so a client
@@ -817,6 +871,14 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         defer { client.close() }
         #expect(client.pet.schemeAuthenticators.values.contains { ($0 as AnyObject) === held })
         #expect(client.store.schemeAuthenticators.values.contains { ($0 as AnyObject) === held })
+        let fallback = try PetStoreBearerAuthenticator(host: host, token: "default-token")
+        let group = PetApi(
+            apiClient: try DefaultApiClient(transportOptions: try TransportOptionsBuilder().build()),
+            config: ConfigurationBuilder().baseURL(host).build(),
+            authenticator: fallback, schemeAuthenticators: ["petStoreBearer": held])
+        #expect((try #require(group.authenticator)) as AnyObject === fallback)
+        let scheme = try #require(group.schemeAuthenticators["petStoreBearer"])
+        #expect((scheme as AnyObject) === held)
     }
 
     @Test("an injected transport is shared by every api group of a client")
@@ -901,9 +963,9 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         let viaEnvironment = try {{clientClassName}}.fromEnvironment(host: "https://example.com", token: "t", callHook: hook)
         for client in [viaToken, viaAuthenticator, viaEnvironment] {
             defer { client.close() }
-{{#swiftClient.firstGroups}}
-            #expect(client.{{clientPropertyName}}.config.callHook != nil)
-{{/swiftClient.firstGroups}}
+{{#swiftClient.groups}}
+            #expect((client.{{clientPropertyName}}.config.callHook as AnyObject?) === hook)
+{{/swiftClient.groups}}
         }
     }
 
@@ -961,6 +1023,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         _ = try await client.request(method: "POST", path: "/y", body: AnyCodable(nil))
         let empty = try #require(server.requests.last)
         #expect(empty.body.isEmpty)
+        #expect(empty.header("Content-Type") == nil)
     }
 
     /* A null inside the body is data, and a string stays a string whatever its key is called. */

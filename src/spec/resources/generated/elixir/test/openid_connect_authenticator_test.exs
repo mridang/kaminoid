@@ -357,13 +357,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert err.status_code == 404
       assert PetstoreClient.Errors.ClientException.client_error?(err)
 
+      failure = PetstoreClient.Errors.NetworkException.exception(message: "connection refused")
+
       err =
         assert_raise PetstoreClient.Errors.NetworkException, fn ->
-          discover.(
-            PetstoreClient.Errors.NetworkException.exception(message: "connection refused")
-          )
+          discover.(failure)
         end
 
+      assert err == failure
       assert err.status_code == 0
 
       assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
@@ -675,18 +676,34 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         body: Jason.encode!(Map.put(@endpoints, "issuer", "https://auth.example.com"))
       }
 
+      client = FakeApiClient.new([discovery, discovery])
+
       auth =
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
           create_authenticator(),
-          FakeApiClient.new([discovery])
+          client
         )
 
       before = System.monotonic_time(:millisecond)
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
-      {_delegate, expiry} = Agent.get(auth.discovery_cache, & &1.discovery)
+      {delegate, expiry} = Agent.get(auth.discovery_cache, & &1.discovery)
       assert expiry >= before + 31_536_000 * 1000
       assert expiry <= System.monotonic_time(:millisecond) + 31_536_000 * 1000
+
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
+
+      assert FakeApiClient.get_count(client) == 1,
+             "kept for the year, not for the one-day default"
+
+      # Moves the cached expiry into the past, as a year going by would.
+      Agent.update(
+        auth.discovery_cache,
+        &%{&1 | discovery: {delegate, System.monotonic_time(:millisecond) - 1}}
+      )
+
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
+      assert FakeApiClient.get_count(client) == 2
     end
 
     test "a discovery response with status 404 raises the not found error" do
@@ -766,6 +783,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
       assert url =~ "code_challenge_method=S256"
+      assert url =~ ~r/[?&]code_challenge=[A-Za-z0-9_-]{43}(&|\z)/
       assert url =~ ~r/&nonce=[A-Za-z0-9_-]{43}\z/
     end
 
@@ -789,6 +807,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
       assert repr =~ "https://auth.example.com/.well-known/openid-configuration"
       assert repr =~ ~s(client_id: "my-client-id")
+      assert repr =~ ~s(client_secret: "***")
       refute repr =~ "my-client-secret"
     end
 
@@ -953,6 +972,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
                "Bearer tok2"
 
       assert FakeApiClient.last_body(fake_client) =~ "grant_type=refresh_token"
+      assert FakeApiClient.last_body(fake_client) =~ "refresh_token=ref1"
     end
 
     test "the string form of an OpenID Connect authenticator masks the client secret" do

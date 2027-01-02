@@ -2970,15 +2970,15 @@ mod tests {
         ];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
         let body = String::from_utf8_lossy(&body).into_owned();
-        for part in [
-            "Content-Disposition: form-data; name=\"price\"\r\n\r\n12.5\r\n",
-            "Content-Disposition: form-data; name=\"code\"\r\n\r\nabc\r\n",
-            "Content-Disposition: form-data; name=\"sizes\"\r\n\r\n1\r\n",
-            "Content-Disposition: form-data; name=\"sizes\"\r\n\r\n300\r\n",
-            "Content-Disposition: form-data; name=\"labels\"\r\nContent-Type: application/json\r\n\r\n{\"a\":1}\r\n",
-        ] {
-            assert!(body.contains(part), "missing {:?} in {:?}", part, body);
-        }
+        assert_eq!(
+            "--BOUNDARY\r\nContent-Disposition: form-data; name=\"price\"\r\n\r\n12.5\r\n\
+             --BOUNDARY\r\nContent-Disposition: form-data; name=\"code\"\r\n\r\nabc\r\n\
+             --BOUNDARY\r\nContent-Disposition: form-data; name=\"sizes\"\r\n\r\n1\r\n\
+             --BOUNDARY\r\nContent-Disposition: form-data; name=\"sizes\"\r\n\r\n300\r\n\
+             --BOUNDARY\r\nContent-Disposition: form-data; name=\"labels\"\r\nContent-Type: application/json\r\n\r\n{\"a\":1}\r\n\
+             --BOUNDARY--\r\n",
+            body
+        );
     }
 
     #[test]
@@ -3299,14 +3299,18 @@ mod tests {
 
     #[test]
     fn a_model_sent_as_a_multipart_part_declares_the_application_json_media_type() {
-        let fields = [(
-            "meta".to_string(),
-            MultipartValue::Json("{\"a\":1}".to_string()),
-        )];
+        let metadata = PhotoMetadata {
+            caption: None,
+            is_primary: Some(true),
+            taken_at: None,
+            location: None,
+        };
+        let part_json = object_serializer::serialize(&metadata).expect("model part must serialize");
+        let fields = [("metadata".to_string(), MultipartValue::Json(part_json))];
         let body = serialize_multipart_body(&fields, "B").unwrap();
         let text = String::from_utf8_lossy(&body);
         assert!(
-            text.contains("Content-Type: application/json\r\n"),
+            text.contains("name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n{"),
             "{}",
             text
         );
@@ -3660,9 +3664,20 @@ mod tests {
             MultipartValue::Text("a".to_string()),
             MultipartValue::Text("b".to_string()),
         ]);
-        let body = serialize_multipart_body(&[("tag".to_string(), items)], "B").expect("serialize");
+        let body = serialize_multipart_body(
+            &[
+                ("tag".to_string(), items),
+                (
+                    "note".to_string(),
+                    MultipartValue::Text("single".to_string()),
+                ),
+            ],
+            "B",
+        )
+        .expect("serialize");
         let text = String::from_utf8(body).expect("utf8");
         assert_eq!(text.matches("name=\"tag\"").count(), 2, "got: {}", text);
+        assert_eq!(text.matches("name=\"note\"").count(), 1, "got: {}", text);
         let first = text.find("\r\n\r\na\r\n").expect("first part");
         let second = text.find("\r\n\r\nb\r\n").expect("second part");
         assert!(first < second, "got: {}", text);
@@ -3777,6 +3792,8 @@ mod tests {
             ("data.zzzunknownext", "application/octet-stream"),
             ("a.jpg", "image/jpeg"),
             ("a.jpeg", "image/jpeg"),
+            ("avatar.png", "image/png"),
+            ("picture.png", "image/png"),
             ("blob.xyzzy", "application/octet-stream"),
         ] {
             assert_eq!(media_type, mime_for_filename(name), "{name}");
@@ -3784,6 +3801,7 @@ mod tests {
         for (name, media_type) in [
             ("data.json", "application/json"),
             ("file", "application/octet-stream"),
+            ("avatar.png", "image/png"),
         ] {
             let fields = [(
                 name.to_string(),

@@ -14,8 +14,9 @@ package com.example.petstore.api
 import com.example.petstore.ApiResult
 import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
-import com.example.petstore.api.options.SearchDocumentsOptions
 import com.example.petstore.models.DocumentShapes
+import kotlin.collections.List
+import com.example.petstore.api.options.SearchDocumentsOptions
 
 /**
  * DocumentsApiInterface is the contract of [DocumentsApi]: every operation of the Documents
@@ -24,6 +25,7 @@ import com.example.petstore.models.DocumentShapes
  * default values of the parameters live here, so an override does not restate them.
  */
 interface DocumentsApiInterface {
+
     /**
      * The `searchDocuments` operation.
      *

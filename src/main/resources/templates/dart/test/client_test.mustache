@@ -515,7 +515,14 @@ void main() {
 
       client.close();
 
-      await expectLater(client.pet.getPetById(1, null, null), throwsA(isA<StateError>()));
+      await expectLater(
+        client.pet.getPetById(1, null, null),
+        throwsA(isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          equals('ApiClient has been closed and can no longer send requests'),
+        )),
+      );
     });
 
     test('a caller transport with no close operation is valid and closing repeatedly succeeds', () {
@@ -584,7 +591,7 @@ void main() {
 {{/dartApiGroups}}
     });
 
-    test('the top level client interface exposes every group as its group interface plus close', () {
+    test('the top level client interface exposes every group as its group interface plus close', () async {
       final client = {{clientClassName}}(authenticator: authenticator);
       final viaInterface = client as {{clientInterfaceName}};
 
@@ -596,6 +603,14 @@ void main() {
         viaInterface.close();
         viaInterface.close();
       }, returnsNormally);
+{{#dartFirstClientGroups}}
+
+      final transport = client.{{clientPropertyName}}.apiClient;
+      await expectLater(
+        Future.sync(() => transport.sendRequest('GET', 'https://api.example.com/x', {}, null)),
+        throwsA(isA<StateError>()),
+      );
+{{/dartFirstClientGroups}}
     });
 
     test('a fake client built from fake groups never opens a connection and closing it does not fail', () {

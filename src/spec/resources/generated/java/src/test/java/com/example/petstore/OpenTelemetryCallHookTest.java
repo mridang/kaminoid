@@ -158,15 +158,22 @@ class OpenTelemetryCallHookTest {
   @Test
   @DisplayName("a 4xx or 5xx status becomes the error type and marks the span failed")
   void a4xxOr5xxStatusBecomesTheErrorTypeAndMarksTheSpanFailed() {
-    run(
-        OpenTelemetryCallHook.create(otel),
-        INFO,
-        new CallOutcome(503, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+    for (int status : new int[] {404, 503}) {
+      spans.reset();
+      run(
+          OpenTelemetryCallHook.create(otel),
+          INFO,
+          new CallOutcome(status, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
 
-    SpanData span = onlySpan();
-    assertEquals("503", span.getAttributes().get(AttributeKey.stringKey("error.type")));
-    assertEquals(StatusCode.ERROR, span.getStatus().getStatusCode());
-    assertEquals("", span.getStatus().getDescription());
+      SpanData span = onlySpan();
+      assertEquals(
+          String.valueOf(status), span.getAttributes().get(AttributeKey.stringKey("error.type")));
+      assertEquals(
+          (long) status,
+          span.getAttributes().get(AttributeKey.longKey("http.response.status_code")));
+      assertEquals(StatusCode.ERROR, span.getStatus().getStatusCode());
+      assertEquals("", span.getStatus().getDescription());
+    }
   }
 
   @Test
@@ -266,12 +273,39 @@ class OpenTelemetryCallHookTest {
 
   @Test
   @DisplayName("a call retried by the transport records one span and one count")
-  void callRetriedByTheTransportRecordsOneSpanAndOneCount() {
-    run(
-        OpenTelemetryCallHook.create(otel),
-        INFO,
-        new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+  void callRetriedByTheTransportRecordsOneSpanAndOneCount() throws Exception {
+    java.util.concurrent.atomic.AtomicInteger sends =
+        new java.util.concurrent.atomic.AtomicInteger();
+    com.sun.net.httpserver.HttpServer server =
+        com.sun.net.httpserver.HttpServer.create(
+            new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          byte[] body = "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(sends.incrementAndGet() < 2 ? 503 : 200, body.length);
+          try (java.io.OutputStream out = exchange.getResponseBody()) {
+            out.write(body);
+          }
+        });
+    server.start();
+    try (var client =
+        Client.builder("http://127.0.0.1:" + server.getAddress().getPort())
+            .transportOptions(
+                TransportOptions.builder()
+                    .clock(new ManualClock())
+                    .jitter(false)
+                    .maxRetries(2)
+                    .build())
+            .callHook(OpenTelemetryCallHook.create(otel))
+            .build()) {
+      client.request("post", "/items", null, null, Map.of("a", 1), null);
+    } finally {
+      server.stop(0);
+    }
 
+    assertEquals(2, sends.get(), "the transport retries the 503 once");
     assertEquals(1, spans.getFinishedSpanItems().size());
     List<LongPointData> points =
         List.copyOf(metric("http.client.request.count").getLongSumData().getPoints());
@@ -447,14 +481,25 @@ class OpenTelemetryCallHookTest {
   @Test
   @DisplayName("with no provider configured the adapter does nothing and the call is unchanged")
   void withNoProviderConfiguredTheAdapterDoesNothingAndTheCallIsUnchanged() {
-    Map<String, String> headers = new HashMap<>();
-    CallObserver observer = OpenTelemetryCallHook.create().start(INFO, headers);
-    observer.finish(
-        new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+    GlobalOpenTelemetry.resetForTest();
+    BaseApiTest.CapturingApiClient plain = new BaseApiTest.CapturingApiClient();
+    BaseApiTest.CapturingApiClient hooked = new BaseApiTest.CapturingApiClient();
+    Configuration hookedConfig =
+        new Configuration("http://localhost", Map.of(), OpenTelemetryCallHook.create());
 
-    assertTrue(headers.isEmpty());
-    assertTrue(spans.getFinishedSpanItems().isEmpty());
-    assertTrue(metrics.collectAllMetrics().isEmpty());
+    var plainResult =
+        new BaseApiTest.TestableApi(plain, "http://localhost")
+            .hooked("GET", "/items/7", "/items/{id}", new HashMap<>(), null, null);
+    var hookedResult =
+        new BaseApiTest.TestableApi(hooked, hookedConfig)
+            .hooked("GET", "/items/7", "/items/{id}", new HashMap<>(), null, null);
+
+    assertEquals(200, plainResult.statusCode());
+    assertEquals(200, hookedResult.statusCode());
+    assertEquals(plainResult.rawBody(), hookedResult.rawBody());
+    assertEquals(plain.capturedUrl, hooked.capturedUrl);
+    assertEquals(plain.capturedHeaders, hooked.capturedHeaders);
+    assertFalse(hooked.capturedHeaders.containsKey("traceparent"));
   }
 
   @Test

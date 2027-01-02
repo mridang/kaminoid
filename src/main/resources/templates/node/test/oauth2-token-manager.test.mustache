@@ -123,15 +123,16 @@ describe('OAuth2TokenManager', () => {
     const url = 'https://auth.example.com/token';
     const grant = { grant_type: 'client_credentials' };
 
-    await tokenManager.getAccessToken(url, grant);
+    expect(await tokenManager.getAccessToken(url, grant)).toBe('token-1');
     expect(mockClient.callCount).toBe(1);
 
     clock.advance(29_000);
-    await tokenManager.getAccessToken(url, grant);
+    expect(await tokenManager.getAccessToken(url, grant)).toBe('token-1');
     expect(mockClient.callCount).toBe(1);
 
+    mockClient.responseBody = JSON.stringify({ access_token: 'token-2', expires_in: 60 });
     clock.advance(2_000);
-    await tokenManager.getAccessToken(url, grant);
+    expect(await tokenManager.getAccessToken(url, grant)).toBe('token-2');
     expect(mockClient.callCount).toBe(2);
   });
 
@@ -183,16 +184,20 @@ describe('OAuth2TokenManager', () => {
     const url = 'https://auth.example.com/token';
     const grant = { grant_type: 'client_credentials' };
 
-    await tokenManager.getAccessToken(url, grant);
+    const first = await tokenManager.getAccessToken(url, grant);
+    expect(first).toBe('token-1');
 
     clock.stepWall(3_600_000);
     clock.advance(1_000);
-    await tokenManager.getAccessToken(url, grant);
+    const second = await tokenManager.getAccessToken(url, grant);
+    expect(second).toBe('token-1');
     expect(mockClient.callCount).toBe(1);
 
     clock.stepWall(-3_600_000);
     clock.advance(30_000);
-    await tokenManager.getAccessToken(url, grant);
+    mockClient.responseBody = JSON.stringify({ access_token: 'token-2', expires_in: 60 });
+    const third = await tokenManager.getAccessToken(url, grant);
+    expect(third).toBe('token-2');
     expect(mockClient.callCount).toBe(2);
   });
 
@@ -608,7 +613,7 @@ describe('OAuth2TokenManager', () => {
           calls++;
           return {
             statusCode: 200,
-            body: JSON.stringify({ access_token: 'odd-tok', expires_in: raw }),
+            body: JSON.stringify({ access_token: `odd-tok-${calls}`, expires_in: raw }),
             headers: new ResponseHeaders({ 'content-type': 'application/json' })
           };
         }
@@ -616,9 +621,11 @@ describe('OAuth2TokenManager', () => {
       const manager = new OAuth2TokenManager();
       manager.setApiClient(stepClient);
 
-      await manager.getAccessToken('https://auth.example.com/token', { grant_type: 'client_credentials' });
-      await manager.getAccessToken('https://auth.example.com/token', { grant_type: 'client_credentials' });
+      const first = await manager.getAccessToken('https://auth.example.com/token', { grant_type: 'client_credentials' });
+      const second = await manager.getAccessToken('https://auth.example.com/token', { grant_type: 'client_credentials' });
 
+      expect(first).toBe('odd-tok-1');
+      expect(second).toBe('odd-tok-2');
       expect(calls).toBe(2);
     }
   });
@@ -898,7 +905,7 @@ describe('OAuth2TokenManager', () => {
   });
 
   test('failed exchange restores the previous session', async () => {
-    const { client } = scripted([
+    const { client, bodies } = scripted([
       { status: 200, body: { access_token: 'first', refresh_token: 'ref-1', expires_in: 3600 } },
       { status: 400, body: { error: 'invalid_grant' } }
     ]);
@@ -909,6 +916,7 @@ describe('OAuth2TokenManager', () => {
     const error = await manager.exchange('https://auth.example.com/token', originalParams).catch((e: unknown) => e);
 
     expect((error as Error).constructor).toBe(OAuth2ServerException);
+    expect(bodies).toHaveLength(2);
     expect(await manager.getAccessToken('https://auth.example.com/token', originalParams)).toBe('first');
     expect(manager.getRefreshToken()).toBe('ref-1');
     expect(manager.isExchanged()).toBe(true);
@@ -1252,12 +1260,12 @@ describe('OAuth2TokenManager', () => {
     expect(held).toHaveLength(1);
 
     held[0]!(answer('first'));
-    await first;
+    expect(await first).toBe('first-session');
     await settle();
     expect(held).toHaveLength(2);
 
     held[1]!(answer('second'));
-    await second;
+    expect(await second).toBe('second-session');
     expect(await manager.getAccessToken(url, { grant_type: 'client_credentials' })).toBe('second-session');
   });
 
@@ -1326,6 +1334,7 @@ describe('OAuth2TokenManager', () => {
     held[1]!(answer(400, JSON.stringify({ error: 'invalid_grant' })));
     await expect(failing).rejects.toBeDefined();
     expect(await waiting).toBe('kept-session');
+    expect(held).toHaveLength(2);
   });
 
   test('a call waits as long as the token request in flight takes', async () => {
@@ -1563,13 +1572,17 @@ describe('OAuth2TokenManager expiry clock', () => {
 describe('OAuth2TokenManager misc behaviours', () => {
   it('a token whose lifetime is not a finite number is not cached so the next call fetches one', async () => {
     const client = new MockApiClient();
-    client.responseBody = '{"access_token":"at","expires_in":1e400}';
     const manager = new OAuth2TokenManager();
     manager.setApiClient(client);
+    const params = { grant_type: 'client_credentials' };
 
-    await manager.getAccessToken('https://auth.example.com/token', { grant_type: 'client_credentials' });
-    await manager.getAccessToken('https://auth.example.com/token', { grant_type: 'client_credentials' });
+    client.responseBody = '{"access_token":"inf1","expires_in":1e400}';
+    const first = await manager.getAccessToken('https://auth.example.com/token', params);
+    client.responseBody = '{"access_token":"inf2","expires_in":1e400}';
+    const second = await manager.getAccessToken('https://auth.example.com/token', params);
 
+    expect(first).toBe('inf1');
+    expect(second).toBe('inf2');
     expect(client.callCount).toBe(2);
   });
 
@@ -1618,8 +1631,10 @@ describe('OAuth2TokenManager saved tokens and revocation', () => {
 
   test('the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token', async () => {
     const seen: Array<[string, string | undefined, number | undefined]> = [];
+    const tokens: OAuth2Token[] = [];
     manager.setTokenListener(async (token) => {
       await Promise.resolve();
+      tokens.push(token);
       seen.push([token.accessToken.{{secretAccessor}}(), token.refreshToken?.{{secretAccessor}}(), token.expiresAt?.getTime()]);
     });
     client.responseBody = '{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}';
@@ -1634,6 +1649,10 @@ describe('OAuth2TokenManager saved tokens and revocation', () => {
       ['tok1', 'ref1', 1_700_000_000_000 + 59 * 60_000],
       ['tok2', 'ref1', undefined]
     ]);
+    expect(tokens[1]!.expiresAt).toBeUndefined();
+    expect(String(tokens[0]!.accessToken)).not.toContain('tok1');
+    expect(String(tokens[0]!.refreshToken)).not.toContain('ref1');
+    expect(String(tokens[1]!.accessToken)).not.toContain('tok2');
   });
 
   test('a restored token is used with no token request until it expires, then its refresh token obtains the next token', async () => {
@@ -1927,6 +1946,7 @@ describe('OAuth2DeviceAuthorizationAuthenticator', () => {
       .requestDeviceAuthorization()
       .catch((e: unknown) => e);
     expect((refused as Error).constructor).toBe(OAuth2ServerException);
+    expect((refused as OAuth2ServerException).statusCode).toBe(400);
     expect((refused as OAuth2ServerException).code).toBe('invalid_client');
   });
 
@@ -1952,12 +1972,14 @@ describe('OAuth2DeviceAuthorizationAuthenticator', () => {
   });
 
   test('a refused grant or other token error ends polling with the oauth2 server error', async () => {
-    for (const code of ['access_denied', 'expired_token']) {
-      const auth = authenticator([pending, { status: 400, body: `{"error":"${code}"}` }]);
+    for (const code of ['access_denied', 'expired_token', 'invalid_grant']) {
+      const sent: Sent[] = [];
+      const auth = authenticator([pending, { status: 400, body: `{"error":"${code}"}` }], sent);
       fakeTime(auth);
       const error = await auth.pollForToken(authorization(5)).catch((e: unknown) => e);
       expect((error as Error).constructor).toBe(OAuth2ServerException);
       expect((error as OAuth2ServerException).code).toBe(code);
+      expect(sent).toHaveLength(2);
     }
   });
 
@@ -2074,6 +2096,7 @@ describe('OAuth2DeviceAuthorizationAuthenticator', () => {
     await auth.pollForToken(await auth.requestDeviceAuthorization());
 
     expect(sent.map((call) => call.url)).toEqual([{{{deviceAuthorizationUrlLiteral}}}, {{{tokenUrlLiteral}}}]);
+    expect(sent[0]!.body).toBe(new URLSearchParams({ client_id: 'device-client', scope: {{{scopeLiteral}}} }).toString());
     expect(new URLSearchParams(sent[0]!.body).get('scope')).toBe({{{scopeLiteral}}});
   });
 {{/deviceAuthorizationSchemes}}

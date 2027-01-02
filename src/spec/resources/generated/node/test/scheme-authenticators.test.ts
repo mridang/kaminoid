@@ -43,6 +43,7 @@ import {
 } from "../src/index.js";
 import type { ApiClient } from "../src/api-client.js";
 import type { ApiHttpResponse } from "../src/api-http-response.js";
+import { BaseAuthenticator } from "../src/auth/base-authenticator.js";
 import { FakeClock } from "./fake-clock.js";
 import { SecretString } from "../src/secret-string.js";
 
@@ -179,6 +180,7 @@ describe("SchemeAuthenticators", () => {
     expect(loaded.length).toBeGreaterThan(0);
     for (const cls of loaded) {
       expect(typeof cls).toBe("function");
+      expect(cls.prototype instanceof BaseAuthenticator).toBe(true);
     }
   });
 
@@ -489,20 +491,36 @@ describe("SchemeAuthenticators", () => {
   });
 
   it("a value passed to a constructor takes precedence over the same environment variable", () => {
-    for (const [, cls, variables] of environmentSchemes) {
-      const invalid = "bad\r\nvalue";
+    const bearers = environmentSchemes.filter(([name]) =>
+      name.endsWith("BearerAuthenticator"),
+    );
+    expect(bearers.length).toBeGreaterThan(0);
+    for (const [, cls, variables] of bearers) {
       withVariables(
         variables,
-        variables.map(() => invalid),
+        variables.map(() => "from-environment"),
+        () => {
+          const auth = new cls(
+            "https://api.example.com",
+            "from-argument",
+          ) as unknown as { getAuthHeaders(): Record<string, string> };
+          expect(auth.getAuthHeaders()).toEqual({
+            Authorization: "Bearer from-argument",
+          });
+        },
+      );
+      withVariables(
+        variables,
+        variables.map(() => "bad\r\nvalue"),
         () => {
           expect(() => new cls("https://api.example.com")).toThrow(TypeError);
-          expect(
-            () =>
-              new cls(
-                "https://api.example.com",
-                ...variables.map(() => "explicit"),
-              ),
-          ).not.toThrow();
+          const auth = new cls(
+            "https://api.example.com",
+            "from-argument",
+          ) as unknown as { getAuthHeaders(): Record<string, string> };
+          expect(auth.getAuthHeaders()).toEqual({
+            Authorization: "Bearer from-argument",
+          });
         },
       );
     }
@@ -514,13 +532,11 @@ describe("SchemeAuthenticators", () => {
         variables,
         variables.map(() => undefined),
         () => {
-          expect(
-            () =>
-              new cls(
-                "https://api.example.com",
-                ...variables.map(() => "explicit"),
-              ),
-          ).not.toThrow();
+          const auth = new cls(
+            "https://api.example.com",
+            ...variables.map(() => "explicit"),
+          );
+          expect(auth).toBeInstanceOf(Object.getPrototypeOf(cls));
         },
       );
     }
@@ -859,6 +875,9 @@ describe("SchemeAuthenticators", () => {
         Authorization: `Basic ${Buffer.from("alice:s3cret").toString("base64")}`,
       });
       expect(JSON.stringify(auth)).not.toContain("s3cret");
+      expect(
+        () => new cls("https://api.example.com", "ali:ce", "s3cret"),
+      ).toThrow(TypeError);
     }
   });
 
@@ -873,6 +892,10 @@ describe("SchemeAuthenticators", () => {
         Authorization: "Bearer abc-123",
       });
       expect(JSON.stringify(auth)).not.toContain("abc-123");
+      expect(() => new cls("https://api.example.com", "")).toThrow(TypeError);
+      expect(() => new cls("https://api.example.com", "")).toThrow(
+        new TypeError("Bearer token must not be empty"),
+      );
     }
   });
 

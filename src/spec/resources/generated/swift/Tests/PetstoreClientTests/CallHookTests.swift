@@ -301,6 +301,7 @@ import Testing
     try observer.retry(
       RetryInfo(attempt: 1, delay: .milliseconds(500), statusCode: 429, error: nil))
 
+    #expect(records.all.count == 1)
     let record = try #require(records.all.first)
     #expect(record.level == .warning)
     let names = ["retry.reason", "retry.attempt", "retry.delay"]

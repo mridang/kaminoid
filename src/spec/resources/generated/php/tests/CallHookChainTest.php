@@ -174,6 +174,7 @@ test('the logging hook writes one warning record for a retry', function (): void
     (new LoggingCallHook(recordingLogger($records)))->start(chainTestInfo(), $headers)
         ->retry(new RetryInfo(1, PreciseDuration::ofMicroseconds(500000), 429, null));
 
+    expect($records)->toHaveCount(1);
     [$level, $context] = $records->getArrayCopy()[0];
     expect($level)->toBe('warning');
     expect([$context['retry.reason'], $context['retry.attempt'], $context['retry.delay']])

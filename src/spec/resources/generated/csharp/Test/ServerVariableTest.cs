@@ -40,9 +40,21 @@ public class ServerVariableTest
     [Fact(DisplayName = "empty enum values means any value allowed")]
     public void EmptyEnumValuesMeansAnyValueAllowed()
     {
-        var variable = new ServerVariable("anything", null, []);
+        var variable = new ServerVariable("prod", null, []);
 
         Assert.Empty(variable.EnumValues);
+        Assert.Null(variable.Description);
+
+        var server = new ServerConfiguration(
+            "https://{env}.example.com",
+            null,
+            new Dictionary<string, ServerVariable> { ["env"] = variable }
+        );
+
+        Assert.Equal(
+            "https://anything-goes.example.com",
+            server.GetUrl(new Dictionary<string, string> { ["env"] = "anything-goes" })
+        );
     }
 
     [Fact(DisplayName = "enum does not contain a value outside the allowed set")]
@@ -56,10 +68,14 @@ public class ServerVariableTest
     [Fact(DisplayName = "a server variable freezes its enum values so they cannot be mutated")]
     public void AServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated()
     {
-        var variable = new ServerVariable("v3", null, ["v2", "v3"]);
+        var variable = new ServerVariable("prod", null, ["prod", "staging"]);
 
         var values = Assert.IsAssignableFrom<IList<string>>(variable.EnumValues);
         Assert.Throws<NotSupportedException>(() => values.Add("dev"));
+        Assert.Equal(
+            (System.Collections.Generic.IEnumerable<string>)["prod", "staging"],
+            variable.EnumValues
+        );
     }
 
     [Fact(

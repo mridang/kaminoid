@@ -13,21 +13,26 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /** A required property named after a keyword in Go and C#. */
 @Serializable
 data class ReservedWordRequired(
-    /**
-     * The `type` property.
-     */
-    @SerialName("type")
-    val type: String,
-    /**
-     * The `event` property.
-     */
-    @SerialName("event")
-    val event: String,
-)
+  /**
+   * The `type` property.
+   */
+  @SerialName("type")
+  val type: String,
+  /**
+   * The `event` property.
+   */
+  @SerialName("event")
+  val event: String,
+) {
+}

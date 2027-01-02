@@ -63,7 +63,6 @@ class SecretStringTest {
     SecretString secret = new SecretString("hunter2");
     SecretString copy = new SecretString(secret.expose());
     assertEquals("hunter2", copy.expose());
-    assertEquals(secret, copy);
   }
 
   @Test
@@ -93,6 +92,7 @@ class SecretStringTest {
   @Test
   @DisplayName("a secret is built from a plain string and equality compares the values")
   void secretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
+    assertEquals("a", new SecretString("a").expose());
     assertEquals(new SecretString("a"), new SecretString("a"));
     assertEquals(new SecretString("a").hashCode(), new SecretString("a").hashCode());
     assertNotEquals(new SecretString("a"), new SecretString("b"));

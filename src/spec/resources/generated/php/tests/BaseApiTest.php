@@ -218,6 +218,7 @@ test('returns raw string for non JSON response', function (): void {
     );
     expect($result)->toBeString();
     expect($result)->not->toBeEmpty();
+    expect($result)->toContain('hello world');
 });
 
 test('an operation with no return type returns nothing', function (): void {
@@ -632,6 +633,12 @@ test('a 401 drops the token and replays the request once with fresh headers', fu
     expect($apiCalls)->toHaveCount(2);
     expect($apiCalls[0]['headers']['Authorization'])->toBe('Bearer t1');
     expect($apiCalls[1]['headers']['Authorization'])->toBe('Bearer t2');
+    /* One token fetch before the 401 and one after the invalidation: the token was dropped once. */
+    $tokenFetches = array_values(array_filter(
+        $requests->getArrayCopy(),
+        static fn (array $r): bool => $r['url'] === 'https://auth.example.com/token'
+    ));
+    expect($tokenFetches)->toHaveCount(2);
 });
 
 test('a multipart body of replayable parts is replayed after a 401 response', function (): void {
@@ -830,6 +837,8 @@ test('a per call HTTP aware authenticator is given the APIs client', function ()
 
     $first = $requests[0] ?? ['url' => ''];
     expect($first['url'])->toBe('https://auth.example.com/token');
+    expect($requests[1]['url'] ?? '')->toBe('http://localhost/items');
+    expect($requests[1]['headers']['Authorization'] ?? null)->toBe('Bearer t1');
 });
 
 test('falls back to client level authenticator when no per call auth is supplied', function (): void {
@@ -1060,14 +1069,24 @@ test('a configured client authenticator is applied to a secured operation', func
 test('the client authenticator is suppressed on an operation with empty security', function (): void {
     $client = new CapturingApiClient();
     $config = new Configuration('http://localhost');
-    $auth = new BearerAuthenticator('http://localhost', 'secret-jwt-token');
+    $auth = new TestAuthenticator(
+        headers: ['Authorization' => 'Bearer secret-jwt-token', 'api-key' => 'header-key'],
+        queryParams: ['api_key' => 'secret-api-key'],
+        cookies: ['session' => 'cookie-value'],
+        host: 'http://localhost'
+    );
     $api = new StoreApi($client, $config, $auth);
     try {
         $api->getInventoryWithHttpInfo();
     } catch (\Exception) {
         // Response deserialization may fail; we only care about the captured request
     }
+    expect($client->capturedUrl)->toStartWith('http://localhost/');
     expect($client->capturedHeaders)->not->toHaveKey('Authorization');
+    expect($client->capturedHeaders)->not->toHaveKey('api-key');
+    expect($client->capturedHeaders)->not->toHaveKey('Cookie');
+    expect($client->capturedUrl)->not->toContain('api_key=');
+    expect($client->capturedUrl)->not->toContain('secret-api-key');
     expect($client->capturedUrl)->not->toContain('secret-jwt-token');
 
     $client = new CapturingApiClient();
@@ -1645,6 +1664,7 @@ test('a form-urlencoded body encodes a space as a plus sign and never as percent
         'application/x-www-form-urlencoded'
     );
     expect($client->capturedBody)->toBe('q=a+b+c');
+    expect($client->capturedBody)->not->toContain('%20');
 });
 
 test('a number and a boolean sent as text/plain are written in their canonical text', function (): void {
@@ -1976,7 +1996,8 @@ test('a multipart part whose encoding lists several content types sends the SDK 
     } finally {
         @unlink($path);
     }
-    expect($sent)->toContain("Content-Type: application/octet-stream\r\n\r\nimage-bytes");
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($sent)->toContain("Content-Disposition: form-data; name=\"image\"; filename=\"image\"\r\nContent-Type: application/octet-stream\r\n\r\nimage-bytes");
 });
 
 test('a chosen content type outside the declared list is refused and nothing is sent', function (): void {
@@ -2127,7 +2148,9 @@ test('a part header the caller does not supply is not sent and the fixed one sti
     } finally {
         @unlink($path);
     }
-    expect($sent)->toContain("Content-Type: text/plain\r\nX-Note-Format: plain\r\n\r\nhi\r\n");
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($sent)->toContain("Content-Disposition: form-data; name=\"note\"\r\nContent-Type: text/plain\r\nX-Note-Format: plain\r\n\r\nhi\r\n");
+    expect($sent)->not->toContain('X-Note-Id');
 });
 
 test('form urlencoded body writes a nested object field as JSON', function (): void {
@@ -2658,6 +2681,7 @@ test('an empty response body yields a null result', function (): void {
             return new ApiHttpResponse(200, '', new ResponseHeaders(['Content-Type' => 'application/octet-stream']));
         }
     };
+    expect($client->sendRequest('GET', 'http://localhost/test/empty', [], null)->body)->toBe('');
     $config = new Configuration('http://localhost');
     $testApi = new TestableApi($client, $config);
     $result = $testApi->call(
@@ -2983,6 +3007,7 @@ test('a per call authorization header replaces authenticators and a 401 renews n
         ARRAY_FILTER_USE_KEY
     );
     expect(array_values($sent))->toBe(['Bearer mine']);
+    expect(array_keys($apiCalls[0]['headers']))->not->toContain('Authorization');
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -4373,18 +4398,22 @@ function cancelWhileInFlight(callable $call, \Throwable $cancel): ?\Throwable
 }
 
 test('a cancellation supplied at client level aborts a request that is already in flight', function (): void {
-    /** @var \ArrayObject<int, string> $requests */
-    $requests = new \ArrayObject();
-    $api = new TestableApi(inFlightTransport($requests), new Configuration('http://localhost'));
-    $cancel = new \RuntimeException('cancelled by the caller');
+    $server = cancellationSilentServer();
+    $token = new CancellationToken();
+    CancellationScope::cancelAfter($token, 300);
+    $started = microtime(true);
 
-    $caught = cancelWhileInFlight(
-        static fn (): mixed => $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object'),
-        $cancel
+    $caught = cancellationOutcome(
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        static fn (): mixed => cancellableApi($server, $token)->call('GET', '/items', [], [], null, ['application/json'], null, 'object')
     );
 
-    expect($caught)->toBe($cancel);
-    expect($requests)->toHaveCount(1);
+    expect($caught)->toBeInstanceOf(CancelledException::class);
+    expect($caught)->not->toBeInstanceOf(NetworkTimeoutException::class);
+    expect($caught?->getMessage())->toBe('The call was cancelled');
+    expect(microtime(true) - $started)->toBeLessThan(10.0);
+    expect($server->awaitClientGone())->toBeTrue();
+    expect($server->hits())->toBe(1);
 });
 
 /** A raw server that takes every request and never answers it, until the client drops the connection. */
@@ -5220,9 +5249,15 @@ test('constraint validation is off by default so a body breaking a keyword is se
 
     $api->submitAllowance(validAllowance()->withLabel('a')->withCount(0));
 
+    expect(Configuration::defaultConfiguration()->validateConstraints)->toBeFalse();
     expect($client->requests)->toHaveCount(1);
     $sent = $client->requests[0]['body'];
-    expect(is_string($sent) && str_contains($sent, '"label":"a"') && str_contains($sent, '"count":0'))->toBeTrue();
+    expect($sent)->toBeString();
+    assert(is_string($sent));
+    $decoded = json_decode($sent, true);
+    assert(is_array($decoded));
+    expect($decoded['label'])->toBe('a');
+    expect($decoded['count'])->toBe(0);
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -5516,6 +5551,7 @@ test('a serialised body is sent gzipped only with the option and only when there
         expect(gzdecode($server->body(1)))->toBe('{"note":"' . $note . '"}', $name);
         expect($server->body(2))->toBe($server->body(1), $name);
         expect($server->header('Content-Length'))->toBe((string) strlen($server->body(1)), $name);
+        expect($server->header('Content-Type'))->toBe('application/json', $name);
         expect(strlen($server->body(1)))->toBeLessThan(strlen($note), $name);
     }
 
@@ -6084,6 +6120,8 @@ test('a timeout inside the challenge callback is its error and the calls that wa
         expect($fiber->getReturn())->toBe($timeout);
     }
     expect($runs)->toBe(1);
+    /* Each call was sent once with the old token; none of them is replayed after the timeout. */
+    expect($server->hits())->toBe(4);
 });
 
 test('a cancelled run of the challenge callback is no outcome for the calls that wait for it', function (): void {
@@ -6307,9 +6345,10 @@ test('after a 401 the refused callback credentials are dropped for the authentic
 
 test('the callback works on a credential of a security scheme that is sent together with another', function (): void {
     $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
+    $hook = new RecordingCallHook();
     $api = new TestableApi(
         new DefaultApiClient(),
-        new Configuration($server->url('')),
+        new Configuration($server->url(''), [], $hook),
         null,
         [
             'key' => new ApiKeyAuthenticator($server->url(''), 'X-Api-Key', 'k', ApiKeyLocation::HEADER),
@@ -6318,6 +6357,7 @@ test('the callback works on a credential of a security scheme that is sent toget
     );
     $api->callWithRequirements(['application/json'], [['key', 'token']]);
 
+    expect($hook->outcomes[0]->statusCode)->toBe(200);
     expect(sentValues($server, 'Authorization'))->toBe(['Bearer old', 'Bearer new']);
     expect($server->header('X-Api-Key', 1))->toBe('k');
 });
@@ -6702,6 +6742,12 @@ test('a challenge callback that uses the client it answers for gets the api erro
     expect(getChallengedItem($api)->statusCode)->toBe(200);
     expect($inner)->toHaveCount(1);
     expect($inner[0])->toBeInstanceOf(UnauthorizedException::class);
+    /* The inner call is sent once with the old token and gets the error, never a replay; the
+     * outer call then replays with the token the callback returned. */
+    expect($server->hits())->toBe(3);
+    expect($server->header('Authorization', 0))->toBe('Bearer old');
+    expect($server->header('Authorization', 1))->toBe('Bearer old');
+    expect($server->header('Authorization', 2))->toBe('Bearer new');
 });
 
 test('a digest authenticator given by the callback answers the nonce it remembers on the replay', function (): void {
@@ -6830,8 +6876,10 @@ test('a header of refused credentials that the new credentials lack is not sent 
     ]);
     $api = new TestableApi($client, new Configuration('http://localhost'), $auth);
 
-    $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object');
+    $result = $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object');
 
+    expect($result)->toBeArray();
+    expect($result)->toBe(['ok' => true]);
     expect($client->requests)->toHaveCount(2);
     expect($client->requests[0]['headers']['X-Api-Key'])->toBe('old');
     expect(array_key_exists('Authorization', $client->requests[0]['headers']))->toBeFalse();

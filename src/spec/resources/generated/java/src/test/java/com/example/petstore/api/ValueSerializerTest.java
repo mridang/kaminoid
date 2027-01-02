@@ -676,6 +676,10 @@ class ValueSerializerTest {
     @DisplayName("a space delimited array joins with space")
     void spaceDelimitedArrayJoinsWithSpace() {
       assertEquals(
+          "S M",
+          ValueSerializer.serializeStyled(
+              "sizes", Arrays.asList("S", "M"), "query", "array", "ssv", "spaceDelimited", false));
+      assertEquals(
           "blue black",
           ValueSerializer.serializeStyled(
               "color",
@@ -1178,6 +1182,9 @@ class ValueSerializerTest {
           ";breed=lab;min_age=3",
           ValueSerializer.serializeStyled("c", fields(), "path", "object", null, "matrix", true));
       assertEquals(
+          ".breed,lab,min_age,3",
+          ValueSerializer.serializeStyled("c", fields(), "path", "object", null, "label", false));
+      assertEquals(
           ".breed=lab.min_age=3",
           ValueSerializer.serializeStyled("c", fields(), "path", "object", null, "label", true));
       assertEquals(
@@ -1432,11 +1439,9 @@ class ValueSerializerTest {
   @DisplayName(
       "a cookie parameter carrying a json model is fully percent encoded colons and dots included")
   void cookieParameterCarryingAJsonModelIsFullyPercentEncodedColonsAndDotsIncluded() {
-    String rendered = (String) ValueSerializer.serialize("{\"a\":1.5}", "cookie", "string", null);
-    assertTrue(rendered.contains("%7B"), rendered);
-    assertTrue(rendered.contains("%3A"), rendered);
-    assertTrue(rendered.contains("%2E"), rendered);
-    assertFalse(rendered.contains(":"), rendered);
+    assertEquals(
+        "%7B%22a%22%3A1%2E5%7D",
+        (String) ValueSerializer.serialize("{\"a\":1.5}", "cookie", "string", null));
   }
 
   @Test
@@ -1698,6 +1703,8 @@ class ValueSerializerTest {
     assertNotEquals(
         ValueSerializer.encodeQueryAllowingReserved("a%2Bb"),
         ValueSerializer.encodeQueryAllowingReserved("a%20b"));
+    assertEquals("a%252Bb", ValueSerializer.encodeQueryAllowingReserved("a%2Bb"));
+    assertEquals("a%2520b", ValueSerializer.encodeQueryAllowingReserved("a%20b"));
   }
 
   @Test
@@ -1769,11 +1776,13 @@ class ValueSerializerTest {
   @Test
   @DisplayName("a number that is not finite is refused in every parameter location")
   void numberThatIsNotFiniteIsRefusedInEveryParameterLocation() {
-    for (String location : List.of("path", "query", "header", "cookie")) {
-      assertThrows(
-          RuntimeException.class,
-          () -> ValueSerializer.serialize(Double.NaN, location, "number", null),
-          location);
+    for (Double value : List.of(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+      for (String location : List.of("path", "query", "header", "cookie", "form")) {
+        assertThrows(
+            SerializationException.class,
+            () -> ValueSerializer.serialize(value, location, "number", null),
+            location);
+      }
     }
     SerializationException nan =
         assertThrows(SerializationException.class, () -> ObjectSerializer.stringify(Double.NaN));
@@ -1829,6 +1838,14 @@ class ValueSerializerTest {
   @DisplayName("a request url holding non ascii text is percent encoded on the wire.")
   void requestUrlHoldingNonAsciiTextIsPercentEncodedOnTheWire() {
     assertEquals("caf%C3%A9", ValueSerializer.serialize("café", "path", "string", null));
+    assertEquals("%E6%97%A5%E6%9C%AC", ValueSerializer.serialize("日本", "path", "string", null));
+    assertEquals(
+        "%C3%A9",
+        ValueSerializer.serialize("é", "path", "string", null),
+        "each non-ASCII character is encoded as its UTF-8 bytes");
+    assertFalse(
+        String.valueOf(ValueSerializer.serialize("café", "path", "string", null)).contains("é"),
+        "no raw non-ASCII character reaches the URL");
   }
 
   @Test
@@ -1913,7 +1930,7 @@ class ValueSerializerTest {
       Map<String, Object> form = new java.util.HashMap<>();
       form.put("link", ObjectSerializer.toFormValue(link));
       new QueryApi(client).sendForm(query, form);
-      assertTrue(client.url.endsWith("?link=" + row[1]), client.url);
+      assertEquals("http://localhost/items?link=" + row[1], client.url);
       assertEquals("link=" + row[1], client.body);
     }
   }

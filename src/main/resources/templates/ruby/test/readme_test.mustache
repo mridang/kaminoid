@@ -52,11 +52,14 @@ describe 'README' do
   end
 
   it 'the readme makes no claim about how other sdks behave' do
-    _(readme).must_include 'raises'
-    _(readme).wont_include 'This matches Python'
+    _(readme.downcase).wont_include 'other sdk'
+    _(readme.downcase).wont_include 'other language'
   end
 
   it 'the readme lists the unsupported features by heading' do
+    not_supported = readme.index('## Not supported')
+    _(readme.index('### Webhooks and callbacks')).must_be :>, not_supported
+    _(readme.index('### Link Objects')).must_be :>, not_supported
     ['### XML bodies and `nodeType`', '### Link Objects', '### Mutual TLS security schemes'].each do |heading|
       _(readme).must_include heading
     end
@@ -192,6 +195,7 @@ describe 'README' do
 
   it 'the readme cancellation section documents the client wide cancel as well as the per call cancel' do
     flat = readme.split("\n### Cancellation\n", 2).fetch(1).split("\n### ", 2).first.split.join(' ')
+    _(flat).must_include "Ruby's native mechanisms (`Timeout`, raising into or killing the thread) cancel a call."
     _(flat).must_include 'TransportOptions.builder.cancellation_token(token)'
     _(flat).must_include 'cancels every call of the client'
   end
@@ -215,6 +219,9 @@ describe 'README' do
   it 'the README lint note names only the linters the config runs' do
     _(readme).must_include '`rubocop` is the formatter and the linter.'
     %w[standardrb reek brakeman].each { |tool| _(readme).wont_include tool }
+    _(root_file('Makefile')).must_include 'bundle exec rubocop --format simple --fail-fast'
+    config = root_file('.rubocop.yml')
+    _(config).must_include 'rubocop-minitest'
   end
 
   it 'the README lint command checks the generated sources' do
@@ -231,7 +238,7 @@ describe 'README' do
 
   it 'the makefile carries a dependency audit target' do
     makefile = File.read(File.expand_path('../Makefile', __dir__.to_s))
-    _(makefile).must_include "\naudit:"
+    _(makefile).must_include "\naudit: install\n\tbundle exec bundle-audit check --update\n"
   end
 
   it 'generated documentation text carries no escaped characters' do
@@ -247,10 +254,16 @@ describe 'README' do
   end
 
   it 'the generated docs show how to stub the transport in tests' do
-    _(readme).must_include '### Custom HTTP client'
-    _(readme).must_include 'TransportOptions.builder.connection(faraday_connection)'
-    _(readme).must_include '### Testing your code'
-    _(readme).must_include 'a hand-written fake: no mocking library, no network.'
+    transport = readme.index('### Custom HTTP client')
+    testing = readme.index('### Testing your code')
+    _(transport).wont_be_nil
+    _(testing).wont_be_nil
+    _(testing).must_be :>, transport
+    transport_section = readme[transport...testing]
+    _(transport_section).must_include 'TransportOptions.builder.connection(faraday_connection)'
+    testing_section = readme[testing..]
+    testing_section = testing_section[0, testing_section.index("\n### ", 4) || testing_section.length]
+    _(testing_section).must_include 'a hand-written fake: no mocking library, no network.'
   end
 
 
@@ -376,6 +389,7 @@ describe 'README' do
   end
 
   it 'the readme names the versioning policy the package follows' do
+    _(readme).must_include '### Versioning'
     _(readme).must_include 'The package follows semantic versioning'
   end
 

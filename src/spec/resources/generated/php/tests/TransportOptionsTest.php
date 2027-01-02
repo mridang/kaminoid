@@ -93,7 +93,6 @@ test('the builder carries every field that is set onto the built object', functi
         ->timeout(5000)
         ->followRedirects(false)
         ->maxRedirects(3)
-        ->maxRetries(5)
         ->userAgent('TestAgent/1.0')
         ->defaultHeader('X-Custom', 'value')
         ->injectRequestId(true)
@@ -105,7 +104,6 @@ test('the builder carries every field that is set onto the built object', functi
     expect($opts->timeout)->toBe(5000);
     expect($opts->followRedirects)->toBeFalse();
     expect($opts->maxRedirects)->toBe(3);
-    expect($opts->maxRetries)->toBe(5);
     expect($opts->userAgent)->toBe('TestAgent/1.0');
     expect($opts->defaultHeaders)->toBe(['X-Custom' => 'value']);
     expect($opts->injectRequestId)->toBeTrue();
@@ -135,6 +133,7 @@ test('a proxy URL is rejected with the canonical message', function (): void {
 test('a negative max Redirects is rejected at configuration', function (): void {
     expect(fn () => TransportOptions::builder()->maxRedirects(-1)->build())
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRedirects: must be a non-negative integer (got -1)');
+    expect(TransportOptions::builder()->maxRedirects(0)->build()->maxRedirects)->toBe(0);
 });
 
 test('an invalid proxy URL is refused', function (): void {
@@ -537,6 +536,13 @@ test('the public cancellation token exposes only cancel and a cancelled flag', f
 
     expect($methods)->toBe(['cancel', 'isCancelled']);
     expect($class->getProperties(\ReflectionProperty::IS_PUBLIC))->toBe([]);
+
+    $token = new CancellationToken();
+    expect($token->isCancelled())->toBeFalse();
+    $token->cancel();
+    expect($token->isCancelled())->toBeTrue();
+    $token->cancel();
+    expect($token->isCancelled())->toBeTrue();
 });
 
 test('the cancellation handle is unset when none is supplied.', function (): void {

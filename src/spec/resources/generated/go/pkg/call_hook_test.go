@@ -27,6 +27,7 @@ type orderHook struct {
 	log      *[]string
 	observe  bool
 	startErr error
+	outcome  *CallOutcome
 }
 
 func (h *orderHook) Start(ctx context.Context, info CallInfo, headers map[string]string) (CallObserver, error) {
@@ -37,16 +38,20 @@ func (h *orderHook) Start(ctx context.Context, info CallInfo, headers map[string
 	if !h.observe {
 		return nil, nil
 	}
-	return orderObserver{name: h.name, log: h.log}, nil
+	return orderObserver{name: h.name, log: h.log, outcome: h.outcome}, nil
 }
 
 type orderObserver struct {
-	name string
-	log  *[]string
+	name    string
+	log     *[]string
+	outcome *CallOutcome
 }
 
 func (o orderObserver) Finish(outcome CallOutcome) {
 	*o.log = append(*o.log, "finish "+o.name)
+	if o.outcome != nil {
+		*o.outcome = outcome
+	}
 }
 
 // panickingObserver is an observer whose Finish fails.
@@ -122,9 +127,10 @@ func TestCallHook_AHookSeesTheHeadersAsEditedByTheHooksBeforeIt(t *testing.T) {
 func TestCallHook_ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError(t *testing.T) {
 	t.Parallel()
 	var log []string
+	var seen CallOutcome
 	refusal := errors.New("refused")
 	chained := ChainCallHooks(
-		&orderHook{name: "a", log: &log, observe: true},
+		&orderHook{name: "a", log: &log, observe: true, outcome: &seen},
 		&orderHook{name: "b", log: &log, startErr: refusal},
 	)
 
@@ -135,6 +141,12 @@ func TestCallHook_ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStarted
 	}
 	if got, want := strings.Join(log, ","), "start a,start b,finish a"; got != want {
 		t.Errorf("expected %q, got %q", want, got)
+	}
+	if seen.StatusCode != 0 || !seen.Headers.IsEmpty() || seen.Duration != 0 {
+		t.Errorf("expected the observer to see no response, no headers and no duration, got %+v", seen)
+	}
+	if seen.Error != refusal {
+		t.Errorf("expected the observer to see the caller's error, got %v", seen.Error)
 	}
 }
 

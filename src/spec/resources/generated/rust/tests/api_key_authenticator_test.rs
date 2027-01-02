@@ -283,13 +283,14 @@ fn an_api_key_authenticator_does_not_leak_its_key_in_its_default_debug_output() 
 #[test]
 fn a_unicode_space_is_not_blank_and_is_a_valid_query_key() {
     for space in ["\u{a0}", "\u{2003}"] {
-        assert!(ApiKeyAuthenticator::new(
+        let auth = ApiKeyAuthenticator::new(
             "https://api.example.com",
-            "X-API-Key",
+            "api_key",
             space,
-            ApiKeyLocation::Query
+            ApiKeyLocation::Query,
         )
-        .is_ok());
+        .expect("a Unicode space is a valid key");
+        assert_eq!(auth.query_params().get("api_key"), Some(&space.to_string()));
     }
 }
 

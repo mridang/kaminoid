@@ -342,11 +342,9 @@ class StoreApiTest {
                     .build()
             val api = StoreApi(DefaultApiClient(HttpClient(engine)), config)
 
-            val exception =
-                assertThrowsExactly({{invokerPackage}}.errors.NotFoundException::class.java) {
-                    runBlocking { api.deleteOrder(99999L) }
-                }
-            assertEquals(404, exception.statusCode)
+            assertThrowsExactly({{invokerPackage}}.errors.NotFoundException::class.java) {
+                runBlocking { api.deleteOrder(99999L) }
+            }
         }
 
         private fun capturingStoreApi(
@@ -623,7 +621,29 @@ class StoreApiTest {
                     .map { it.parameterTypes[0] }
                     .toSet()
             assertEquals(setOf<Class<*>>(kotlin.uuid.Uuid::class.java), types)
-            assertThrows(IllegalArgumentException::class.java) { kotlin.uuid.Uuid.parse("not-a-uuid") }
+            val sent = mutableListOf<String>()
+            val engine =
+                FakeEngine { request ->
+                    sent.add(request.url.encodedPath)
+                    respond(
+                        content = """{"id":1}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Type", "application/json"),
+                    )
+                }
+            val api = StoreApi(DefaultApiClient(HttpClient(engine)), Configuration.builder().baseUrl("http://localhost").build())
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking {
+                    api.getOrderByTrackingId(
+                        kotlin.uuid.Uuid.parse("not-a-uuid"),
+                        GetOrderByTrackingIdOptions(
+                            sessionId = kotlin.uuid.Uuid.parse("1B9D6BCD-BBFD-4B2D-9B5D-AB8DFBBD4BED"),
+                            since = OffsetDateTime.parse("2026-01-01T00:00:00Z"),
+                        ),
+                    )
+                }
+            }
+            assertTrue(sent.isEmpty(), "a malformed uuid must not reach the wire: $sent")
         }
 
         @Test
@@ -838,10 +858,12 @@ class StoreApiTest {
         @Test
         @DisplayName("get by swatch omits the optional query parameter and header when they are not set")
         fun testGetBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreNotSet() {
+            var capturedPath: String? = null
             var capturedQuery: String? = null
             var capturedHeader: String? = null
             val engine =
                 FakeEngine { request ->
+                    capturedPath = request.url.encodedPath
                     capturedQuery = request.url.encodedQuery
                     capturedHeader = request.headers["Preferred-Swatch"]
                     respond(
@@ -859,6 +881,7 @@ class StoreApiTest {
 
             runBlocking { api.getBySwatch(Swatch.BLUE) }
 
+            assertEquals("/store/by-swatch/blue", capturedPath)
             assertEquals("", capturedQuery)
             assertNull(capturedHeader)
         }

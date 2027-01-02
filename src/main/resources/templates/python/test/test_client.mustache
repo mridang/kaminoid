@@ -368,9 +368,14 @@ class TestClientClose:
 
     def test_closing_a_client_releases_its_transport_at_once(self) -> None:
         pool = _SlowPool()
+        client = _owning(pool)
 
-        _owning(pool).close()
+        client.close()
 
+        assert pool.clears == 1
+        with pytest.raises(RuntimeError, match='ApiClient has been closed'):
+            client._api_client.send_request('GET', '{{{basePathLiteral}}}/x', {}, None)
+        assert pool.requests == 0
         assert pool.clears == 1
 
     async def test_closing_a_client_a_second_time_raises_no_error_and_releases_nothing_further(self) -> None:
@@ -416,9 +421,14 @@ class TestClientClose:
     def test_leaving_the_scoped_disposal_construct_closes_the_client_and_its_transport(self) -> None:
         pool = _SlowPool()
 
-        with _owning(pool):
+        client = _owning(pool)
+        with client:
             assert pool.clears == 0
 
+        assert pool.clears == 1
+        with pytest.raises(RuntimeError, match='ApiClient has been closed'):
+            client._api_client.send_request('GET', '{{{basePathLiteral}}}/x', {}, None)
+        assert pool.requests == 0
         assert pool.clears == 1
 
 
@@ -506,10 +516,25 @@ class TestClientPoolManager:
 
 class TestCallerTransportWithoutClose:
     def test_a_caller_transport_with_no_close_operation_is_valid_and_closing_repeatedly_succeeds(self) -> None:
-        client = DefaultApiClient(pool_manager=object())
+        class _SendOnlyPool:
+            def __init__(self) -> None:
+                self.sent = 0
+                self.headers: Dict[str, str] = {}
+
+            def request(self, method: str, url: str, body: Any = None, fields: Any = None, headers: Optional[Mapping[str, str]] = None, json: Any = None, **kwargs: Any) -> Any:
+                self.sent += 1
+                return _Reply()
+
+        pool = _SendOnlyPool()
+        client = DefaultApiClient(pool_manager=pool)
+
+        response = client.send_request('GET', '{{{basePathLiteral}}}/x', {}, None)
 
         client.close()
         client.close()
+
+        assert response.status_code == 200
+        assert pool.sent == 1
 
 
 class _FakeGroup:
@@ -546,7 +571,8 @@ class TestMocking:
 {{#pySdk.groups}}
         {{clientPropertyName}}_group: {{apiInterfaceName}} = client.{{clientPropertyName}}
         {{clientPropertyName}}_listed = _public_names({{apiInterfaceName}})
-        assert {{clientPropertyName}}_group is client.{{clientPropertyName}}
+        assert isinstance({{clientPropertyName}}_group, {{classname}})
+        assert set({{clientPropertyName}}_listed) <= set(_public_names({{classname}}))
 {{#pyOperations}}
 {{#pyStreamOnly}}
         assert '{{vendorExtensions.op.streamMethodName}}' in {{clientPropertyName}}_listed
@@ -611,6 +637,7 @@ class TestClientCloseState:
         client.close()
 
         client.close()
+        assert client._closed is True
 
 
 
@@ -964,6 +991,8 @@ class TestRequest:
         await client.request('GET', base.url.replace('://', '://user@') + '/hidden')
 
         assert [sent['headers'].get('x-probe') for sent in other.requests] == ['1']
+        for sent in other.requests:
+            assert 'authorization' not in sent['headers']
         for sent in [*other.requests, *base.requests]:
             assert sent['headers'].get('authorization') != 'Bearer test-token'
 

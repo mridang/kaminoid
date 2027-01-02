@@ -325,6 +325,7 @@ public class BaseApiTest {
     /** Answers each request with the next scripted status and keeps a copy of what it was sent. */
     static class ScriptedApiClient implements ApiClient {
         final java.util.List<Map<String, String>> sentHeaders = new java.util.ArrayList<>();
+        final java.util.List<String> sentBodies = new java.util.ArrayList<>();
         private final int[] statuses;
 
         ScriptedApiClient(int... statuses) {
@@ -336,6 +337,7 @@ public class BaseApiTest {
                 String method, String url, Map<String, String> headers, @Nullable Object body) {
             int index = Math.min(sentHeaders.size(), statuses.length - 1);
             sentHeaders.add(new HashMap<>(headers));
+            sentBodies.add(String.valueOf(body));
             return new ApiHttpResponse(
                     statuses[index], "{}", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
         }
@@ -702,6 +704,7 @@ public class BaseApiTest {
                             Map.of("avatar", BodySource.once(new java.io.ByteArrayInputStream(new byte[] {1}))),
                             "multipart/form-data"));
             assertEquals(1, client.sentHeaders.size());
+            assertEquals(0, auth.invalidations, "the cached token is kept when the request is not replayed");
         }
 
         @Test
@@ -2082,8 +2085,15 @@ public class BaseApiTest {
         @Test
         @DisplayName("the raw body is a string and never null even for an empty body")
         void theRawBodyIsAStringAndNeverNullEvenForAnEmptyBody() throws ApiException {
+            var client = new CapturingApiClient() {
+                @Override
+                public ApiHttpResponse sendRequest(
+                        String method, String url, Map<String, String> headers, @Nullable Object body) {
+                    return new ApiHttpResponse(204, "", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
+                }
+            };
             {{invokerPackage}}.ApiResult<JsonNode> result =
-                    api().callForResult(
+                    new TestableApi(client, "http://localhost").callForResult(
                             "GET",
                             "/test/echo",
                             new HashMap<>(),
@@ -2093,10 +2103,11 @@ public class BaseApiTest {
                             "application/json",
                             JSON_NODE_TYPE,
                             null);
+            assertEquals(204, result.statusCode());
             // rawBody is part of the public ApiResult contract and is sourced
             // from the always-present ApiHttpResponse.body() — it must never be
             // null (empty string for a no-body response).
-            assertNotNull(result.rawBody());
+            assertEquals("", result.rawBody());
         }
 
         @Test
@@ -2815,11 +2826,13 @@ public class BaseApiTest {
             var auth =
                     new TestAuthenticator(
                             Map.of(), Map.of(), Map.of("session", "a;b"));
+            var client = new FixedApiClient(200, "{}", JSON);
             IllegalArgumentException error =
                     assertThrowsExactly(
                             IllegalArgumentException.class,
                             () ->
-                                    api().call(
+                                    new TestableApi(client, new Configuration("http://localhost", Map.of()))
+                                            .call(
                                             "GET",
                                             "/test/echo",
                                             new HashMap<>(),
@@ -2832,6 +2845,8 @@ public class BaseApiTest {
             String message = error.getMessage();
             assertNotNull(message);
             assertTrue(message.contains("RFC 6265"), message);
+            assertTrue(message.contains("session"), message);
+            assertEquals(0, client.sentHeaders.size());
         }
 
         @Test
@@ -3989,17 +4004,15 @@ public class BaseApiTest {
             var client = new CapturingApiClient();
             var config = new Configuration("http://localhost", Map.of("Accept", "application/xml"));
             var testApi = new TestableApi(client, config);
-            Map<String, String> headerParams = new HashMap<>();
-            headerParams.put("Accept", "text/plain");
             testApi.call(
                     "GET", "/test/echo",
-                    new HashMap<>(), headerParams,
+                    new HashMap<>(), new HashMap<>(),
                     null,
-                    new String[] {"application/json"},
+                    new String[] {"application/json", "text/plain"},
                     "application/json",
                     null, null);
-            assertEquals("text/plain", client.capturedHeaders.get("Accept"),
-                    "an explicit Accept header parameter must beat the config default and the negotiated Accept");
+            assertEquals("application/xml", client.capturedHeaders.get("Accept"),
+                    "the configured Accept must replace the whole negotiated list");
         }
 
         @Test
@@ -4281,14 +4294,26 @@ public class BaseApiTest {
         @DisplayName("a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text")
         void responseBodyWithADeclaredIso88591CharsetIsDecodedToUtf8Text() throws Exception {
             // 0xE9 is "é" in ISO-8859-1 (would be invalid as UTF-8)
-            byte[] bytes = new byte[] {(byte) 0xE9};
-            String latin1 = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
-            assertEquals("é", latin1);
-            // Verify the parseCharset logic round-trips through Charset.forName
-            java.nio.charset.Charset cs = java.nio.charset.Charset.forName("ISO-8859-1");
-            String decoded = new String(bytes, cs);
-            assertEquals("é", decoded,
-                    "ISO-8859-1 charset must decode 0xE9 as é");
+            byte[] latin1 = new byte[] {0x63, 0x61, 0x66, (byte) 0xE9};
+            var server = com.sun.net.httpserver.HttpServer.create(
+                    new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+            server.createContext("/charset", exchange -> {
+                exchange.getResponseHeaders().add("Content-Type", "text/plain; charset=ISO-8859-1");
+                exchange.sendResponseHeaders(200, latin1.length);
+                try (var out = exchange.getResponseBody()) {
+                    out.write(latin1);
+                }
+            });
+            server.start();
+            try {
+                String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/charset";
+                ApiHttpResponse response = new DefaultApiClient().sendRequest("GET", url, Map.of(), null);
+                assertEquals(200, response.statusCode());
+                assertEquals("café", response.body(),
+                        "the declared ISO-8859-1 body must decode to UTF-8 text");
+            } finally {
+                server.stop(0);
+            }
         }
 
     }
@@ -4468,12 +4493,15 @@ public class BaseApiTest {
         @Test
         @DisplayName("a call with no scheme credential falls back to the client level authenticator")
         void callWithNoSchemeCredentialFallsBackToTheClientLevelAuthenticator() {
-            assertEquals("application/octet-stream",
-                    DefaultApiClient.guessMimeTypeFromName(null));
-            assertEquals("application/octet-stream",
-                    DefaultApiClient.guessMimeTypeFromName(""));
-            assertEquals("application/octet-stream",
-                    DefaultApiClient.guessMimeTypeFromName("no-extension-here"));
+            CapturingApiClient client = new CapturingApiClient();
+            TestAuthenticator clientAuth =
+                    new TestAuthenticator(Map.of("X-Client-Auth", "client-level"), Map.of(), Map.of());
+            TestableApi api = new TestableApi(client, "http://localhost", clientAuth);
+
+            api.call("GET", "/test/echo", new HashMap<>(), new HashMap<>(), null,
+                    new String[] {"application/json"}, "application/json", null, null);
+
+            assertEquals("client-level", client.capturedHeaders.get("X-Client-Auth"));
         }
     }
 
@@ -4510,6 +4538,19 @@ public class BaseApiTest {
                 .firstHeld("first", "second"));
         assertSame(first, new TestableApi(new CapturingApiClient(), config,
                 Map.of("first", first, "second", second)).firstHeld("first", "second"));
+
+        Map<String, String> sentHeaders = new java.util.HashMap<>();
+        ApiClient capturing = (method, url, headers, body) -> {
+            sentHeaders.putAll(headers);
+            return new ApiHttpResponse(200, "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}",
+                    ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", List.of("application/json"))));
+        };
+        PetApi api = new PetApi(capturing, config, null,
+                Map.of("apiKeyHeader", new {{invokerPackage}}.auth.ApiKeyHeaderAuthenticator("http://localhost", "key-token"),
+                        "petStoreBearer", new BearerAuthenticator("http://localhost", "bearer-token")));
+        api.addPet({{modelPackage}}.Pet.builder().name("x").photoUrls(java.util.Set.of()).build());
+        assertEquals("key-token", sentHeaders.get("X-API-Key"));
+        assertFalse(sentHeaders.containsKey("Authorization"));
     }
 
     // ── Null body Content-Type tests (Gap 11) ──
@@ -4571,8 +4612,8 @@ public class BaseApiTest {
                     new String[] {"application/json"},
                     "application/json",
                     null, null);
-            assertTrue(client.capturedHeaders.containsKey("Content-Type"),
-                    "Content-Type must be sent when body is {}");
+            assertEquals("application/json", client.capturedHeaders.get("Content-Type"),
+                    "Content-Type must be application/json when body is {}");
             assertNotNull(client.capturedBody);
             assertEquals("{}", client.capturedBody.toString());
         }
@@ -5473,6 +5514,7 @@ public class BaseApiTest {
             try (var server = new ScriptedServer(Map.of(), 503, 200)) {
                 put(compressing().build(), server.url, body);
                 assertEquals(List.of("gzip", "gzip"), server.received("Content-Encoding"));
+                assertEquals(List.of("application/json", "application/json"), server.received("Content-Type"));
                 assertEquals(plain, gunzip(server.bodies.get(0)));
                 assertArrayEquals(server.bodies.get(0), server.bodies.get(1));
                 assertTrue(server.bodies.get(0).length < plain.length(), "the body is shorter");
@@ -5923,19 +5965,24 @@ public class BaseApiTest {
         void anErrorThrownByStartReachesTheCallerUnchangedWithNothingSent() {
             var failure = new IllegalStateException("refused by the hook");
             var client = new FixedApiClient(200, "{}", JSON);
+            var starts = new java.util.concurrent.atomic.AtomicInteger();
             CallHook hook = (info, headers) -> {
+                starts.incrementAndGet();
                 throw failure;
             };
             var caught = assertThrows(IllegalStateException.class, () -> hookedCall(client, hook, "http://localhost", "/items/7", new HashMap<>()));
 
             assertSame(failure, caught);
+            assertEquals(1, starts.get());
             assertTrue(client.sentHeaders.isEmpty());
         }
 
         @Test
         @DisplayName("an error thrown by finish is swallowed and the caller still gets its own result or error")
         void anErrorThrownByFinishIsSwallowedAndTheCallerStillGetsItsOwnResultOrError() {
+            var finishes = new java.util.concurrent.atomic.AtomicInteger();
             CallHook hook = (info, headers) -> outcome -> {
+                finishes.incrementAndGet();
                 throw new IllegalStateException("observer broke");
             };
             var ok = hookedCall(new FixedApiClient(200, "{}", JSON), hook, "http://localhost", "/items/7", new HashMap<>());
@@ -5944,6 +5991,7 @@ public class BaseApiTest {
             assertThrows(
                     NotFoundException.class,
                     () -> hookedCall(new FixedApiClient(404, "{}", JSON), hook, "http://localhost", "/items/7", new HashMap<>()));
+            assertEquals(2, finishes.get());
         }
 
         @Test
@@ -6153,6 +6201,14 @@ public class BaseApiTest {
             // Response shape is irrelevant; only the outbound headers are asserted.
         }
         assertEquals("scheme-cred", client.capturedHeaders.get("X-Credential"));
+        var defaultClient = new CapturingApiClient();
+        var plain = new TestableApi(defaultClient, config, fallback);
+        try {
+            plain.hooked("GET", "/test/echo", "/test/echo", Map.of(), null, null);
+        } catch (Exception ignored) {
+            // Response shape is irrelevant; only the outbound headers are asserted.
+        }
+        assertEquals("default-cred", defaultClient.capturedHeaders.get("X-Credential"));
     }
 
     @Test
@@ -6270,15 +6326,14 @@ public class BaseApiTest {
     @DisplayName("a credential is sent with the security scheme the operation declares such as an API key header")
     void credentialIsSentWithTheSecuritySchemeTheOperationDeclaresSuchAsAnApiKeyHeader() throws ApiException {
         var client = new CapturingApiClient();
-        Authenticator clientAuth =
-                new TestAuthenticator(Map.of("Authorization", "Bearer client-token"), Map.of(), Map.of());
         Authenticator schemeAuth =
-                new TestAuthenticator(Map.of("Authorization", "Bearer scheme-token"), Map.of(), Map.of());
-        var testApi = new TestableApi(client, "http://localhost", clientAuth);
+                new TestAuthenticator(Map.of("X-Api-Key", "key-1"), Map.of(), Map.of());
+        var testApi = new TestableApi(client, "http://localhost", null);
         testApi.call(
                 "GET", "/x", new HashMap<>(), new HashMap<>(), null,
                 new String[] {"application/json"}, "application/json", null, schemeAuth);
-        assertEquals("Bearer scheme-token", client.capturedHeaders.get("Authorization"));
+        assertEquals("key-1", client.capturedHeaders.get("X-Api-Key"));
+        assertNull(client.capturedHeaders.get("Authorization"));
     }
 
     @Test
@@ -6354,8 +6409,8 @@ public class BaseApiTest {
         new TestableApi(client, "http://localhost").call(
                 "POST", "/test/echo", new HashMap<>(), new HashMap<>(), Map.of("reminder", reminder),
                 new String[] {"application/json"}, "application/x-www-form-urlencoded", null, null);
-        assertTrue(client.capturedBody.toString().contains("reminder=2024-01-15T10%3A30%3A00"),
-                client.capturedBody.toString());
+        assertEquals("reminder=2024-01-15T10%3A30%3A00.000%2B00%3A00", client.capturedBody.toString());
+        assertFalse(client.capturedBody.toString().contains("%20"), client.capturedBody.toString());
     }
 
     @Test
@@ -6564,6 +6619,9 @@ public class BaseApiTest {
             api.submitAllowance(valid().label("a").count(0).build());
             assertFalse(Configuration.defaultConfiguration().isValidateConstraints());
             assertEquals(1, client.sentHeaders.size());
+            String sent = client.sentBodies.get(0);
+            assertTrue(sent.contains("\"label\":\"a\""), "body: " + sent);
+            assertTrue(sent.contains("\"count\":0"), "body: " + sent);
         }
 
         static Stream<Arguments> violations() {
@@ -6620,6 +6678,13 @@ public class BaseApiTest {
                     {{modelPackage}}.AllowanceTier.builder().level(1).name("😀😀😀").build();
             storeApi(client, true).submitAllowance(valid().tier(astral).build());
             assertEquals(1, client.sentHeaders.size());
+            ScriptedApiClient refused = new ScriptedApiClient(204);
+            {{modelPackage}}.AllowanceTier tooLong =
+                    {{modelPackage}}.AllowanceTier.builder().level(1).name("😀😀😀😀").build();
+            IllegalArgumentException err = assertThrowsExactly(IllegalArgumentException.class,
+                    () -> storeApi(refused, true).submitAllowance(valid().tier(tooLong).build()));
+            assertEquals("Invalid request body: tier.name must be at most 3 characters long", err.getMessage());
+            assertEquals(0, refused.sentHeaders.size());
         }
 
         @Test
@@ -6700,6 +6765,7 @@ public class BaseApiTest {
             assertEquals(
                     "Invalid request body: tier.serial must be less than or equal to 18014398509481983",
                     refused.getMessage());
+            assertEquals(1, client.sentHeaders.size());
         }
 
         @Test
@@ -6720,6 +6786,11 @@ public class BaseApiTest {
             ScriptedApiClient client = new ScriptedApiClient(204);
             storeApi(client, true)
                     .submitAllowance(valid().label("abc").build());
+            IllegalArgumentException labelRefused = assertThrowsExactly(
+                    IllegalArgumentException.class,
+                    () -> storeApi(client, true).submitAllowance(valid().label("abc\n").build()));
+            assertEquals("Invalid request body: label must match the pattern ^[a-z]+$", labelRefused.getMessage());
+            assertEquals(1, client.sentHeaders.size());
             IllegalArgumentException refused =
                     assertThrowsExactly(
                             IllegalArgumentException.class,

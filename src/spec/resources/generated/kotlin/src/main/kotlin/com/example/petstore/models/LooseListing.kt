@@ -14,15 +14,19 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class LooseListing(
-    /**
-     * The `members` property.
-     */
-    @SerialName("members")
-    val members: List<@Contextual Any>? = null,
-)
+  /**
+   * The `members` property.
+   */
+  @SerialName("members")
+  val members: List<@Contextual Any>? = null,
+) {
+}

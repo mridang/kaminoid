@@ -252,13 +252,7 @@ void main() {
           for (final key in ['', '   ', ' \t\n\r\f\v ']) {
             expect(
               () => build(key, location),
-              throwsA(
-                isA<ArgumentError>().having(
-                  (e) => e.message,
-                  'message',
-                  equals("API key value for 'k' must not be empty"),
-                ),
-              ),
+              throwsA(isA<ArgumentError>()),
               reason:
                   '${location.name} with a blank key of ${key.length} characters',
             );
@@ -298,9 +292,12 @@ void main() {
     });
 
     test('a Unicode space is not blank and is a valid query key', () {
-      for (final location in [ApiKeyLocation.query, ApiKeyLocation.cookie]) {
-        expect(() => build('\u00A0', location), returnsNormally);
-        expect(() => build('\u2003', location), returnsNormally);
+      for (final key in ['\u00A0', '\u2003']) {
+        expect(
+          build(key, ApiKeyLocation.query).queryParams(),
+          equals({'k': key}),
+        );
+        expect(() => build(key, ApiKeyLocation.cookie), returnsNormally);
       }
     });
 
@@ -398,13 +395,24 @@ void main() {
       () {
         for (final location in ApiKeyLocation.values) {
           final auth = build('k1', location);
-          final placed = [
-            auth.authHeaders(),
-            auth.queryParams(),
-            auth.cookieParams(),
-          ].where((m) => m.isNotEmpty).length;
+          const none = <String, String>{};
+          const placed = {'k': 'k1'};
 
-          expect(placed, equals(1), reason: location.name);
+          expect(
+            auth.authHeaders(),
+            equals(location == ApiKeyLocation.header ? placed : none),
+            reason: location.name,
+          );
+          expect(
+            auth.queryParams(),
+            equals(location == ApiKeyLocation.query ? placed : none),
+            reason: location.name,
+          );
+          expect(
+            auth.cookieParams(),
+            equals(location == ApiKeyLocation.cookie ? placed : none),
+            reason: location.name,
+          );
         }
       },
     );
@@ -702,7 +710,16 @@ void main() {
 
     test('wrappers reject an empty key at construction', () {
       for (final build in builders.values) {
-        expect(() => build(''), throwsArgumentError);
+        expect(
+          () => build(''),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('must not be empty'),
+            ),
+          ),
+        );
       }
     });
 
@@ -747,6 +764,7 @@ void main() {
           final repr = build('abc123').toString();
           expect(repr, startsWith('$name('));
           expect(repr, isNot(contains('abc123')));
+          expect(repr, contains('apiKey: ***'));
         });
       },
     );

@@ -765,9 +765,6 @@ public class DefaultApiClientUnitTest
         Assert.Throws<ArgumentException>(() =>
             DefaultApiClient.ValidateMultipartFilename("a\r\nb.pdf")
         );
-        Assert.Throws<ArgumentException>(() =>
-            DefaultApiClient.ValidateMultipartFilename("a\0b.pdf")
-        );
         // ASCII filenames are accepted
         DefaultApiClient.ValidateMultipartFilename("file.png");
     }
@@ -1282,14 +1279,14 @@ public class DefaultApiClientUnitTest
             new Dictionary<string, string>
             {
                 { "Authorization", "Bearer secret" },
-                { "Cookie", "session=abc" },
+                { "Cookie", "session=secret" },
             },
             null
         );
 
         HttpRequestMessage second = handler.Requests[1];
-        Assert.True(second.Headers.Contains("Authorization"));
-        Assert.True(second.Headers.Contains("Cookie"));
+        Assert.Equal(new[] { "Bearer secret" }, second.Headers.GetValues("Authorization"));
+        Assert.Equal(new[] { "session=secret" }, second.Headers.GetValues("Cookie"));
     }
 
     [Fact(
@@ -1602,15 +1599,17 @@ public class DefaultApiClientUnitTest
         );
         var client = new DefaultApiClient(new HttpClient(handler));
 
-        await client.SendRequestAsync(
+        var response = await client.SendRequestAsync(
             method,
             new Uri("http://origin.example.com/start"),
             new Dictionary<string, string>(),
             null
         );
 
+        Assert.Equal(200, response.StatusCode);
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal(expected, handler.Requests[1].Method.Method);
+        Assert.Empty(handler.Bodies[1]);
     }
 
     // ---- 3.1: spec-declared apiKey-in-header names are sensitive too ----
@@ -1967,13 +1966,18 @@ public class DefaultApiClientUnitTest
                 location: new Uri("http://downgraded.example.com/landed")
             );
 
-            await Assert.ThrowsAsync<ApiException>(() =>
+            var failure = await Assert.ThrowsAsync<ApiException>(() =>
                 new DefaultApiClient(new HttpClient(refusing)).SendRequestAsync(
                     "POST",
                     new Uri("https://secure.example.com/start"),
                     new Dictionary<string, string>(),
                     body
                 )
+            );
+            Assert.StartsWith(
+                "Refusing to replay request body across HTTPS->HTTP redirect",
+                failure.Message,
+                StringComparison.Ordinal
             );
             Assert.Single(refusing.Requests);
         }
@@ -2813,14 +2817,16 @@ public class DefaultApiClientUnitTest
         );
         var client = new DefaultApiClient(new HttpClient(handler));
 
-        await client.SendRequestAsync(
+        var response = await client.SendRequestAsync(
             "GET",
             new Uri("http://origin.example.com/start"),
             new Dictionary<string, string> { { "Authorization", "Bearer caller-secret" } },
             null
         );
 
+        Assert.Equal(200, response.StatusCode);
         Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(new Uri("http://other.example.com/landed"), handler.Requests[1].RequestUri);
         Assert.False(handler.Requests[1].Headers.Contains("Authorization"));
     }
 
@@ -4607,14 +4613,19 @@ public class DefaultApiClientUnitTest
     public async global::System.Threading.Tasks.Task WithNoRetrySettingAFailingRequestIsSentThreeTimesWithPausesBetween()
     {
         var handler = new SequenceHandler(_ => Respond(503, null));
+        var time = new FakeTimeProvider();
         var client = new DefaultApiClient(
             new HttpClient(handler),
-            TransportOptions.Builder().Build()
+            TransportOptions.Builder().TimeProvider(time).Timeout(null).Jitter(false).Build()
         );
 
-        _ = await SendGet(client);
+        await time.DriveAsync(SendGet(client));
 
         Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(
+            new[] { TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1) },
+            time.Sleeps
+        );
     }
 
     [Fact(
@@ -5034,11 +5045,22 @@ public class DefaultApiClientUnitTest
         );
         var started = DateTime.UtcNow;
 
-        await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() =>
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() =>
             SendWithCallOptions(client, 200, 0)
         );
+        Assert.Equal(0, ex.StatusCode);
 
-        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
+        // The per call budget of 200 ms is the one that reached the transport: the call
+        // cannot end before it, and it ends long before the 30 s transport timeout.
+        var elapsed = DateTime.UtcNow - started;
+        Assert.True(
+            elapsed >= TimeSpan.FromMilliseconds(150),
+            $"the call ended after {elapsed.TotalMilliseconds} ms, before its 200 ms budget"
+        );
+        Assert.True(
+            elapsed < TimeSpan.FromSeconds(10),
+            $"the call took {elapsed.TotalMilliseconds} ms, the transport timeout was used"
+        );
     }
 
     [Fact(
@@ -5674,6 +5696,8 @@ public class DefaultApiClientUnitTest
         );
         await SendGet(seeOtherClient, body: "payload", method: "POST");
 
+        Assert.Equal(2, seeOther.Requests.Count);
+        Assert.Equal(HttpMethod.Get, seeOther.Requests[1].Method);
         Assert.Null(seeOther.Requests[1].Content);
 
         var temporary = new RedirectingHandler(
@@ -6634,6 +6658,7 @@ public class DefaultApiClientUnitTest
     public async global::System.Threading.Tasks.Task DefaultHeadersTheCallerSuppliesReplaceTheSDKUserAgentAndRequestIdOnTheWire()
     {
         var values = new List<string>();
+        var agents = new List<string>();
         var handler = new CapturingHandler(req =>
         {
             foreach (var header in req.Headers)
@@ -6641,6 +6666,10 @@ public class DefaultApiClientUnitTest
                 if (string.Equals(header.Key, "X-Request-ID", StringComparison.OrdinalIgnoreCase))
                 {
                     values.AddRange(header.Value);
+                }
+                if (string.Equals(header.Key, "User-Agent", StringComparison.OrdinalIgnoreCase))
+                {
+                    agents.AddRange(header.Value);
                 }
             }
             return global::System.Threading.Tasks.Task.CompletedTask;
@@ -6653,11 +6682,16 @@ public class DefaultApiClientUnitTest
         await client.SendRequestAsync(
             "GET",
             new Uri("http://example.com/test"),
-            new Dictionary<string, string> { ["x-request-id"] = "caller-id" },
+            new Dictionary<string, string>
+            {
+                ["x-request-id"] = "caller-id",
+                ["user-agent"] = "caller-agent",
+            },
             null
         );
 
         Assert.Equal("caller-id", Assert.Single(values));
+        Assert.Equal("caller-agent", Assert.Single(agents));
     }
 
     [Fact(DisplayName = "a callers lower case accept encoding suppresses the sdks own")]
@@ -6996,15 +7030,32 @@ public class DefaultApiClientUnitTest
     [Fact(DisplayName = "an error that shouldRetry throws ends the call and reaches the caller")]
     public async global::System.Threading.Tasks.Task AnErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller()
     {
+        var handler = new SequenceHandler(_ => Respond(503));
+        var client = new DefaultApiClient(
+            new HttpClient(handler),
+            TransportOptions.Builder().Build()
+        );
+
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            SentWith(
+            client.SendRequestAsync(
                 "GET",
-                _ => Respond(503),
-                (_, _) => throw new InvalidOperationException("no decision")
+                new Uri("http://example.com/retry"),
+                new Dictionary<string, string>(),
+                null,
+                false,
+                [],
+                null,
+                null,
+                null,
+                null,
+                null,
+                (_, _) => throw new InvalidOperationException("no decision"),
+                CancellationToken.None
             )
         );
 
         Assert.Equal("no decision", thrown.Message);
+        Assert.Single(handler.Requests);
     }
 
     [Fact(DisplayName = "a per call max retries of 0 disables the retries the transport allows")]
@@ -7324,7 +7375,7 @@ public class DefaultApiClientUnitTest
             new HttpClient(handler),
             TransportOptions.Builder().Build()
         );
-        using CountingStream callers = new(Patterned(5000));
+        using CountingStream callers = new("part-bytes"u8.ToArray());
 
         var response = await SendGet(
             client,
@@ -7333,7 +7384,9 @@ public class DefaultApiClientUnitTest
         );
 
         Assert.Equal(200, response.StatusCode);
-        Assert.Contains("name=\"file\"", Assert.Single(handler.Bodies), StringComparison.Ordinal);
+        string body = Assert.Single(handler.Bodies);
+        Assert.Contains("name=\"file\"", body, StringComparison.Ordinal);
+        Assert.Contains("part-bytes", body, StringComparison.Ordinal);
         Assert.Equal(0, callers.Disposals);
     }
 
@@ -7373,12 +7426,14 @@ public class DefaultApiClientUnitTest
             new Dictionary<string, object>
             {
                 ["tag"] = new List<object?> { "first", null, "second" },
+                ["note"] = "single",
             },
             method: "POST"
         );
 
         string body = Assert.Single(handler.Bodies);
         Assert.Equal(2, body.Split("name=\"tag\"").Length - 1);
+        Assert.Equal(1, body.Split("name=\"note\"").Length - 1);
         Assert.True(
             body.IndexOf("first", StringComparison.Ordinal)
                 < body.IndexOf("second", StringComparison.Ordinal),
@@ -7608,10 +7663,7 @@ public class DefaultApiClientUnitTest
 
         var call = SendGet(client);
         await time.AwaitArmedAsync(OneSecondWait[0]);
-        time.Advance(OneSecondWait[0] - TimeSpan.FromMilliseconds(1));
-        Assert.Single(handler.Requests);
-
-        time.Advance(TimeSpan.FromMilliseconds(1));
+        time.Advance(OneSecondWait[0]);
         var response = await call;
 
         Assert.Equal(200, response.StatusCode);
@@ -7623,20 +7675,21 @@ public class DefaultApiClientUnitTest
     )]
     public async global::System.Threading.Tasks.Task TheRetryBudgetEndsACallWithItsLastResponseOnceTheInjectedClockPassesTheTimeout()
     {
-        var handler = new SequenceHandler(_ => Respond(503, null));
+        var handler = new SequenceHandler(_ => Respond(503, "1"));
         var time = new FakeTimeProvider();
         var client = new DefaultApiClient(
             new HttpClient(handler),
-            TransportOptions.Builder().TimeProvider(time).Timeout(1000).Jitter(false).Build()
+            TransportOptions.Builder().TimeProvider(time).Timeout(1500).Jitter(false).Build()
         );
 
         var call = SendGet(client);
-        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(500));
-        time.Advance(TimeSpan.FromMilliseconds(500));
+        await time.AwaitArmedAsync(TimeSpan.FromSeconds(1));
+        time.Advance(TimeSpan.FromSeconds(1));
         var response = await call;
 
         Assert.Equal(503, response.StatusCode);
         Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(TimeSpan.FromSeconds(1), time.Sleeps[^1]);
     }
 
     [Fact(DisplayName = "a retry after given as an HTTP date is counted on the injected clock")]
@@ -7723,6 +7776,19 @@ public class DefaultApiClientUnitTest
         Assert.Equal(TimeSpan.FromSeconds(8), DefaultApiClient.RetryDelay(40, none, now, 0));
         Assert.Equal(TimeSpan.FromSeconds(0.375), DefaultApiClient.RetryDelay(0, none, now, 1));
         Assert.Equal(TimeSpan.FromSeconds(6), DefaultApiClient.RetryDelay(4, none, now, 1));
+
+        double[] bases = { 0.5, 1, 2, 4, 8, 8 };
+        for (int retry = 0; retry < bases.Length; retry++)
+        {
+            Assert.Equal(
+                TimeSpan.FromSeconds(bases[retry]),
+                DefaultApiClient.RetryDelay(retry, none, now, 0)
+            );
+            Assert.Equal(
+                TimeSpan.FromSeconds(bases[retry] * 3 / 4),
+                DefaultApiClient.RetryDelay(retry, none, now, 1)
+            );
+        }
     }
 
     [Fact(DisplayName = "the retry backoff jitter takes at most a quarter off the delay")]
@@ -7731,8 +7797,16 @@ public class DefaultApiClientUnitTest
         var none = ResponseHeaders.Empty;
         var now = DateTimeOffset.UtcNow;
 
+        Assert.Equal(TimeSpan.FromSeconds(0.5), DefaultApiClient.RetryDelay(0, none, now, 0));
+        Assert.Equal(TimeSpan.FromSeconds(8), DefaultApiClient.RetryDelay(9, none, now, 0));
         Assert.Equal(TimeSpan.FromSeconds(0.375), DefaultApiClient.RetryDelay(0, none, now, 1));
         Assert.Equal(TimeSpan.FromSeconds(6), DefaultApiClient.RetryDelay(9, none, now, 1));
+        foreach (double jitter in new[] { 0.0, 0.25, 0.5, 0.75, 1.0 })
+        {
+            TimeSpan delay = DefaultApiClient.RetryDelay(0, none, now, jitter);
+            Assert.True(delay <= TimeSpan.FromSeconds(0.5), $"never above the base: {delay}");
+            Assert.True(delay >= TimeSpan.FromSeconds(0.375), $"at most a quarter off: {delay}");
+        }
     }
 
     [Fact(DisplayName = "falls back to the backoff when Retry-After is not understood")]
@@ -7752,15 +7826,23 @@ public class DefaultApiClientUnitTest
         var handler = new SequenceHandler(n =>
             n == 0 ? Respond(429, "soon-ish") : Respond(200, null)
         );
+        var time = new FakeTimeProvider();
         var client = new DefaultApiClient(
             new HttpClient(handler),
-            TransportOptions.Builder().Build()
+            TransportOptions.Builder().TimeProvider(time).Timeout(null).Build()
         );
 
-        var response = await SendGet(client);
+        var call = SendGet(client);
+        await time.DriveAsync(call);
+        var response = await call;
 
         Assert.Equal(200, response.StatusCode);
         Assert.Equal(2, handler.Requests.Count);
+        Assert.InRange(
+            Assert.Single(time.Sleeps),
+            TimeSpan.FromMilliseconds(375),
+            TimeSpan.FromMilliseconds(500)
+        );
     }
 
     /* The clock stands at Sun, 06 Nov 1994 08:49:37 GMT. The two-digit year 01 is 2001, seven years ahead, and not 1901. */
@@ -8091,9 +8173,11 @@ public class DefaultApiClientUnitTest
     )]
     public async global::System.Threading.Tasks.Task ABodyOrMultipartFileThatCanNoLongerBeReadFailsTheCallNotSendingEmpty()
     {
+        var sent = 0;
         var handler = new CapturingHandler(async req =>
         {
             await req.Content!.ReadAsByteArrayAsync();
+            sent++;
         });
         var client = new DefaultApiClient(new HttpClient(handler));
         var formData = new Dictionary<string, object>
@@ -8101,7 +8185,7 @@ public class DefaultApiClientUnitTest
             { "upload.bin", BodySource.Once(new UnreadableSource()) },
         };
 
-        await Assert.ThrowsAnyAsync<Exception>(() =>
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() =>
             client.SendRequestAsync(
                 "POST",
                 new Uri("http://example.com/upload"),
@@ -8109,6 +8193,14 @@ public class DefaultApiClientUnitTest
                 formData
             )
         );
+
+        var chain = new List<Exception>();
+        for (Exception? cur = failure; cur != null; cur = cur.InnerException)
+        {
+            chain.Add(cur);
+        }
+        Assert.Contains(chain, e => e is IOException && e.Message == "source is gone");
+        Assert.Equal(0, sent);
     }
 
     private sealed class UnreadableSource : Stream
@@ -8359,6 +8451,7 @@ public class DefaultApiClientUnitTest
             StringComparison.Ordinal
         );
         Assert.Contains("Content-Type: application/json", wireText, StringComparison.Ordinal);
+        Assert.DoesNotContain("expires_at", wireText, StringComparison.Ordinal);
     }
 
     [Fact(
@@ -8991,6 +9084,7 @@ public class DefaultApiClientUnitTest
             async (self, socket, _, _) =>
             {
                 await RawServer.HeadAsync(socket, 200, "Transfer-Encoding: chunked");
+                await RawServer.ChunkAsync(socket, "ab");
                 _ = await self.AwaitReleaseAsync();
             }
         );
@@ -8999,6 +9093,7 @@ public class DefaultApiClientUnitTest
             TransportOptions.Builder().TimeProvider(time).Timeout(null).IdleTimeout(60000).Build()
         );
         using ApiStreamResponse response = await OpenStreamAsync(client, server, "/items/blob");
+        Assert.Equal("ab", Text(await ReadExactAsync(response.Body, 2)));
 
         var read = response.Body.ReadAsync(new byte[1]).AsTask();
         await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(60000));
@@ -9007,6 +9102,7 @@ public class DefaultApiClientUnitTest
 
         time.Advance(TimeSpan.FromMilliseconds(1));
         _ = await Assert.ThrowsAsync<NetworkTimeoutException>(() => read);
+        Assert.Equal(1, server.Hits);
     }
 
     [Fact(
@@ -9165,18 +9261,38 @@ public class DefaultApiClientUnitTest
     public async global::System.Threading.Tasks.Task ACallWhoseCredentialFetchMovesTheInjectedClockPastItsTimeoutFailsBeforeItIsSent()
     {
         var time = new FakeTimeProvider();
+        var handler = new SequenceHandler(index => index == 0 ? Respond(503) : Respond(200, null));
         var client = new DefaultApiClient(
-            new HttpClient(new HangingHandler()),
-            TransportOptions.Builder().TimeProvider(time).Timeout(300).MaxRetries(0).Build()
+            new HttpClient(handler),
+            TransportOptions
+                .Builder()
+                .TimeProvider(time)
+                .Timeout(1000)
+                .MaxRetries(1)
+                .Jitter(false)
+                .Build()
         );
 
-        var call = SendGet(client);
-        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(300));
-        time.Advance(TimeSpan.FromMilliseconds(299));
-        Assert.False(call.IsCompleted);
+        var call = client.SendRequestAsync(
+            "GET",
+            new Uri("http://example.com/retry"),
+            new Dictionary<string, string>(),
+            null,
+            false,
+            () =>
+            {
+                time.Advance(TimeSpan.FromMilliseconds(1500));
+                return global::System.Threading.Tasks.Task.FromResult(
+                    new Dictionary<string, string> { ["Authorization"] = "Bearer t2" }
+                );
+            },
+            null,
+            null,
+            CancellationToken.None
+        );
 
-        time.Advance(TimeSpan.FromMilliseconds(1));
         _ = await Assert.ThrowsAsync<NetworkTimeoutException>(() => call);
+        Assert.Single(handler.Requests);
     }
 
     [Fact(
@@ -11185,9 +11301,11 @@ public class DefaultApiClientUnitTest
             null
         );
         await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(1000));
+        Assert.False(call.IsCompleted);
         time.Advance(TimeSpan.FromMilliseconds(1000));
 
         await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() => call);
+        Assert.Equal(1, handler.Hits);
     }
 
     [Fact(

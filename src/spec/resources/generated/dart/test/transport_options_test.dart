@@ -50,6 +50,33 @@ void main() {
 
         expect(completed, isTrue);
         expect(cancellation.isCancelled, isTrue);
+
+        final sent = <String>[];
+        final transport = MockClient((request) async {
+          sent.add(request.url.path);
+          return http.Response('', 204);
+        });
+        final client = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder()
+              .httpClient(transport)
+              .cancellationToken(cancellation)
+              .build(),
+        );
+        await expectLater(
+          client.sendRequest('GET', 'http://custom.test/items', {}, null),
+          throwsA(
+            isA<CancelledException>().having(
+              (e) => e.message,
+              'message',
+              'The call was cancelled',
+            ),
+          ),
+        );
+        expect(
+          sent,
+          isEmpty,
+          reason: 'a cancelled token must refuse the call before it is sent',
+        );
       },
     );
 
@@ -244,8 +271,10 @@ void main() {
     test(
       'a user agent set on transport options is kept as given and none sends no User-Agent header',
       () {
-        final opts = TransportOptionsBuilder().userAgent(null).build();
-        expect(opts.userAgent, isNull);
+        final given = TransportOptionsBuilder().userAgent('MyApp/2.0').build();
+        expect(given.userAgent, equals('MyApp/2.0'));
+        final none = TransportOptionsBuilder().userAgent(null).build();
+        expect(none.userAgent, isNull);
       },
     );
 
@@ -390,12 +419,15 @@ void main() {
       final opts = TransportOptionsBuilder()
           .proxy('http://user:secret-pw@proxy.test:3128')
           .defaultHeader('Authorization', 'Bearer secret-token')
+          .defaultHeader('X-Trace', 'visible')
           .build();
 
       final text = opts.toString();
 
       expect(text, isNot(contains('secret-pw')));
       expect(text, isNot(contains('secret-token')));
+      expect(text, contains('proxy: http://user:***@proxy.test:3128,'));
+      expect(text, contains('X-Trace: visible'));
     });
 
     test(

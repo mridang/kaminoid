@@ -148,15 +148,19 @@ describe 'DefaultApiClientUnit' do
 
   it 'each element of a multipart array is sent as its own part in order' do
     client = Petstore::Client::DefaultApiClient.new
-    body = multipart_bytes(client.send(:build_multipart_body, { 'tag' => ['first', nil, 'second'] }, 'b'))
+    body = multipart_bytes(client.send(:build_multipart_body, { 'tag' => ['first', nil, 'second'], 'name' => 'x' }, 'b'))
     _(body.scan('name="tag"').size).must_equal 2
     _(body.index('first')).must_be :<, body.index('second')
+    _(body.scan('name="name"').size).must_equal 1
   end
 
   it 'a caller stream sent as a multipart part is never closed by the SDK' do
     stream = StringIO.new('payload')
     client = Petstore::Client::DefaultApiClient.new
-    multipart_bytes(client.send(:build_multipart_body, { 'file' => Petstore::Client::BodySource.once(stream) }, 'b'))
+    body = multipart_bytes(client.send(:build_multipart_body, { 'blob' => Petstore::Client::BodySource.once(stream) }, 'b'))
+    _(body).must_include 'name="blob"'
+    _(body).must_include 'payload'
+    _(stream.eof?).must_equal true
     _(stream.closed?).must_equal false
   end
 
@@ -354,8 +358,7 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'the built in transport sends the query parameters in their original order' do
-    connection = Petstore::Client::DefaultApiClient.new.send(:build_connection)
-    _(connection.options.params_encoder).must_equal Petstore::Client::DefaultApiClient::QueryParamsEncoder
+    _(sent_query('z=1&a=2&m=3')).must_equal 'z=1&a=2&m=3'
   end
 
   it 'redirect refusal messages never carry a query parameter credential' do
@@ -645,7 +648,8 @@ describe 'DefaultApiClientUnit' do
     end
     transport = Petstore::Client::TransportOptions.builder.inject_request_id(true).build
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-    client.send_request('GET', 'http://localhost/test', {}, nil)
+    response = client.send_request('GET', 'http://localhost/test', {}, nil)
+    _(response.status_code).must_equal 200
     _(sent).wont_be_nil
     _(sent).wont_be_empty
     _(sent).must_match(/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/)
@@ -770,6 +774,7 @@ describe 'DefaultApiClientUnit' do
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
     client.send_request('POST', 'http://localhost/upload', {}, { '日本.pdf' => Petstore::Client::BodySource.once(io) })
     body_str = captured_body.to_s.dup.force_encoding(Encoding::ASCII_8BIT)
+    _(body_str).must_include %(filename="__.pdf")
     _(body_str).must_include "filename*=UTF-8''%E6%97%A5%E6%9C%AC.pdf"
     client.send_request('POST', 'http://localhost/upload', {}, { 'résumé+a&b.pdf' => Petstore::Client::BodySource.of('x') })
     _(captured_body.to_s.b).must_include "filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"
@@ -1010,6 +1015,12 @@ describe 'DefaultApiClientUnit' do
     root = File.expand_path('..', File.dirname(__FILE__))
     source = File.read(File.join(root, 'lib', 'petstore/client', 'body_source.rb'))
     _(source).must_include "    # @api private\n    # @param pieces"
+    of_at = source.index('    def self.of(bytes)')
+    _(of_at).wont_be_nil
+    of_doc = source[0...of_at]
+    of_doc = of_doc[(of_doc.rindex("\n\n") + 2)..]
+    _(of_doc).must_include '# A replayable body of bytes held in memory'
+    _(of_doc).wont_include '@api private'
   end
 
   it 'a multipart file part takes its content type from its extension or octet stream if unknown' do
@@ -1095,7 +1106,7 @@ describe 'DefaultApiClientUnit' do
   it 'a non BMP character in a multipart filename becomes one underscore' do
     client = Petstore::Client::DefaultApiClient.new
     directive = client.send(:build_content_disposition, 'file', "\u{1F600}.png")
-    _(directive).must_include 'filename="_.png"'
+    _(directive).must_equal %(Content-Disposition: form-data; name="file"; filename="_.png"; filename*=UTF-8''%F0%9F%98%80.png)
   end
 
   it 'a filename character outside the basic multilingual plane becomes one underscore in the fallback' do
@@ -1456,16 +1467,28 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a body is replayed on a redirect from https to http only when it is empty' do
+    landed = 0
+    refused_posts = 0
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.post('/r') { [307, { 'location' => 'http://localhost/landing' }, ''] }
-      stub.post('/landing') { [200, { 'content-type' => 'text/plain' }, 'ok'] }
-      stub.post('/upload') { [307, { 'location' => 'http://insecure.example.com/upload' }, ''] }
+      stub.post('/landing') do
+        landed += 1
+        [200, { 'content-type' => 'text/plain' }, 'ok']
+      end
+      stub.post('/upload') do
+        refused_posts += 1
+        [307, { 'location' => 'http://insecure.example.com/upload' }, '']
+      end
     end
     transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
     _(client.send_request(:POST, 'https://localhost/r', {}, '').status_code).must_equal 200
-    _ { client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload') }
-      .must_raise Petstore::Client::Errors::ApiException
+    _(landed).must_equal 1
+    err = assert_raises(Petstore::Client::Errors::ApiException) do
+      client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload')
+    end
+    _(err.detail_message).must_equal 'Refusing to replay request body across HTTPS->HTTP redirect: https://localhost/upload -> http://insecure.example.com/upload'
+    _(refused_posts).must_equal 1
   end
 
   it 'a 307 or 308 redirect keeps the method, body and content type' do
@@ -1636,7 +1659,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     conn = Faraday.new('http://localhost') do |f|
-      f.proxy = 'http://proxy.example:3128'
+      f.proxy = 'http://user:pass@proxy.example:3128'
       f.adapter :test, stubs
     end
     transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
@@ -1645,6 +1668,8 @@ describe 'DefaultApiClientUnit' do
     _(resp.status_code).must_equal 200
     _(seen).wont_include 'authorization'
     _(conn.proxy.uri.host).must_equal 'proxy.example'
+    _(conn.proxy.user).must_equal 'user'
+    _(conn.proxy.password).must_equal 'pass'
   end
 
   it 'a body is replayed across an https to https redirect because no security is downgraded' do
@@ -1760,6 +1785,10 @@ describe 'DefaultApiClientUnit' do
     client = ReleaseRecordingApiClient.new(single_attempt, closes: closes, stubs: stubs)
     client.send_request(:GET, 'http://localhost/echo', {}, nil)
     client.close
+    _(closes.length).must_equal 1
+
+    err = assert_raises(RuntimeError) { client.send_request(:GET, 'http://api.invalid/', {}, nil) }
+    _(err.message).must_equal 'ApiClient has been closed and can no longer send requests'
     _(closes.length).must_equal 1
   end
 
@@ -1889,10 +1918,18 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a caller transport with no close operation is valid and closing repeatedly succeeds' do
-    # A custom transport must be closable through the abstraction, so the
-    # base class declares close with a no-op default.
-    _(Petstore::Client::ApiClient.new).must_respond_to(:close)
-    _(Petstore::Client::ApiClient.instance_method(:close).owner).must_equal(Petstore::Client::ApiClient)
+    # A custom transport implements only the send method; close is inherited
+    # from the base class as a no-op, so it can be closed any number of times.
+    transport = Class.new(Petstore::Client::ApiClient) do
+      def send_request(_method, _url, _headers, _body, **_kwargs)
+        Petstore::Client::ApiHttpResponse.new(status_code: 200, body: '{}', headers: {})
+      end
+    end.new
+
+    transport.close
+    transport.close
+
+    _(transport.send_request('GET', 'http://api.invalid/', {}, nil).status_code).must_equal 200
   end
 
   # ── Bucket 3.1: API-key header names included in cross-origin strip set ──
@@ -2253,6 +2290,7 @@ describe 'DefaultApiClientUnit' do
 
     _(response.status_code).must_equal 503
     _(envs.length).must_equal 1
+    _(clock.sleeps).must_be_empty
   end
 
   # ── decompression-error-not-wrapped ──
@@ -2314,6 +2352,7 @@ describe 'DefaultApiClientUnit' do
       client.send_request('GET', 'http://localhost/gz', {}, nil)
     end
     refute_kind_of Zlib::Error, err
+    _(err.status_code).must_equal 200
     stubs.verify_stubbed_calls
   end
 
@@ -2521,10 +2560,14 @@ describe 'DefaultApiClientUnit' do
   # the server both times and each answer is read from its own response.
   it 'a repeated get is sent again and never answered from a cache' do
     hits = []
+    cookies = []
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/same') do
+      stub.get('/same') do |env|
         hits << 'hit'
-        [200, { 'content-type' => 'text/plain', 'cache-control' => 'max-age=3600' }, "reply-#{hits.length}"]
+        cookies << env.request_headers['Cookie']
+        headers = { 'content-type' => 'text/plain', 'cache-control' => 'max-age=3600' }
+        headers['set-cookie'] = 'session=abc; Path=/' if hits.length == 1
+        [200, headers, "reply-#{hits.length}"]
       end
     end
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)))
@@ -2533,6 +2576,7 @@ describe 'DefaultApiClientUnit' do
     _(hits.length).must_equal 2
     _(first.body).must_equal 'reply-1'
     _(second.body).must_equal 'reply-2'
+    _(cookies).must_equal [nil, nil]
     stubs.verify_stubbed_calls
   end
 
@@ -3915,7 +3959,8 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a retry after header in seconds is read as that many seconds' do
-    _outcome, _envs, delays = run_retry_probe(random: 0.0, &ok_after(1, [429, { 'retry-after' => '1' }, 'slow down']))
+    outcome, _envs, delays = run_retry_probe(random: 0.0, &ok_after(1, [429, { 'retry-after' => '1' }, 'slow down']))
+    _(outcome.status_code).must_equal 200
     _(delays).must_equal [1.0]
   end
 
@@ -3953,6 +3998,8 @@ describe 'DefaultApiClientUnit' do
     _(client.retry_after_ms_seconds(nil)).must_be_nil
     _outcome, _envs, delays = run_retry_probe(random: 0.0, &ok_after(1, [503, { 'retry-after-ms' => '250', 'retry-after' => '7' }, 'later']))
     _(delays).must_equal [0.25]
+    _outcome, _envs, delays = run_retry_probe(random: 0.0, &ok_after(1, [503, { 'retry-after' => '7' }, 'later']))
+    _(delays).must_equal [7.0]
     _outcome, _envs, delays = run_retry_probe(random: 0.0, &ok_after(1, [503, { 'retry-after-ms' => 'soon', 'retry-after' => '7' }, 'later']))
     _(delays).must_equal [7.0]
     _outcome, _envs, delays = run_retry_probe(random: 0.0, &ok_after(1, [503, { 'retry-after-ms' => '-5' }, 'later']))
@@ -4136,10 +4183,11 @@ describe 'DefaultApiClientUnit' do
 
   it 'when request ids are supplied each retry is sent with an identifier that differs from earlier ones' do
     options = Petstore::Client::TransportOptions.builder.inject_request_id(true).build
-    _outcome, envs, = run_retry_probe(options: options, &ok_after(1, [503, {}, 'busy']))
+    _outcome, envs, = run_retry_probe(options: options, &ok_after(2, [503, {}, 'busy']))
 
+    _(envs.length).must_equal 3
     ids = envs.map { |env| env.request_headers['X-Request-ID'] }
-    _(ids.uniq.length).must_equal 2
+    _(ids.uniq.length).must_equal 3
   end
 
   it 'a request id the caller sends stays the same on every retry' do
@@ -4206,8 +4254,10 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'refuses to replay POST body when redirected from HTTPS to HTTP' do
+    posts = 0
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.post('/upload') do
+        posts += 1
         [307, { 'location' => 'http://insecure.example.com/upload' }, '']
       end
     end
@@ -4217,6 +4267,7 @@ describe 'DefaultApiClientUnit' do
       client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload')
     end
     _(err.detail_message).must_equal 'Refusing to replay request body across HTTPS->HTTP redirect: https://localhost/upload -> http://insecure.example.com/upload'
+    _(posts).must_equal 1
   end
 
   it 'a url written into diagnostics keeps only scheme host port and path' do
@@ -4568,14 +4619,22 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a head request redirected with a 303 stays head rather than becoming get' do
+    requested = []
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.head('/see') { [303, { 'location' => '/other' }, ''] }
-      stub.head('/other') { [200, {}, ''] }
+      stub.head('/see') do |env|
+        requested << [env.method, env.url.path]
+        [303, { 'location' => '/other' }, '']
+      end
+      stub.head('/other') do |env|
+        requested << [env.method, env.url.path]
+        [200, {}, '']
+      end
     end
     transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
     resp = client.send_request(:HEAD, 'http://localhost/see', {}, nil)
     _(resp.status_code).must_equal 200
+    _(requested).must_equal [[:head, '/see'], [:head, '/other']]
   end
 
   it 'a Location holding only a query keeps the redirected path and replaces its query' do
@@ -4664,13 +4723,20 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a 300 or 305 response is returned unchanged even with a location header' do
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/multi') { [300, { 'location' => '/elsewhere' }, ''] }
+    [300, 305].each do |status|
+      requests = 0
+      stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+        stub.get('/multi') do
+          requests += 1
+          [status, { 'location' => '/elsewhere' }, '']
+        end
+      end
+      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
+      client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
+      resp = client.send_request(:GET, 'http://localhost/multi', {}, nil)
+      _(resp.status_code).must_equal status
+      _(requests).must_equal 1
     end
-    transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-    resp = client.send_request(:GET, 'http://localhost/multi', {}, nil)
-    _(resp.status_code).must_equal 300
   end
 
   # The tests below run the transport against a RawServer, so a body can stall,
@@ -4772,8 +4838,11 @@ describe 'DefaultApiClientUnit' do
     _(response.body.read(2)).must_equal 'ab'
 
     reading = Thread.new { response.body.read(1) }
+    Thread.pass until reading.stop?
+    clock.advance(0.299)
+    _(reading.join(0.05)).must_be_nil
     error = assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
-      clock.advance(0.5) until reading.join(0.01)
+      clock.advance(0.002) until reading.join(0.01)
     end
     _(error.status_code).must_equal 0
     _(server.hits).must_equal 1
@@ -5282,9 +5351,9 @@ describe 'DefaultApiClientUnit' do
         Petstore::Client::BodySource.from_factory(length: payload.bytesize) { StringIO.new(payload) }
       ]
       sources.each_case do |source|
-        server, received = upload_server(204)
+        server, received = upload_server(200)
         begin
-          upload(uploading_client, server, source)
+          _(upload(uploading_client, server, source).status_code).must_equal 200
           head, body = received.first
           _(head.downcase).must_include "content-length: #{payload.bytesize}"
           _(head.downcase).wont_include 'transfer-encoding'
@@ -5340,12 +5409,16 @@ describe 'DefaultApiClientUnit' do
     [307, 308].each_case do |status|
       server, received = upload_server(status, 204, location: '/final')
       begin
+        once = StringIO.new('once')
         error = assert_raises(Petstore::Client::Errors::ApiException) do
-          upload(uploading_client(follow_redirects: true), server, Petstore::Client::BodySource.once(StringIO.new('once')))
+          upload(uploading_client(follow_redirects: true), server, Petstore::Client::BodySource.once(once))
         end
         _(error.message).must_include 'Refusing to replay a streamed request body'
         _(error.status_code).must_equal status
         _(received.length).must_equal 1
+        _(received.first.last).must_equal 'once'.b
+        _(once.eof?).must_equal true
+        _(once.closed?).must_equal false
 
         server.close
         server, received = upload_server(status, 204, location: '/final')
@@ -5504,6 +5577,7 @@ describe 'DefaultApiClientUnit' do
     _(error.status_code).must_equal 200
     _(error.limit).must_equal 1024
     _(error.detail_message).must_equal 'Response body exceeds the limit of 1024 bytes'
+    _(error.retryable?).must_equal false
     unlimited = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.build)
     response = unlimited.send_request('GET', server.url('/items/blob'), {}, nil)
     _(response.status_code).must_equal 200
@@ -5702,6 +5776,10 @@ describe 'DefaultApiClientUnit' do
 
   it 'the public cancellation token exposes only cancel and a cancelled flag' do
     _(Petstore::Client::CancellationToken.public_instance_methods(false).sort).must_equal %i[cancel cancelled?]
+    token = Petstore::Client::CancellationToken.new
+    _(token.cancelled?).must_equal false
+    token.cancel
+    _(token.cancelled?).must_equal true
   end
 
   it 'a retry after date already in the past means no wait' do

@@ -1115,29 +1115,39 @@ describe 'Client' do
     _(listed).must_include 'adoptions'
     _(source).must_include 'def adoptions: () -> Api::_AdoptionsApiInterface'
     _(client).must_respond_to :adoptions
+    _(client.adoptions).must_be_same_as client.adoptions
     _(listed).must_include 'documents'
     _(source).must_include 'def documents: () -> Api::_DocumentsApiInterface'
     _(client).must_respond_to :documents
+    _(client.documents).must_be_same_as client.documents
     _(listed).must_include 'health'
     _(source).must_include 'def health: () -> Api::_HealthApiInterface'
     _(client).must_respond_to :health
+    _(client.health).must_be_same_as client.health
     _(listed).must_include 'notices'
     _(source).must_include 'def notices: () -> Api::_NoticesApiInterface'
     _(client).must_respond_to :notices
+    _(client.notices).must_be_same_as client.notices
     _(listed).must_include 'pet'
     _(source).must_include 'def pet: () -> Api::_PetApiInterface'
     _(client).must_respond_to :pet
+    _(client.pet).must_be_same_as client.pet
     _(listed).must_include 'problems'
     _(source).must_include 'def problems: () -> Api::_ProblemsApiInterface'
     _(client).must_respond_to :problems
+    _(client.problems).must_be_same_as client.problems
     _(listed).must_include 'store'
     _(source).must_include 'def store: () -> Api::_StoreApiInterface'
     _(client).must_respond_to :store
+    _(client.store).must_be_same_as client.store
     _(listed).must_include 'tasks'
     _(source).must_include 'def tasks: () -> Api::_TasksApiInterface'
     _(client).must_respond_to :tasks
+    _(client.tasks).must_be_same_as client.tasks
     _(listed).must_include 'close'
     _(client).must_respond_to :close
+    client.close
+    _ { client.request(:get, '/ping') }.must_raise RuntimeError
   end
 
   it 'a fake client built from fake groups never opens a connection and closing it does not fail' do
@@ -1146,6 +1156,14 @@ describe 'Client' do
       define_method(:close) { closer.call }
     end.new(Object.new, Object.new, Object.new, Object.new, Object.new, Object.new, Object.new, Object.new, -> { closed += 1 })
 
+    _(fake.adoptions).wont_be_nil
+    _(fake.documents).wont_be_nil
+    _(fake.health).wont_be_nil
+    _(fake.notices).wont_be_nil
+    _(fake.pet).wont_be_nil
+    _(fake.problems).wont_be_nil
+    _(fake.store).wont_be_nil
+    _(fake.tasks).wont_be_nil
     fake.close
     fake.close
 
@@ -1215,8 +1233,10 @@ describe 'Client' do
     )
     transport = Petstore::Client::TransportOptions.builder.max_retries(1).default_headers({ 'X-Default' => 'd', 'X-Other' => 'o' }).build
 
-    request_client(server, transport).request('GET', '/r', nil, { 'X-Default' => 'given' })
+    result = request_client(server, transport).request('GET', '/r', nil, { 'X-Default' => 'given' })
 
+    _(result.status_code).must_equal 200
+    _(result.raw_body).must_equal '{}'
     _(seen.length).must_equal 2
     seen.map(&:first).each do |head|
       lines = head.downcase
@@ -1416,11 +1436,22 @@ describe 'Client', 'with credentials in the environment' do
     saved = ENV.fetch(variable, nil)
     begin
       ENV[variable] = 'env-token'
-      _(Petstore::Client::Petstore.with_token('/api/v3')).wont_be_nil
+      seen = []
+      server = RawServer.serve do |_server, socket, _hit, head|
+        seen << head
+        RawHttp.read_body(socket, head)
+        RawHttp.reply(socket, 200, 'application/json', '{}')
+      end
+      client = Petstore::Client::Petstore.with_token(server.url(''))
+      client.request('GET', '/things/1')
+
+      _(seen.length).must_equal 1
+      _(seen.first.downcase).must_include "\r\nauthorization: bearer env-token\r\n"
       ENV.delete(variable)
       error = _(-> { Petstore::Client::Petstore.with_token('/api/v3') }).must_raise ArgumentError
       _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{variable}"
     ensure
+      server&.close
       if saved.nil?
         ENV.delete(variable)
       else

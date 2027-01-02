@@ -99,6 +99,7 @@ class ReadmeTest {
   void theREADMEListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported() throws IOException {
     String readme = readme();
     int notSupported = readme.indexOf("## Not supported");
+    assertTrue(notSupported >= 0, "expected the README to contain the ## Not supported section");
     for (String heading : new String[] {"### XML bodies", "### Link Objects", "### Mutual TLS"}) {
       assertTrue(
           readme.indexOf(heading) > notSupported, "expected " + heading + " under not supported");
@@ -172,6 +173,9 @@ class ReadmeTest {
     assertTrue(
         readme.contains("`multipleOf`, `minItems` and `maxItems` are validated by the server."));
     assertTrue(readme.contains("A `uniqueItems` array is held in a `java.util.Set`"));
+    assertTrue(
+        readme.contains(
+            "and written in a defined order, whatever order its members were added in"));
     assertTrue(readme.contains("strings in code point order and numbers in numeric order"));
   }
 
@@ -179,6 +183,7 @@ class ReadmeTest {
   @DisplayName("the readme documents the retry option and does not say requests are never retried")
   void theReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() throws IOException {
     String readme = flattened();
+    assertTrue(readme.contains("### Automatic retries"));
     assertTrue(readme.contains("`TransportOptions.builder().maxRetries(n)`"));
     assertFalse(readme.contains("never retries"));
   }
@@ -413,6 +418,8 @@ class ReadmeTest {
   @DisplayName("the readme documents per call options error request context and design notes")
   void theReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() throws IOException {
     String readme = readme();
+    assertTrue(readme.contains("\n### Per-call options\n"));
+    assertTrue(readme.contains("\n### Errors\n"));
     assertTrue(readme.contains("\n### Timeouts\n"));
     assertTrue(readme.contains("\n### Cancellation\n"));
     assertTrue(readme.contains("\n### Request id\n"));

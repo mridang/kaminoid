@@ -36,6 +36,53 @@ public sealed class SchemeAuthenticatorTest
             .ToList();
 
         Assert.NotEmpty(authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.PetStoreBasicAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.AdminBasicAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.ArchiveDigestAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.PetStoreBearerAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.ServiceTokenAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.ApiKeyHeaderAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.InternalApiKeyAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.ApiKeyQueryAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.SessionCookieAuthenticator), authenticators);
+        Assert.Contains(typeof(PetstoreClient.Auth.ApiKeySchemeAuthenticator), authenticators);
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator),
+            authenticators
+        );
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator),
+            authenticators
+        );
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator),
+            authenticators
+        );
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator),
+            authenticators
+        );
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator),
+            authenticators
+        );
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator),
+            authenticators
+        );
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator),
+            authenticators
+        );
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator),
+            authenticators
+        );
+        Assert.Contains(typeof(PetstoreClient.Auth.OAuth.SsoAuthAuthenticator), authenticators);
+        Assert.Contains(
+            typeof(PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator),
+            authenticators
+        );
     }
 
     [Fact(
@@ -657,6 +704,7 @@ public sealed class SchemeAuthenticatorTest
                 masked.ToString(),
                 StringComparison.Ordinal
             );
+            Assert.Contains("***", masked.ToString(), StringComparison.Ordinal);
         }
         {
             var masked = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
@@ -668,6 +716,7 @@ public sealed class SchemeAuthenticatorTest
                 masked.ToString(),
                 StringComparison.Ordinal
             );
+            Assert.Contains("***", masked.ToString(), StringComparison.Ordinal);
         }
         {
             var masked = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
@@ -679,6 +728,7 @@ public sealed class SchemeAuthenticatorTest
                 masked.ToString(),
                 StringComparison.Ordinal
             );
+            Assert.Contains("***", masked.ToString(), StringComparison.Ordinal);
         }
         {
             var masked = new PetstoreClient.Auth.SessionCookieAuthenticator(
@@ -690,6 +740,7 @@ public sealed class SchemeAuthenticatorTest
                 masked.ToString(),
                 StringComparison.Ordinal
             );
+            Assert.Contains("***", masked.ToString(), StringComparison.Ordinal);
         }
         {
             var masked = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
@@ -701,6 +752,7 @@ public sealed class SchemeAuthenticatorTest
                 masked.ToString(),
                 StringComparison.Ordinal
             );
+            Assert.Contains("***", masked.ToString(), StringComparison.Ordinal);
         }
     }
 
@@ -3865,6 +3917,15 @@ public sealed class SchemeAuthenticatorTest
 
             Assert.Equal("Bearer " + token, auth.GetAuthHeaders()["Authorization"]);
             Assert.DoesNotContain(token, auth.ToString(), StringComparison.Ordinal);
+
+            var ex = Assert.Throws<ArgumentException>(() =>
+                new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host, token: "")
+            );
+            Assert.StartsWith(
+                "Bearer token must not be empty",
+                ex.Message,
+                StringComparison.Ordinal
+            );
         }
         {
             string token = "tok-" + "marker";
@@ -3872,6 +3933,15 @@ public sealed class SchemeAuthenticatorTest
 
             Assert.Equal("Bearer " + token, auth.GetAuthHeaders()["Authorization"]);
             Assert.DoesNotContain(token, auth.ToString(), StringComparison.Ordinal);
+
+            var ex = Assert.Throws<ArgumentException>(() =>
+                new PetstoreClient.Auth.ServiceTokenAuthenticator(Host, token: "")
+            );
+            Assert.StartsWith(
+                "Bearer token must not be empty",
+                ex.Message,
+                StringComparison.Ordinal
+            );
         }
     }
 

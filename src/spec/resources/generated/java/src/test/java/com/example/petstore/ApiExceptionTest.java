@@ -24,6 +24,7 @@ import com.example.petstore.errors.ClientException;
 import com.example.petstore.errors.ConflictException;
 import com.example.petstore.errors.ForbiddenException;
 import com.example.petstore.errors.InternalServerErrorException;
+import com.example.petstore.errors.NetworkException;
 import com.example.petstore.errors.NotFoundException;
 import com.example.petstore.errors.OpenAPIException;
 import com.example.petstore.errors.SerializationException;
@@ -52,6 +53,7 @@ class ApiExceptionTest {
             null);
 
     assertEquals(404, ex.getStatusCode());
+    assertEquals("not found", ex.getMessage());
     assertEquals("{\"id\":7,\"name\":\"missing\"}", ex.getResponseBody());
     assertEquals(
         "application/json",
@@ -61,7 +63,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a failure with no response has no response headers")
-  void anErrorWithNoHeadersAndNoBodyMarksATransportFailureWithNoResponse() {
+  void anErrorWithNoHeadersAndNoBodyMarksATransportFailureWithNoResponse() throws Exception {
     // apierror-responsebody-headers-nullable-split: null is distinct from an
     // empty header map / empty body so a pre-response transport failure can
     // be encoded.
@@ -69,6 +71,21 @@ class ApiExceptionTest {
 
     assertNull(ex.getResponseHeaders());
     assertNull(ex.getResponseBody());
+
+    int refusedPort;
+    try (java.net.ServerSocket closed = new java.net.ServerSocket(0)) {
+      refusedPort = closed.getLocalPort();
+    }
+    DefaultApiClient apiClient =
+        new DefaultApiClient(TransportOptions.builder().maxRetries(0).build());
+    NetworkException failure =
+        assertThrows(
+            NetworkException.class,
+            () ->
+                apiClient.sendRequest(
+                    "GET", "http://127.0.0.1:" + refusedPort + "/never", Map.of(), null));
+    assertEquals(0, failure.getStatusCode());
+    assertNull(failure.getResponseHeaders());
   }
 
   @Test
@@ -873,6 +890,7 @@ class ApiExceptionTest {
   void anErrorBuiltFromAResponseWithNoRequestKeepsThePlainMessage() {
     ApiException ex = ApiException.fromResponse(500, ApiHttpResponse.ResponseHeaders.empty(), "");
 
+    assertEquals("API returned status code 500", ex.getMessage());
     assertNull(ex.getRequestMethod());
     assertNull(ex.getRequestPath());
     assertTrue(!ex.toString().contains("Request:"), ex.toString());
@@ -1299,9 +1317,7 @@ class ApiExceptionTest {
   @Test
   @DisplayName("the message accessor is empty when an error has no message")
   void theMessageAccessorIsEmptyWhenAnErrorHasNoMessage() {
-    com.example.petstore.errors.ServerException noMessage =
-        new com.example.petstore.errors.ServerException(500, "");
-    assertEquals(500, noMessage.getStatusCode());
+    ApiException noMessage = new ApiException(500, "", null, null);
     assertEquals("", noMessage.getMessage());
   }
 
@@ -1436,7 +1452,7 @@ class ApiExceptionTest {
     String body = "\uFEFF{\"a\":1}";
     ApiException err =
         ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), body);
-    assertNotNull(err.getErrorBody());
+    assertEquals(java.util.Map.of("a", 1), err.getErrorBody());
     assertEquals(body, err.getResponseBody());
   }
 

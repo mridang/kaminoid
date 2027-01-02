@@ -336,11 +336,11 @@ void main() {
       final params = {'grant_type': 'client_credentials'};
       const tokenUrl = 'https://auth.example.com/token';
 
-      await manager.getAccessToken(tokenUrl, params);
+      expect(await manager.getAccessToken(tokenUrl, params), equals('token-1'));
       expect(client.requestCount, equals(1));
 
       client.clock.advance(const Duration(seconds: 29));
-      await manager.getAccessToken(tokenUrl, params);
+      expect(await manager.getAccessToken(tokenUrl, params), equals('token-1'));
       expect(client.requestCount, equals(1));
 
       client.clock.advance(const Duration(seconds: 2));
@@ -374,11 +374,17 @@ void main() {
         final params = {'grant_type': 'client_credentials'};
         const tokenUrl = 'https://auth.example.com/token';
 
-        await manager.getAccessToken(tokenUrl, params);
+        expect(
+          await manager.getAccessToken(tokenUrl, params),
+          equals('token-1'),
+        );
 
         client.clock.stepWall(const Duration(hours: 1));
         client.clock.advance(const Duration(seconds: 1));
-        await manager.getAccessToken(tokenUrl, params);
+        expect(
+          await manager.getAccessToken(tokenUrl, params),
+          equals('token-1'),
+        );
         expect(client.requestCount, equals(1));
 
         client.clock.stepWall(const Duration(hours: -1));
@@ -517,11 +523,14 @@ void main() {
 
         final refresh = manager.getAccessToken(url, grant);
         final login = manager.exchange(url, {'grant_type': 'login'});
+        await pumpEventQueue();
+        expect(client.requests, hasLength(1));
         await client.answer(
           0,
           '{"access_token":"old-session","refresh_token":"old-refresh"}',
         );
         expect(await refresh, equals('old-session'));
+        expect(client.requests, hasLength(2));
         await client.answer(
           1,
           '{"access_token":"new-session","refresh_token":"new-refresh"}',
@@ -1474,21 +1483,29 @@ void main() {
     test('exchange bypasses the cached token and the refresh token', () async {
       final client = _FakeApiClient();
       client.enqueue(
-        '{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}',
+        '{"access_token":"a1","refresh_token":"R","expires_in":3600}',
       );
-      client.enqueue('{"access_token":"tok2","expires_in":3600}');
+      client.enqueue(
+        '{"access_token":"a2","refresh_token":"R","expires_in":3600}',
+      );
       final manager = OAuth2TokenManager();
       manager.setApiClient(client);
+      final params = {'grant_type': 'authorization_code', 'code': 'C'};
 
-      await manager.getAccessToken(tokenUrl, original);
-      await manager.exchange(tokenUrl, {
-        'grant_type': 'authorization_code',
-        'code': 'b',
-      });
+      await manager.exchange(tokenUrl, params);
+      expect(await manager.getAccessToken(tokenUrl, params), equals('a1'));
+      await manager.exchange(tokenUrl, params);
+      expect(await manager.getAccessToken(tokenUrl, params), equals('a2'));
 
-      expect(client.bodies[1], equals('grant_type=authorization_code&code=b'));
-      expect(await manager.getAccessToken(tokenUrl, original), equals('tok2'));
-      expect(manager.refreshToken, isEmpty);
+      expect(client.requestCount, equals(2));
+      expect(
+        client.bodies,
+        equals([
+          'grant_type=authorization_code&code=C',
+          'grant_type=authorization_code&code=C',
+        ]),
+      );
+      expect(manager.isExchanged, isTrue);
     });
 
     test('failed exchange restores the previous session', () async {
@@ -2293,22 +2310,26 @@ void main() {
       () async {
         final client = _FakeApiClient()
           ..enqueue('{"error":"slow_down"}', statusCode: 400)
+          ..enqueue('{"error":"authorization_pending"}', statusCode: 400)
           ..enqueue('{"access_token":"device_tok","expires_in":3600}');
         final auth = _InstantDeviceAuthenticator()..setApiClient(client);
 
         await auth.pollForToken(_deviceAuthorization());
-        expect(auth.pauses, equals([5, 10]));
+        expect(auth.pauses, equals([5, 10, 10]));
       },
     );
 
     test(
       'a refused grant or other token error ends polling with the oauth2 server error',
       () async {
-        for (final code in ['access_denied', 'expired_token']) {
-          final auth = _InstantDeviceAuthenticator()
-            ..setApiClient(
-              _FakeApiClient()..enqueue('{"error":"$code"}', statusCode: 400),
-            );
+        for (final code in [
+          'access_denied',
+          'expired_token',
+          'invalid_grant',
+        ]) {
+          final client = _FakeApiClient()
+            ..enqueue('{"error":"$code"}', statusCode: 400);
+          final auth = _InstantDeviceAuthenticator()..setApiClient(client);
           await expectLater(
             auth.pollForToken(_deviceAuthorization()),
             throwsA(
@@ -2319,6 +2340,7 @@ void main() {
               ),
             ),
           );
+          expect(client.requestCount, equals(1), reason: code);
         }
       },
     );

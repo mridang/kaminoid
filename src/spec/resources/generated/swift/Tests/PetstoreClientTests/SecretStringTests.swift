@@ -66,10 +66,13 @@ import Testing
   func testASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
     let value = [["inner": [SecretString("hunter2")]]]
     #expect(!String(describing: value).contains("hunter2"))
+    #expect(String(describing: value).contains("***"))
     #expect(!String(reflecting: value).contains("hunter2"))
+    #expect(String(reflecting: value).contains("***"))
     var dumped = ""
     dump(value, to: &dumped)
     #expect(!dumped.contains("hunter2"))
+    #expect(dumped.contains("***"))
   }
 
   /* Codable is the wire form of the SDK and writes the plain string (D288), so the native forms are the untyped

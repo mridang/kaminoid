@@ -305,8 +305,14 @@ import Testing
           ])
       }
       if case .invalidArgument(let message)? = error {
-        #expect(message.hasPrefix("Missing the credential '"))
-        #expect(message.contains("environment variable"))
+        let variables = [
+          "username": "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+          "password": "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+        ]
+        #expect(
+          message
+            == "Missing the credential 'username': pass it, or set the \(variables["username", default: ""]) environment variable"
+        )
       } else {
         Issue.record(
           "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
@@ -322,8 +328,14 @@ import Testing
           ])
       }
       if case .invalidArgument(let message)? = error {
-        #expect(message.hasPrefix("Missing the credential '"))
-        #expect(message.contains("environment variable"))
+        let variables = [
+          "username": "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+          "password": "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+        ]
+        #expect(
+          message
+            == "Missing the credential 'username': pass it, or set the \(variables["username", default: ""]) environment variable"
+        )
       } else {
         Issue.record(
           "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
@@ -419,6 +431,7 @@ import Testing
     let auth = try BasicAuthenticator(
       host: "https://api.example.com", username: "alice", password: "debug-password-value")
     #expect(!String(reflecting: auth).contains("debug-password-value"))
+    #expect(String(reflecting: auth).contains("password: ***"))
     var dumped = ""
     dump(auth, to: &dumped)
     #expect(!dumped.contains("debug-password-value"), "dump leaked the secret: \(dumped)")
@@ -431,6 +444,7 @@ import Testing
       host: "https://api.example.com", username: "alice", password: "masked-password-value")
     #expect(auth.description.contains("host: https://api.example.com"))
     #expect(auth.description.contains("username: alice"))
+    #expect(auth.description.contains("password: ***"))
     #expect(!auth.description.contains("masked-password-value"))
   }
 
@@ -621,13 +635,13 @@ import Testing
       plain
         == "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"\(Self.digestNonce)\", "
         + "uri=\"/dir/index.html\", response=\"7b2cc3b30e75b4777ea31027084363fd\"")
-    let named = try digestAnswer(
-      "digest realm=\"http-auth@example.org\", nonce=\"\(Self.digestNonce)\", algorithm=md5, "
+    let withOpaque = try digestAnswer(
+      "digest realm=\"http-auth@example.org\", nonce=\"\(Self.digestNonce)\", "
         + "opaque=\"\(Self.digestOpaque)\"")
     #expect(
-      named
+      withOpaque
         == "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"\(Self.digestNonce)\", "
-        + "uri=\"/dir/index.html\", algorithm=md5, response=\"7b2cc3b30e75b4777ea31027084363fd\", "
+        + "uri=\"/dir/index.html\", response=\"7b2cc3b30e75b4777ea31027084363fd\", "
         + "opaque=\"\(Self.digestOpaque)\"")
   }
 

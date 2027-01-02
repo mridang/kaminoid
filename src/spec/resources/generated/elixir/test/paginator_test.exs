@@ -581,16 +581,24 @@ defmodule PetstoreClient.PaginatorTest do
       end)
 
     api = pet_api(server, max_retries: 0, timeout: 20_000)
+    token = PetstoreClient.CancellationToken.new()
 
-    task =
+    reader =
       Task.async(fn ->
-        api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> Enum.to_list()
+        api
+        |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(nil, cancellation_token: token)
+        |> read_names()
       end)
 
     wait_until(fn -> RawServer.hits(server) == 2 end)
+    :ok = PetstoreClient.CancellationToken.cancel(token)
 
-    assert Task.shutdown(task, :brutal_kill) == nil,
-           "the cancelled iteration stopped without a result or an error"
+    {names, error} = Task.await(reader, 5_000)
+    assert names == ["p0-0"], "the first page was delivered before the cancel"
+    assert %PetstoreClient.Errors.CancelledException{} = error
+
+    refute match?(%PetstoreClient.Errors.NetworkTimeoutException{}, error),
+           "a cancellation is not a timeout"
 
     assert_receive :client_gone, 5_000
   end

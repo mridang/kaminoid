@@ -502,7 +502,9 @@ class OAuth2TokenManagerTest {
     Map<String, String> params = Map.of("grant_type", "client_credentials");
     Map<String, String> code = Map.of("grant_type", "authorization_code");
 
-    Thread refresh = new Thread(() -> manager.getAccessToken(TOKEN_URL, params));
+    java.util.concurrent.atomic.AtomicReference<String> refreshed =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    Thread refresh = new Thread(() -> refreshed.set(manager.getAccessToken(TOKEN_URL, params)));
     refresh.start();
     assertTrue(arrived.await(10, TimeUnit.SECONDS));
     Thread login = new Thread(() -> manager.exchange(TOKEN_URL, code, Map.of()));
@@ -514,6 +516,7 @@ class OAuth2TokenManagerTest {
     refresh.join(10_000);
     login.join(10_000);
     assertEquals(java.util.List.of("old", "new"), java.util.List.copyOf(sessions));
+    assertEquals("old-session", refreshed.get());
     assertEquals("new-session", manager.getAccessToken(TOKEN_URL, params));
     assertEquals("new", manager.getRefreshToken());
   }
@@ -524,29 +527,44 @@ class OAuth2TokenManagerTest {
     AtomicInteger inFlight = new AtomicInteger();
     AtomicInteger peak = new AtomicInteger();
     CountDownLatch release = new CountDownLatch(1);
-    String answer = "{\"access_token\":\"session\",\"refresh_token\":\"refresh\"}";
+    AtomicInteger sent = new AtomicInteger();
     ApiClient client =
         (method, url, headers, body) -> {
+          int number = sent.incrementAndGet();
           peak.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
           awaitQuietly(release);
           inFlight.decrementAndGet();
-          return new ApiHttpResponse(200, answer, ApiHttpResponse.ResponseHeaders.empty());
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"token-" + number + "\"}",
+              ApiHttpResponse.ResponseHeaders.empty());
         };
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(client);
     Map<String, String> code = Map.of("grant_type", "authorization_code");
+    java.util.concurrent.atomic.AtomicReference<String> firstToken =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    java.util.concurrent.atomic.AtomicReference<String> secondToken =
+        new java.util.concurrent.atomic.AtomicReference<>();
 
-    Thread first = new Thread(() -> manager.exchange(TOKEN_URL, code, Map.of()));
-    Thread second = new Thread(() -> manager.exchange(TOKEN_URL, code, Map.of()));
+    Thread first = new Thread(() -> firstToken.set(manager.exchange(TOKEN_URL, code, Map.of())));
+    Thread second = new Thread(() -> secondToken.set(manager.exchange(TOKEN_URL, code, Map.of())));
     first.start();
     second.start();
     Thread.sleep(100);
     assertEquals(1, peak.get());
+    assertEquals(1, sent.get(), "the second exchange must wait for the first");
 
     release.countDown();
     first.join(10_000);
     second.join(10_000);
+    assertFalse(first.isAlive());
+    assertFalse(second.isAlive());
     assertEquals(1, peak.get());
+    assertEquals(2, sent.get());
+    assertEquals(
+        java.util.Set.of("token-1", "token-2"),
+        java.util.Set.of(firstToken.get(), secondToken.get()));
   }
 
   @Test
@@ -621,8 +639,9 @@ class OAuth2TokenManagerTest {
 
     Map<String, String> params = new HashMap<>();
     params.put("grant_type", "client_credentials");
-    manager.getAccessToken("https://auth.example.com/token", params);
+    String token = manager.getAccessToken("https://auth.example.com/token", params);
 
+    assertEquals("at", token);
     assertNull(manager.getRefreshToken());
   }
 
@@ -1468,12 +1487,10 @@ class OAuth2TokenManagerTest {
     ApiClient client =
         (method, url, headers, body) -> {
           bodies.add(String.valueOf(body));
+          String refresh = bodies.size() == 1 ? ",\"refresh_token\":\"R\"" : "";
           return new ApiHttpResponse(
               200,
-              "{\"access_token\":\"a"
-                  + bodies.size()
-                  + "\",\"refresh_token\":\"R\","
-                  + "\"expires_in\":3600}",
+              "{\"access_token\":\"a" + bodies.size() + "\"" + refresh + ",\"expires_in\":3600}",
               ApiHttpResponse.ResponseHeaders.empty());
         };
     OAuth2TokenManager manager = new OAuth2TokenManager();
@@ -1489,6 +1506,7 @@ class OAuth2TokenManagerTest {
         java.util.List.of(
             "grant_type=authorization_code&code=C", "grant_type=authorization_code&code=C"),
         bodies);
+    assertNull(manager.getRefreshToken());
     assertTrue(manager.isExchanged());
   }
 
@@ -1517,6 +1535,7 @@ class OAuth2TokenManagerTest {
     assertThrowsExactly(
         OAuth2ServerException.class,
         () -> manager.exchange("https://auth.example.com/token", params, Map.of()));
+    assertEquals(2, calls.get());
 
     assertEquals("R", manager.getRefreshToken());
     assertTrue(manager.isExchanged());
@@ -2683,8 +2702,11 @@ class OAuth2TokenManagerTest {
   void callWaitingForATokenRequestLeavesWhenItsOwnCancellationFires() throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
+    java.util.concurrent.atomic.AtomicInteger tokenRequests =
+        new java.util.concurrent.atomic.AtomicInteger();
     ApiClient client =
         (method, url, headers, body) -> {
+          tokenRequests.incrementAndGet();
           entered.countDown();
           awaitQuietly(release);
           return new ApiHttpResponse(
@@ -2730,11 +2752,14 @@ class OAuth2TokenManagerTest {
               "the cancelled waiter must end with the cancellation, not a token error");
       assertEquals("The call was cancelled", cancelled.getMessage());
       assertInstanceOf(InterruptedException.class, cancelled.getCause());
+      assertEquals(
+          1, tokenRequests.get(), "the waiting call must not send a token request of its own");
     } finally {
       release.countDown();
     }
     firstCaller.join();
     assertEquals("shared-tok", first.get(), "the in-flight request itself must still complete");
+    assertEquals(1, tokenRequests.get(), "exactly one token request is sent");
   }
 
   @Test

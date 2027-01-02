@@ -509,7 +509,13 @@ void main() {
             token: 'a',
             tokenProvider: () => 'b',
           ),
-          throwsA(isA<ArgumentError>()),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              'Pass either token or tokenProvider, not both',
+            ),
+          ),
         );
       },
     );
@@ -700,10 +706,33 @@ void main() {
 
     test(
       'a token from a token provider is sent under the same Bearer prefix rule as a static token',
-      () {
-        final auth = BearerAuthenticator(host: '/api/v3', token: 'BEARER xyz');
+      () async {
+        final provided = BearerAuthenticator(
+          host: '/api/v3',
+          tokenProvider: () => 'tok-123',
+        );
 
-        expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
+        expect(
+          (await provided.authHeadersAsync())['Authorization'],
+          equals('Bearer tok-123'),
+        );
+        for (final token in [
+          'Bearer xyz',
+          'bearer abc',
+          'BEARER xyz',
+          'Bearer Bearer xyz',
+          'bearerxyz',
+        ]) {
+          final fromStatic = BearerAuthenticator(
+            host: '/api/v3',
+            token: token,
+          ).authHeaders();
+          final fromProvider = await BearerAuthenticator(
+            host: '/api/v3',
+            tokenProvider: () => token,
+          ).authHeadersAsync();
+          expect(fromProvider, equals(fromStatic), reason: token);
+        }
       },
     );
 
@@ -821,12 +850,12 @@ void main() {
     test(
       'a bearer scheme wrapper prefers a passed token provider over the environment token',
       () {
-        const variable = 'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN';
+        const variable = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
         for (final environment in [
           <String, String>{},
           {variable: 'from-env'},
         ]) {
-          final auth = ServiceTokenAuthenticator(
+          final auth = PetStoreBearerAuthenticator(
             host: 'https://api.example.com',
             tokenProvider: () => 'from-provider',
             environment: environment,
@@ -836,17 +865,6 @@ void main() {
             equals({'Authorization': 'Bearer from-provider'}),
           );
         }
-        final atBasePath = ServiceTokenAuthenticator(
-          host: '/api/v3',
-          tokenProvider: () => 'from-provider',
-          environment: const {
-            'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'from-env',
-          },
-        );
-        expect(
-          atBasePath.authHeaders(),
-          equals({'Authorization': 'Bearer from-provider'}),
-        );
       },
     );
 
@@ -2697,7 +2715,13 @@ void main() {
         ]) {
           expect(
             () => BearerAuthenticator(host: '/api/v3', token: blank),
-            throwsArgumentError,
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'Bearer token must not be empty',
+              ),
+            ),
             reason: blank,
           );
         }

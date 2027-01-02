@@ -15,6 +15,9 @@ import { SerializationException } from "../src/errors/serialization-exception.js
 import { ObjectSerializer } from "../src/object-serializer.js";
 import { Decimal } from "../src/brand.js";
 import { Temporal } from "temporal-polyfill";
+import * as http from "node:http";
+import { DefaultApiClient } from "../src/default-api-client.js";
+import { TransportOptions } from "../src/transport-options.js";
 
 describe("ValueSerializer", () => {
   test("a number has one text in every location", () => {
@@ -829,6 +832,7 @@ describe("ValueSerializer", () => {
       expect(ObjectSerializer.stringify("12.345678901234567890123")).toBe(
         "12.345678901234567890123",
       );
+      expect(ObjectSerializer.stringify(new Decimal("1E+3"))).toBe("1000");
       expect(
         ObjectSerializer.stringify(
           new Decimal("1234567890123456789012345678901234567890"),
@@ -1257,10 +1261,34 @@ describe("ValueSerializer", () => {
     expect(ValueSerializer.serialize("a+b", "path", "string")).toBe("a+b");
   });
 
-  test("a request url holding non ascii text is percent encoded on the wire.", () => {
+  test("a request url holding non ascii text is percent encoded on the wire.", async () => {
     expect(ValueSerializer.serialize("日本", "path", "string")).toBe(
       "%E6%97%A5%E6%9C%AC",
     );
+    const seen: string[] = [];
+    const server = http.createServer((req, res) => {
+      seen.push(req.url ?? "");
+      res.writeHead(200, { "Content-Length": "2" });
+      res.end("ok");
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const port = (server.address() as { port: number }).port;
+    const client = new DefaultApiClient(TransportOptions.builder().build());
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        `http://127.0.0.1:${port}/caf\u00e9`,
+        {},
+        null,
+      );
+      expect(response.statusCode).toBe(200);
+      expect(seen).toEqual(["/caf%C3%A9"]);
+    } finally {
+      await client.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   test("an empty string path value is kept as an empty string", () => {
@@ -1478,9 +1506,6 @@ describe("ValueSerializer", () => {
 
     test("a set parameter is expanded like a list", () => {
       expect(
-        ValueSerializer.stringifyDates(new Set(["2024-01-15", "2024-02-01"])),
-      ).toEqual(["2024-01-15", "2024-02-01"]);
-      expect(
         ValueSerializer.serializeStyled(
           "labels",
           new Set(["red", "blue"]),
@@ -1663,17 +1688,21 @@ describe("ValueSerializer", () => {
 
 describe("ValueSerializer misc behaviours", () => {
   it("a scalar form query parameter is emitted under its own name with its string value", () => {
+    const styled = ValueSerializer.serializeStyled(
+      "filter",
+      "x",
+      "query",
+      "string",
+      null,
+      "form",
+      true,
+    );
+    expect(styled).toBe("x");
     expect(
-      ValueSerializer.serializeStyled(
-        "filter",
-        "x",
-        "query",
-        "string",
-        null,
-        "form",
-        true,
+      Object.fromEntries(
+        new Map([["filter", ValueSerializer.queryValue("filter", styled)]]),
       ),
-    ).toBe("x");
+    ).toEqual({ filter: "x" });
   });
 
   it("an object parameter becomes name and value pairs keyed by wire name sorted", () => {

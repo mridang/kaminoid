@@ -34,6 +34,7 @@ public class SecretStringTest
     public void ASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues()
     {
         SecretString converted = "a";
+        Assert.Equal("a", converted.Expose());
         Assert.Equal(new SecretString("a"), converted);
         Assert.Equal(new SecretString("a").GetHashCode(), converted.GetHashCode());
         Assert.NotEqual(new SecretString("a"), new SecretString("b"));

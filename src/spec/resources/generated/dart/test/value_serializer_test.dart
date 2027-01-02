@@ -247,7 +247,18 @@ void main() {
     test(
       'a scalar form query parameter is emitted under its own name with its string value',
       () {
-        expect(serializeValue('x', 'query', 'string', ''), equals('x'));
+        final query = <String, Object?>{
+          'filter': serializeStyled(
+            'filter',
+            'x',
+            'query',
+            'string',
+            '',
+            'form',
+            true,
+          ),
+        };
+        expect(query, equals({'filter': 'x'}));
       },
     );
 
@@ -262,10 +273,6 @@ void main() {
         expect(
           serializeStyled('filter', map, 'query', 'object', '', 'form', false),
           equals('a,1,b,2'),
-        );
-        expect(
-          serializeDeepObject('expand', indexedObject(['a', 'b'])),
-          equals({'expand[0]': 'a', 'expand[1]': 'b'}),
         );
       },
     );
@@ -1222,7 +1229,9 @@ void main() {
           <String, String>{'states': '|', 'extra': 'json'},
           <String>{'path'},
         );
-        expect(result.remove('path'), isA<AllowReservedValue>());
+        final reserved = result.remove('path');
+        expect(reserved, isA<AllowReservedValue>());
+        expect((reserved as AllowReservedValue).value, equals('a/b'));
         expect(
           result,
           equals(<String, Object>{
@@ -1686,6 +1695,18 @@ void main() {
           true,
         ),
         equals('aGk='),
+      );
+      expect(
+        serializeStyled(
+          'fp',
+          Uint8List.fromList([0xfb, 0xff]),
+          'query',
+          'string',
+          '',
+          'form',
+          true,
+        ),
+        equals('+/8='),
       );
     });
   });

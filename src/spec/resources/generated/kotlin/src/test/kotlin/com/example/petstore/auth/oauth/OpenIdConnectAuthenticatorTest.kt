@@ -230,10 +230,14 @@ class OpenIdConnectAuthenticatorTest {
     @DisplayName("a discovery request answered with a 503 is retried and the authorization URL built")
     fun aDiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt() {
         var sent = 0
+        val methods = mutableListOf<String>()
         val engine =
             FakeEngine {
                 sent++
-                if (sent == 1) {
+                methods.add(it.method.value)
+                if (it.method.value == "POST") {
+                    respond("""{"access_token":"oidc-tok","expires_in":3600}""", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                } else if (sent == 1) {
                     respond("busy", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "0"))
                 } else {
                     respond(
@@ -250,7 +254,11 @@ class OpenIdConnectAuthenticatorTest {
         val url = runBlocking { auth.buildAuthorizationUrl("my-state") }
 
         assertTrue(url.startsWith("https://auth.example.com/authorize?"), url)
-        assertEquals(2, sent)
+        assertEquals(listOf("GET", "GET"), methods)
+
+        // A token request is sent once.
+        runBlocking { auth.exchangeCode("code") }
+        assertEquals(listOf("GET", "GET", "POST"), methods)
     }
 
     @Test
@@ -1087,6 +1095,7 @@ class OpenIdConnectAuthenticatorTest {
 
         assertEquals(1, gets)
         assertEquals(5, urls.size)
+        urls.forEach { assertTrue(it.startsWith("https://auth.example.com/authorize?"), it) }
     }
 
     @Test
@@ -1361,6 +1370,10 @@ class OpenIdConnectAuthenticatorTest {
             }
 
         assertEquals(1, client.getCount)
-        urls.forEachIndexed { index, url -> assertTrue(url.endsWith("state=state-${index + 1}") || url.contains("state=state-${index + 1}&"), url) }
+        assertEquals(50, urls.size)
+        urls.forEachIndexed { index, url ->
+            assertTrue(url.startsWith("https://auth.example.com/authorize?"), url)
+            assertTrue(url.endsWith("state=state-${index + 1}") || url.contains("state=state-${index + 1}&"), url)
+        }
     }
 }

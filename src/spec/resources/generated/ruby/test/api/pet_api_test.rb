@@ -487,7 +487,7 @@ describe Petstore::Client::Api::PetApi do
 
     it 'a passport in a second media type with the same schema decodes to the same model' do
       result = @api.get_pet_passport(1)
-      _(result).wont_be_nil
+      _(result).must_be_kind_of Petstore::Client::Models::PetPassport
     end
   end
 
@@ -951,6 +951,7 @@ describe Petstore::Client::Api::PetApi do
       _(client.url).must_equal('http://api.invalid/pet/7/treatment')
       _(JSON.parse(client.request_body)).must_equal({ 'drugName' => 'aspirin', 'dosage' => '5mg' })
       _(client.headers['Authorization']).must_equal('Bearer test-token')
+      _(client.headers.fetch('Content-Type')).must_equal('application/json')
       _(result).must_be_kind_of(Petstore::Client::Models::Medication)
       _(result.drug_name).must_equal('aspirin')
     end
@@ -1118,10 +1119,15 @@ describe Petstore::Client::Api::PetApi do
     end
 
     it 'an empty required path parameter is refused' do
+      client = RecordingPetClient.new
+      config = Petstore::Client::Configuration.new(base_url: 'http://localhost', default_headers: {})
+      api = Petstore::Client::Api::PetApi.new(client, config)
+
       err = assert_raises(ArgumentError) do
-        @api.get_pet_by_name('', Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'dogs', x_correlation_id: 'corr-1'))
+        api.get_pet_by_name('', Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'dogs', x_correlation_id: 'corr-1'))
       end
-      _(err.message).must_include 'name'
+      _(err.message).must_equal("Missing the required parameter 'name' when calling PetApi.get_pet_by_name")
+      _(client.calls).must_equal(0)
     end
 
     it 'get pet by name rejects a dot segment before dispatch' do
@@ -1584,7 +1590,7 @@ describe Petstore::Client::Api::PetApi do
       )
       api.set_pet_preferences(1, options)
       sent = captured.pop
-      _(sent).must_include 'tags=a&tags=b'
+      _(sent).must_equal 'nickname=Rex&tags=a&tags=b'
       _(sent).wont_include 'tags=a,b'
       _(sent).wont_include 'tags%5B%5D'
     end
@@ -2237,6 +2243,24 @@ describe Petstore::Client::Api::PetApi do
         controlled_pet_api(server).get_pet_by_id(7, get_options(request_url: with_user))
         _(server.requests.length).must_equal 1
         _(server.values('Authorization').grep(/\ABearer /)).must_be_empty
+      end
+
+      with_pets do |server|
+        api = controlled_pet_api(server)
+        base = 'https://api.example.test/v1'
+        _(api.send(:credential_allowed?, '/pet/7', base, [])).must_equal(true)
+        _(api.send(:credential_allowed?, 'HTTPS://API.example.test:443/x', base, [])).must_equal(true)
+        _(api.send(:credential_allowed?, 'https://files.example.test/x', 'https://api.example.test', ['https://files.example.test'])).must_equal(true)
+        [
+          'http://api.example.test/x',
+          'https://api.example.test:8443/x',
+          'https://files.example.test/x',
+          'https://user@api.example.test/x',
+          'https://other.test\\@api.example.test/x',
+          'https://api.example.test\\.other.test/x'
+        ].each do |foreign|
+          _(api.send(:credential_allowed?, foreign, 'https://api.example.test', [])).must_equal(false, foreign)
+        end
       end
     end
 

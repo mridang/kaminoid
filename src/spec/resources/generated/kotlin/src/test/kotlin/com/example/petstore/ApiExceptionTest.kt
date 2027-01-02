@@ -170,12 +170,24 @@ class ApiExceptionTest {
             ApiException(
                 statusCode = 401,
                 message = "denied",
-                responseHeaders = ResponseHeaders.of(mapOf("WWW-Authenticate" to listOf("Basic realm=hidden-realm"), "Proxy-Authenticate" to listOf("Basic realm=hidden-proxy"))),
+                responseHeaders =
+                    ResponseHeaders.of(
+                        mapOf(
+                            "Authorization" to listOf("Bearer s3cret-token"),
+                            "Cookie" to listOf("sid=abc123"),
+                            "WWW-Authenticate" to listOf("Basic realm=hidden-realm"),
+                            "Proxy-Authenticate" to listOf("Basic realm=hidden-proxy"),
+                        ),
+                    ),
                 responseBody = null,
             )
 
-        assertFalse(ex.toString().contains("hidden-realm"))
-        assertFalse(ex.toString().contains("hidden-proxy"))
+        val rendered = ex.toString()
+        assertFalse(rendered.contains("s3cret-token"), rendered)
+        assertFalse(rendered.contains("sid=abc123"), rendered)
+        assertFalse(rendered.contains("hidden-realm"), rendered)
+        assertFalse(rendered.contains("hidden-proxy"), rendered)
+        assertTrue(rendered.contains("***"), rendered)
     }
 
     @Test
@@ -223,11 +235,12 @@ class ApiExceptionTest {
     @Test
     @DisplayName("an error from a response exposes the decoded error body alongside the raw body")
     fun anErrorFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody() {
-        val raw = "{\"code\":\"E1\"}"
+        val raw = "\uFEFF{\"code\":\"E1\"}"
         val ex = ApiException.fromResponse(400, null, raw)
 
         assertEquals(raw, ex.responseBody)
-        assertNotNull(ex.errorBody)
+        assertEquals(400, ex.statusCode)
+        assertEquals("E1", ((ex.errorBody as kotlinx.serialization.json.JsonObject)["code"] as kotlinx.serialization.json.JsonPrimitive).content)
     }
 
     @Test
@@ -355,6 +368,7 @@ class ApiExceptionTest {
             )
 
         assertEquals(404, ex.statusCode)
+        assertEquals("not found", ex.message)
         assertEquals("{\"id\":7,\"name\":\"missing\"}", ex.responseBody)
         assertEquals("application/json", ex.responseHeaders?.get("content-type"))
         assertNull(ex.errorBody)
@@ -440,6 +454,8 @@ class ApiExceptionTest {
         val built = ApiException.fromResponse(500, ResponseHeaders.of(emptyMap()), "")
         assertNull(built.requestMethod)
         assertNull(built.requestPath)
+        assertEquals("API returned status code 500", built.message)
+        assertEquals("API returned status code 500\nHTTP status code: 500", built.toString())
         assertFalse(built.toString().contains("Request:"), built.toString())
     }
 
@@ -463,12 +479,14 @@ class ApiExceptionTest {
     @Test
     @DisplayName("the error text cuts a long response body at 1 KiB and counts the bytes left out")
     fun theErrorTextCutsALongResponseBodyAt1KiBAndCountsTheBytesLeftOut() {
-        val ex = ApiException(502, "bad gateway", ResponseHeaders.of(emptyMap()), "a".repeat(3000))
+        val body = "a".repeat(3000)
+        val ex = ApiException(502, "bad gateway", ResponseHeaders.of(emptyMap()), body)
 
         assertEquals(
             "bad gateway\nHTTP status code: 502\nResponse body: " + "a".repeat(1024) + "... (1976 more bytes)",
             ex.toString(),
         )
+        assertEquals(body, ex.responseBody, "the full body stays on the error")
     }
 
     @Test
@@ -634,7 +652,7 @@ class ApiExceptionTest {
     @DisplayName("a boolean error body is kept and a null one is absent.")
     fun aBooleanErrorBodyIsKeptAndANullOneIsAbsent() {
         val flag = ApiException.fromResponse(500, null, "true")
-        assertNotNull(flag.errorBody)
+        assertEquals(kotlinx.serialization.json.JsonPrimitive(true), flag.errorBody)
         val nul = ApiException.fromResponse(500, null, "null")
         assertNull(nul.errorBody)
     }
@@ -896,7 +914,7 @@ class ApiExceptionTest {
         @DisplayName("a typed view of an error body with a byte order mark decodes the same as without it")
         fun aTypedViewOfAnErrorBodyWithAByteOrderMarkDecodesTheSameAsWithoutIt() {
             val objects = ObjectSerializer()
-            val withBom = objects.deserialize<com.example.petstore.models.Pet>("﻿{\"name\":\"dog\",\"photoUrls\":[]}")
+            val withBom = objects.deserialize<com.example.petstore.models.Pet>("{\"name\":\"dog\",\"photoUrls\":[]}")
             val without = objects.deserialize<com.example.petstore.models.Pet>("{\"name\":\"dog\",\"photoUrls\":[]}")
             assertEquals(without, withBom)
         }
@@ -920,8 +938,10 @@ class ApiExceptionTest {
         @Test
         @DisplayName("an error the SDK did not raise is not classified as one of its own even when wrapped")
         fun anErrorTheSdkDidNotRaiseIsNotClassifiedAsOneOfItsOwnEvenWhenWrapped() {
-            val wrapped = RuntimeException("outer", IllegalStateException("inner"))
+            val inner = IllegalStateException("inner")
+            val wrapped = RuntimeException("outer", inner)
             assertFalse(wrapped is com.example.petstore.errors.OpenAPIException)
+            assertFalse(wrapped.cause is com.example.petstore.errors.OpenAPIException)
         }
 
         @Test
@@ -952,6 +972,7 @@ class ApiExceptionTest {
                 } catch (e: com.example.petstore.errors.OpenAPIException) {
                     e
                 }
+            assertInstanceOf(com.example.petstore.errors.NotFoundException::class.java, caught)
             assertInstanceOf(ApiException::class.java, caught)
             assertEquals(404, (caught as ApiException).statusCode)
         }

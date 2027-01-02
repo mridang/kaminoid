@@ -13,16 +13,21 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class NumberChoice(
-    /**
-     * The `number` property.
-     */
-    @SerialName("number")
-    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-    val number: Long? = null,
-)
+  /**
+   * The `number` property.
+   */
+  @SerialName("number")
+  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+  val number: Long? = null,
+) {
+}

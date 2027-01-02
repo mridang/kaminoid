@@ -309,6 +309,7 @@ void main() {
         {},
         null,
       );
+      expect(resp.statusCode, equals(200));
       final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
       final headers = parsed['headers'] as Map<String, dynamic>;
       final requestId = headers['x-request-id'] as String?;
@@ -332,21 +333,46 @@ void main() {
         callerHeaders,
         null,
       );
+      expect(resp.statusCode, equals(200));
       final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
       final headers = parsed['headers'] as Map<String, dynamic>;
       expect(headers['accept'], equals('application/json'));
     });
 
     test('a redirect is followed when redirects are enabled', () async {
-      final transport = TransportOptionsBuilder().followRedirects(true).build();
-      final client = DefaultApiClient(transportOptions: transport);
-      final resp = await client.sendRequest(
-        'GET',
-        '$chasmHttpUrl/test/redirect/302',
-        {},
-        null,
-      );
-      expect(resp.statusCode, equals(200));
+      final paths = <String>[];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        paths.add(request.uri.path);
+        await request.drain<void>();
+        if (request.uri.path == '/start') {
+          request.response
+            ..statusCode = 302
+            ..headers.set('Location', '/landed')
+            ..close();
+          return;
+        }
+        request.response
+          ..statusCode = 200
+          ..close();
+      });
+
+      try {
+        final transport = TransportOptionsBuilder()
+            .followRedirects(true)
+            .build();
+        final client = DefaultApiClient(transportOptions: transport);
+        final resp = await client.sendRequest(
+          'GET',
+          'http://127.0.0.1:${server.port}/start',
+          {},
+          null,
+        );
+        expect(resp.statusCode, equals(200));
+        expect(paths, equals(['/start', '/landed']));
+      } finally {
+        await server.close();
+      }
     });
 
     /* The child process compiles the SDK before it sends the request, which a

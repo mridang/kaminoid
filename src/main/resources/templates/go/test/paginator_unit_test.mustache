@@ -36,13 +36,18 @@ func TestPaginator_AnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(t *t
 		requests := 0
 		pages := newNextURLPaginator("http://localhost/items", "/items", func(*string) (*ApiResult[[]string], error) {
 			requests++
-			data := []string{"item"}
+			data := []string{"i0"}
 			return NewApiResult(200, &data, "", NewResponseHeaders(map[string][]string{})), nil
 		}, func(body []string) []string { return body }, func(*ApiResult[[]string]) (string, bool) { return next, true })
-		for _, err := range pages.Items() {
+		var items []string
+		for item, err := range pages.Items() {
 			if err != nil {
 				t.Fatalf("unexpected error for %q: %v", next, err)
 			}
+			items = append(items, item)
+		}
+		if fmt.Sprint(items) != "[i0]" {
+			t.Errorf("expected the items [i0] for %q, got %v", next, items)
 		}
 		if requests != 1 {
 			t.Errorf("expected one request for %q, got %d", next, requests)

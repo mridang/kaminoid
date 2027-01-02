@@ -417,10 +417,13 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         auth.setApiClient(client)
 
         runBlocking { auth.exchangeCode("auth-code-xyz") }
-        assertThrowsExactly(com.example.petstore.errors.OAuth2ServerException::class.java) {
-            runBlocking { auth.getAuthHeaders() }
-        }
+        val failure =
+            assertThrowsExactly(com.example.petstore.errors.OAuth2ServerException::class.java) {
+                runBlocking { auth.getAuthHeaders() }
+            }
 
+        assertEquals("invalid_grant", failure.code)
+        assertEquals(400, failure.statusCode)
         assertEquals(2, client.requestCount)
     }
 
@@ -564,7 +567,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
                 authorizationUrl = "https://auth.example.com/authorize",
                 tokenUrl = "https://auth.example.com/token",
                 redirectUri = "https://app.example.com/callback",
-                scopes = listOf("read"),
+                scopes = listOf("a~b", "c*d"),
             )
 
         val url = auth.buildAuthorizationUrl("st~*!'() x")
@@ -572,6 +575,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertTrue(url.contains("client_id=id-._~%2A%21%27%28%29&"), url)
         assertTrue(url.contains("state=st~%2A%21%27%28%29%20x"), url)
         assertTrue(url.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&"), url)
+        assertTrue(url.contains("scope=a~b%20c%2Ad"), url)
     }
 
     @Test
@@ -744,6 +748,18 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         }
         val ex = assertThrows(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
         assertEquals("Must call exchangeCode() before making API requests", ex.message)
+
+        val manager = OAuth2TokenManager()
+        val managerClient = FakeApiClient()
+        managerClient.enqueue("""{"error":"invalid_grant"}""", statusCode = 400)
+        manager.apiClient = managerClient
+        assertThrows(com.example.petstore.errors.OAuth2ServerException::class.java) {
+            runBlocking {
+                manager.exchange("https://auth.example.com/token", mapOf("grant_type" to "authorization_code"))
+            }
+        }
+        assertFalse(manager.isExchanged())
+        assertNull(manager.getRefreshToken())
     }
 
     @Test

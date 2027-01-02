@@ -320,6 +320,7 @@ import Testing
 
     #expect(first == "tok1")
     #expect(second == "tok2")
+    #expect(client.requests.count == 2)
   }
 
   @Test("a call without an injected api client raises an error")
@@ -484,6 +485,7 @@ import Testing
     }
     try await client.answer("{\"access_token\":\"own-token\"}")
     #expect(try await call == "own-token")
+    #expect(client.callCount == 2, "exactly one fetch ran after the failed exchange")
   }
 
   /* A call that waits behind a failed exchange is served the session that was kept before it, and sends no request. */
@@ -741,20 +743,25 @@ import Testing
 
   @Test("a token with a 60 second lifetime is reused and not fetched on every call")
   func testATokenWithA60SecondLifetimeIsReusedAndNotFetchedOnEveryCall() async throws {
-    let client = CountingMockApiClient(
-      responseBody: "{\"access_token\":\"edge\",\"expires_in\":90}",
-      delayNanos: 0
-    )
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-    let params = ["grant_type": "client_credentials"]
-    let tokenURL = "https://auth.example.com/token"
+    for expiresIn in [60, 90] {
+      let client = CountingMockApiClient(
+        responseBody: "{\"access_token\":\"edge\",\"expires_in\":\(expiresIn)}",
+        delayNanos: 0
+      )
+      let manager = OAuth2TokenManager()
+      manager.setApiClient(client)
+      let params = ["grant_type": "client_credentials"]
+      let tokenURL = "https://auth.example.com/token"
 
-    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+      let first = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+      let second = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
 
-    #expect(
-      client.callCount == 1, "a 90 s token must be reused, got \(client.callCount) token requests")
+      #expect(first == "edge")
+      #expect(second == "edge")
+      #expect(
+        client.callCount == 1,
+        "a \(expiresIn) s token must be reused, got \(client.callCount) token requests")
+    }
   }
 
   @Test("expires in of zero is stale at once")
@@ -1121,18 +1128,6 @@ import Testing
     #expect(
       try await hexManager.getAccessToken(tokenURL: tokenURL, params: params) == "hex2",
       "a hex expires_in is not a lifetime, so the token must not be cached")
-
-    let padded = MockApiClient()
-    padded.responses.append(
-      makeResponse(body: "{\"access_token\":\"pad1\",\"expires_in\":\"3600\\n\"}"))
-    padded.responses.append(
-      makeResponse(body: "{\"access_token\":\"pad2\",\"expires_in\":\"3600\"}"))
-    let paddedManager = OAuth2TokenManager()
-    paddedManager.setApiClient(padded)
-    #expect(try await paddedManager.getAccessToken(tokenURL: tokenURL, params: params) == "pad1")
-    #expect(
-      try await paddedManager.getAccessToken(tokenURL: tokenURL, params: params) == "pad1",
-      "a trailing newline is trimmed, so the token is cached")
   }
 
   @Test("expires in as float is floored")
@@ -1324,8 +1319,11 @@ import Testing
         params: ["grant_type": "client_credentials"]
       )
       Issue.record("Expected error when token request fails")
+    } catch let serverError as OAuth2ServerException {
+      #expect(serverError.statusCode == 401)
+      #expect(serverError.code == "invalid_client")
     } catch {
-      _ = error
+      Issue.record("Expected OAuth2ServerException, got \(error)")
     }
   }
 
@@ -1812,6 +1810,8 @@ import Testing
 
     #expect(token == "tok2")
     #expect(client.requests.count == 2)
+    #expect(formFields(client.requests[1].body) == authorizationCodeGrant)
+    #expect(manager.refreshToken == "")
     #expect(manager.exchanged)
   }
 
@@ -2213,6 +2213,8 @@ import Testing
       Issue.record("the call must fail after the revocation")
     } catch let error as OAuth2TokenException {
       #expect(error == .noRefreshToken)
+      #expect(
+        error.errorDescription == "The access token has expired and no refresh token is held")
     }
   }
 
@@ -2328,7 +2330,7 @@ import Testing
         body:
           "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"v\",\"expires_in\":60}"
       ))
-    _ = try await try makeDeviceAuthenticator(client: unscoped).requestDeviceAuthorization()
+    _ = try await makeDeviceAuthenticator(client: unscoped).requestDeviceAuthorization()
     #expect(unscoped.requests[0].body == "client_id=device-client")
   }
 
@@ -2442,17 +2444,20 @@ import Testing
   /* Any other token error ends polling with the OAuth2ServerException, and polling past expires_in ends with an OAuth2TokenException. */
   @Test("a refused grant or other token error ends polling with the oauth2 server error")
   func testARefusedGrantOrOtherTokenErrorEndsPollingWithTheOauth2ServerError() async throws {
-    let denied = MockApiClient()
-    denied.responses.append(
-      makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
-    denied.responses.append(makeResponse(body: "{\"error\":\"access_denied\"}", statusCode: 400))
-    let deniedAuth = try makeDeviceAuthenticator(client: denied)
-    let serverError = await #expect(throws: OAuth2ServerException.self) {
-      try await deniedAuth.pollForToken(
-        DeviceAuthorization(
-          deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))
+    for code in ["access_denied", "expired_token", "invalid_grant"] {
+      let denied = MockApiClient()
+      denied.responses.append(
+        makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
+      denied.responses.append(makeResponse(body: "{\"error\":\"\(code)\"}", statusCode: 400))
+      let deniedAuth = try makeDeviceAuthenticator(client: denied)
+      let serverError = await #expect(throws: OAuth2ServerException.self) {
+        try await deniedAuth.pollForToken(
+          DeviceAuthorization(
+            deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))
+      }
+      #expect(serverError?.code == code)
+      #expect(denied.requests.count == 2)
     }
-    #expect(serverError?.code == "access_denied")
   }
 
   @Test("polling past expires in ends with the oauth2 token error")

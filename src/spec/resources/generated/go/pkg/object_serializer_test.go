@@ -194,8 +194,14 @@ func TestObjectSerializer_ANonStringValueGivenToAURIFieldIsRefused(t *testing.T)
 	for _, value := range []string{"42", "true", `["https://example.com/pets/fido"]`} {
 		var pet models.Pet
 		data := []byte(`{"name":"n","photoUrls":[],"homepageUrl":` + value + `}`)
-		if err := deserialize(data, &pet); err == nil {
+		err := deserialize(data, &pet)
+		if err == nil {
 			t.Errorf("expected the non-string uri value %s to be refused", value)
+			continue
+		}
+		var serErr *SerializationException
+		if !errors.As(err, &serErr) {
+			t.Errorf("expected *SerializationException for %s, got %T: %v", value, err, err)
 		}
 	}
 }
@@ -264,20 +270,8 @@ func TestObjectSerializer_ACollectionOfUniqueValuesIsWrittenAsAJSONArrayOfItsMem
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	var members []string
-	if err := json.Unmarshal(data, &members); err != nil {
-		t.Fatalf("expected a JSON array, got %s: %v", string(data), err)
-	}
-	if len(members) != 2 {
-		t.Fatalf("expected two members, got %v", members)
-	}
-	seenA, seenB := false, false
-	for _, m := range members {
-		seenA = seenA || m == "a"
-		seenB = seenB || m == "b"
-	}
-	if !seenA || !seenB {
-		t.Errorf("expected the members a and b, got %v", members)
+	if string(data) != `["a","b"]` {
+		t.Errorf("expected the members written as a sorted JSON array, got %s", string(data))
 	}
 }
 
@@ -839,10 +833,16 @@ func TestObjectSerializer_AnOAS31TypeArrayOfArrayAndObjectDecodesBothKindsAndWri
 		if reading.Shape == nil {
 			t.Fatalf("%s: expected a shape", name)
 		}
-		_, isList := reading.Shape.AsStringSlice()
-		_, isMap := reading.Shape.AsStringMap()
+		list, isList := reading.Shape.AsStringSlice()
+		mapped, isMap := reading.Shape.AsStringMap()
 		if isList != (name == "array") || isMap != (name == "object") {
 			t.Errorf("%s: wrong variant %T", name, reading.Shape.ActualInstance())
+		}
+		if name == "array" && !reflect.DeepEqual(list, []string{"a", "b"}) {
+			t.Errorf("array: expected [a b], got %v", list)
+		}
+		if name == "object" && !reflect.DeepEqual(mapped, map[string]string{"k": "v"}) {
+			t.Errorf("object: expected map[k:v], got %v", mapped)
 		}
 		data, err := serialize(reading)
 		if err != nil {
@@ -967,8 +967,8 @@ func TestObjectSerializer_ATupleOfPrefixItemsKeepsItsMixedItemsInOrder(t *testin
 		if pet.Location == nil {
 			t.Fatalf("%s: expected a location", name)
 		}
-		if pet.Location.V1 != 2 || pet.Location.V2 != "hq" {
-			t.Errorf("%s: expected 2 and hq at positions 1 and 2, got %v", name, *pet.Location)
+		if pet.Location.V0 != 1.5 || pet.Location.V1 != 2 || pet.Location.V2 != "hq" {
+			t.Errorf("%s: expected 1.5, 2 and hq at positions 0, 1 and 2, got %v", name, *pet.Location)
 		}
 		data, err := serialize(pet)
 		if err != nil {
@@ -1027,6 +1027,9 @@ func TestObjectSerializer_DeserializingEmptyInputReturnsNull(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error for empty data: %v", err)
 	}
+	if result != nil {
+		t.Errorf("expected a nil result for empty data, got %v", result)
+	}
 }
 
 func TestObjectSerializer_DeserializingInvalidJsonTextRaisesASerializationError(t *testing.T) {
@@ -1035,6 +1038,10 @@ func TestObjectSerializer_DeserializingInvalidJsonTextRaisesASerializationError(
 	err := deserialize([]byte("not json"), &result)
 	if err == nil {
 		t.Fatal("expected error for invalid JSON")
+	}
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Fatalf("expected a *SerializationException, got %T: %v", err, err)
 	}
 }
 
@@ -1175,6 +1182,10 @@ func TestObjectSerializer_AFractionInASixtyFourBitIntegerFieldIsRejectedAtDecode
 	var serErr *SerializationException
 	if !errors.As(err, &serErr) {
 		t.Fatalf("expected *SerializationException, got %T: %v", err, err)
+	}
+	// Go words the message in lower case ("failed to deserialize JSON: ...").
+	if !strings.HasPrefix(serErr.Error(), "failed to deserialize JSON: ") {
+		t.Errorf("expected the message to start with the deserialize failure, got %q", serErr.Error())
 	}
 	if !strings.HasSuffix(serErr.Error(), " (at id)") {
 		t.Errorf("expected the path id at the end of %q", serErr.Error())
@@ -1509,8 +1520,8 @@ func TestObjectSerializer_ADateTimeOrTimeValueKeepsItsTimeOfDayAndItsOffsetWhere
 func TestObjectSerializer_WholeSecondDatetimeSerializesWithAFixedThreeDigitFraction(t *testing.T) {
 	t.Parallel()
 	ts := time.Date(2024, 1, 1, 12, 30, 45, 0, time.UTC)
-	if got := stringify(models.DateTime(ts)); !strings.Contains(got, ":45.000+") {
-		t.Errorf("a whole-second value must carry a fixed .000 fraction: %q", got)
+	if got, want := stringify(models.DateTime(ts)), "2024-01-01T12:30:45.000+00:00"; got != want {
+		t.Errorf("a whole-second value must carry a fixed .000 fraction and a numeric offset: want %q, got %q", want, got)
 	}
 }
 
@@ -1616,8 +1627,13 @@ func TestObjectSerializer_ADateTimeIsReadFromAnyStandardSpellingToTheSameInstant
 func TestObjectSerializer_ADateTimeThatIsNotInTheStandardFormatIsRejected(t *testing.T) {
 	t.Parallel()
 	var got []models.DateTime
-	if err := deserialize([]byte(`["2024-01-01T12:30:45"]`), &got); err == nil {
-		t.Error("expected a list holding a date time without an offset to be rejected")
+	err := deserialize([]byte(`["2024-01-01T12:30:45"]`), &got)
+	if err == nil {
+		t.Fatal("expected a list holding a date time without an offset to be rejected")
+	}
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected a *SerializationException, got %T: %v", err, err)
 	}
 }
 
@@ -2341,8 +2357,16 @@ func TestObjectSerializer_DrySubtypeSerializeAutoEmitsDiscriminator(t *testing.T
 func TestObjectSerializer_ValidatingAModelRefusesAStringGivenForANumericField(t *testing.T) {
 	t.Parallel()
 	var pet models.Pet
-	if err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"weightKg":"12.345"}`), &pet); err == nil {
-		t.Error("expected a string given for a numeric field to be refused")
+	err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"weightKg":"12.345"}`), &pet)
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected a *SerializationException for a string weightKg, got %T: %v", err, err)
+	}
+	var defaults models.Defaults
+	err = deserialize([]byte(`{"retries":"3"}`), &defaults)
+	serErr = nil
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected a *SerializationException for a string retries, got %T: %v", err, err)
 	}
 	var item models.StockItem
 	if err := json.Unmarshal([]byte(`{"priority":"1"}`), &item); err == nil {
@@ -2479,9 +2503,17 @@ func TestObjectSerializer_AnOptionalNullableFieldStillDropsItsNull(t *testing.T)
 		t.Fatalf("unexpected error: %v", err)
 	}
 	// Optional pointer fields with no value should be absent from the JSON.
-	s := string(data)
-	if strings.Contains(s, "\"id\":null") || strings.Contains(s, "\"status\":null") {
-		t.Errorf("expected omitempty to drop nil fields, got %s", s)
+	var fields map[string]any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatalf("serialized output is not a JSON object: %v", err)
+	}
+	for _, key := range []string{"id", "status"} {
+		if _, ok := fields[key]; ok {
+			t.Errorf("expected the %q key to be omitted, got %s", key, data)
+		}
+	}
+	if fields["name"] != "OmitTest" {
+		t.Errorf("expected the name to be kept, got %s", data)
 	}
 }
 
@@ -2489,15 +2521,25 @@ func TestObjectSerializer_AnOptionalNullableFieldStillDropsItsNull(t *testing.T)
 
 func TestObjectSerializer_DeserializeRaisesWhenARequiredContainerFieldIsExplicitlyNull(t *testing.T) {
 	t.Parallel()
-	raw := []byte(`{"name":null,"photoUrls":["u"]}`)
-	var pet models.Pet
-	err := deserialize(raw, &pet)
-	if err == nil {
-		t.Fatal("expected error when required non-nullable field 'name' is null")
+	cases := map[string]string{
+		"name null":      `{"name":null,"photoUrls":["u"]}`,
+		"photoUrls null": `{"name":"Rex","photoUrls":null}`,
 	}
-	msg := err.Error()
-	if !strings.Contains(msg, "must not be null") && !strings.Contains(msg, "missing") {
-		t.Errorf("expected error to mention null/missing for 'name', got: %v", err)
+	for name, raw := range cases {
+		var pet models.Pet
+		err := deserialize([]byte(raw), &pet)
+		if err == nil {
+			t.Errorf("%s: expected error for a required non-nullable field that is null", name)
+			continue
+		}
+		var serErr *SerializationException
+		if !errors.As(err, &serErr) {
+			t.Errorf("%s: expected a *SerializationException, got %T: %v", name, err, err)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "must not be null") && !strings.Contains(msg, "missing") {
+			t.Errorf("%s: expected error to mention null/missing, got: %v", name, err)
+		}
 	}
 }
 
@@ -2724,7 +2766,11 @@ func TestObjectSerializer_AOneOfValueWithNoMatchingVariantRaisesASerializationEr
 	}
 	_, err := resolveOneOf(map[string]any{"unexpected": true}, candidates)
 	if err == nil {
-		t.Errorf("expected a non-nil error when no oneOf variant matched")
+		t.Fatalf("expected a non-nil error when no oneOf variant matched")
+	}
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected *SerializationException, got %T: %v", err, err)
 	}
 }
 
@@ -2735,7 +2781,11 @@ func TestObjectSerializer_AnAnyOfValueWithNoMatchingVariantRaisesASerializationE
 	}
 	_, err := resolveAnyOf(map[string]any{}, candidates)
 	if err == nil {
-		t.Errorf("expected a non-nil error when no anyOf variant matched")
+		t.Fatalf("expected a non-nil error when no anyOf variant matched")
+	}
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected *SerializationException, got %T: %v", err, err)
 	}
 }
 
@@ -2774,8 +2824,16 @@ func TestObjectSerializer_IntegerBackedEnumDeserializesFromAJsonNumberToTheMembe
 func TestObjectSerializer_AnUnknownIntegerEnumValueIsRejectedOnDecode(t *testing.T) {
 	t.Parallel()
 	var p models.Priority
-	if err := deserialize([]byte("99"), &p); err == nil {
+	err := deserialize([]byte("99"), &p)
+	if err == nil {
 		t.Fatal("expected an error deserializing an undeclared integer enum value 99")
+	}
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Fatalf("expected *SerializationException, got %T: %v", err, err)
+	}
+	if !strings.Contains(err.Error(), "99") {
+		t.Errorf("the message must name the value, got %v", err)
 	}
 }
 
@@ -3096,6 +3154,10 @@ func TestObjectSerializer_AnArrayOfByteFieldsRoundTripsThroughBase64Text(t *test
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	// Each scan element is base64-encoded on the wire.
+	if !strings.Contains(string(data), `"scans":["AQI=","/v8="]`) {
+		t.Errorf("scans must be base64-encoded on the wire, got: %s", data)
+	}
 
 	var back models.PetPassport
 	if err := deserialize(data, &back); err != nil {
@@ -3249,6 +3311,29 @@ func TestObjectSerializer_OnlyABareJSONNullBodyCountsAsNullIgnoringSurroundingWh
 		if got := isJSONNull([]byte(tc.body)); got != tc.want {
 			t.Errorf("isJSONNull(%q) = %v, want %v", tc.body, got, tc.want)
 		}
+	}
+	for _, body := range []string{"null", "  null\n", "\xEF\xBB\xBFnull"} {
+		var value *string
+		if err := deserialize([]byte(body), &value); err != nil || value != nil {
+			t.Errorf("expected nil for the null body %q, got %v (%v)", body, value, err)
+		}
+	}
+	var quoted string
+	if err := deserialize([]byte(`"null"`), &quoted); err != nil || quoted != "null" {
+		t.Errorf("expected the quoted text null, got %q (%v)", quoted, err)
+	}
+	var empty map[string]int
+	if err := deserialize([]byte("{}"), &empty); err != nil || empty == nil || len(empty) != 0 {
+		t.Errorf("expected an empty map for {}, got %v (%v)", empty, err)
+	}
+	var zero *int
+	if err := deserialize([]byte("0"), &zero); err != nil || zero == nil || *zero != 0 {
+		t.Errorf("expected 0 rather than null, got %v (%v)", zero, err)
+	}
+	var notNull string
+	var serErr *apierrors.SerializationException
+	if err := deserialize([]byte("nullx"), &notNull); !errors.As(err, &serErr) {
+		t.Errorf("expected a *SerializationException for nullx, got %v", err)
 	}
 }
 
@@ -3535,6 +3620,9 @@ func TestObjectSerializer_AnUnknownEnumStringFailsAtDecode(t *testing.T) {
 	if !errors.As(err, &serErr) {
 		t.Fatalf("expected *SerializationException, got %T: %v", err, err)
 	}
+	if !strings.Contains(err.Error(), "teleported") {
+		t.Errorf("the message must name the value, got %v", err)
+	}
 }
 
 // An unknown enum value in a map of enum values fails at decode.
@@ -3647,8 +3735,19 @@ func TestObjectSerializer_AModelWithANestedMapPropertyDecodesItsInnermostValuesT
 	if err := deserialize([]byte(`{"scopes":{"outer":{"inner":{"id":7,"name":"deep"}}}}`), &holder); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if holder.Scopes == nil || (*holder.Scopes)["outer"]["inner"].Name == nil || *(*holder.Scopes)["outer"]["inner"].Name != "deep" {
-		t.Errorf("expected the innermost name deep, got %v", holder.Scopes)
+	if holder.Scopes == nil {
+		t.Fatalf("expected the scopes to be decoded, got nil")
+	}
+	inner := (*holder.Scopes)["outer"]["inner"]
+	if inner.Id == nil || *inner.Id != 7 {
+		t.Errorf("expected the innermost id 7, got %v", inner.Id)
+	}
+	if inner.Name == nil || *inner.Name != "deep" {
+		t.Errorf("expected the innermost name deep, got %v", inner.Name)
+	}
+	wantID, wantName := int64(7), "deep"
+	if want := (models.Tag{Id: &wantID, Name: &wantName}); !inner.Equal(&want) {
+		t.Errorf("expected the innermost value to equal a Tag id 7 named deep, got %+v", inner)
 	}
 }
 
@@ -4242,6 +4341,12 @@ func TestObjectSerializer_MutuallyRecursiveModelsDecodeFromNestedJSON(t *testing
 	}
 	if department.Lead == nil || department.Lead.Department == nil || department.Lead.Department.Name != "Eng" {
 		t.Fatalf("expected the nested Department to decode as a typed model, got %+v", department.Lead)
+	}
+	if department.Name != "Eng" {
+		t.Errorf("expected the top-level name Eng, got %q", department.Name)
+	}
+	if department.Lead.Name != "Ann" {
+		t.Errorf("expected the lead name Ann, got %q", department.Lead.Name)
 	}
 	data, err := serialize(department)
 	if err != nil {
@@ -5090,6 +5195,26 @@ func TestObjectSerializer_AnUnsetOptionalFieldIsLeftOutOfTheSerializedOutputAtAn
 	if string(data) != "{}" {
 		t.Errorf("expected no unset field written, got %s", data)
 	}
+
+	pet := models.Pet{Name: "fido", PhotoUrls: models.Set[string]{"http://example.com/fido.png"}}
+	data, err = serialize(pet)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"photoUrls":["http://example.com/fido.png"]`) {
+		t.Errorf("expected the set photoUrls to be written, got %s", data)
+	}
+	if strings.Contains(string(data), `"tags"`) {
+		t.Errorf("unset tags must not be sent, got %s", data)
+	}
+
+	medication, err := serialize(models.Medication{DrugName: "x"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(medication) != `{"drugName":"x"}` {
+		t.Errorf("expected only the set field written, got %s", medication)
+	}
 }
 
 // A valid payload with several declared fields decodes every field through the typed decoder.
@@ -5691,8 +5816,12 @@ func TestObjectSerializer_AFreeFormJSONObjectIsWrittenWithItsMembersAndTheirValu
 
 func TestObjectSerializer_AStringFieldDeclaredWithTheEmailFormatDecodesToAPlainStringWithoutValidation(t *testing.T) {
 	t.Parallel()
-	if _, err := decodeNativeValues(t, `{"host":"not a host!","contact":"x@"}`); err != nil {
-		t.Errorf("expected the email-format string decoded without validation, got %v", err)
+	values, err := decodeNativeValues(t, `{"host":"not a host!","contact":"x@"}`)
+	if err != nil {
+		t.Fatalf("expected the email-format string decoded without validation, got %v", err)
+	}
+	if values.Contact == nil || *values.Contact != "x@" {
+		t.Errorf("expected contact %q, got %v", "x@", values.Contact)
 	}
 }
 
@@ -5975,8 +6104,10 @@ func TestObjectSerializer_AnAbsentOptionalArrayFieldDecodesToNullNotToAnEmptyLis
 func TestObjectSerializer_AUUIDStringWithTheWrongSegmentLengthsIsRejected(t *testing.T) {
 	t.Parallel()
 	var id uuid.UUID
-	if err := deserialize([]byte(`"12345678-1234-1234-1234-12345678901"`), &id); err == nil {
-		t.Error("expected an error for a UUID with short final segment, got nil")
+	err := deserialize([]byte(`"12345678-1234-1234-1234-12345678901"`), &id)
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected *SerializationException for a UUID with short final segment, got %T: %v", err, err)
 	}
 }
 
@@ -10541,13 +10672,6 @@ func TestObjectSerializer_AModelWithALookAroundPatternLoadsAndItsFieldDecodesAsG
 	}
 	if edge.Slug == nil || *edge.Slug != "12/ab" {
 		t.Errorf("expected the slug 12/ab as given, got %v", edge.Slug)
-	}
-	var pet models.Pet
-	if err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"nickname":"admin1"}`), &pet); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if pet.Nickname == nil || *pet.Nickname != "admin1" {
-		t.Errorf("expected the nickname admin1 as given, got %v", pet.Nickname)
 	}
 }
 

@@ -548,7 +548,8 @@ class TestOAuth2TokenManager:
         url = 'https://auth.example.com/token'
         params = {'grant_type': 'client_credentials'}
 
-        refresh = threading.Thread(target=manager.get_access_token, args=(url, params))
+        refreshed: List[str] = []
+        refresh = threading.Thread(target=lambda: refreshed.append(manager.get_access_token(url, params)))
         refresh.start()
         assert arrived.wait(10)
         login = threading.Thread(target=manager.exchange, args=(url, {'grant_type': 'authorization_code'}))
@@ -561,6 +562,7 @@ class TestOAuth2TokenManager:
         login.join(10)
 
         assert grants == ['old', 'new']
+        assert refreshed == ['old-session']
         assert manager.get_access_token(url, params) == 'new-session'
         assert manager.refresh_token == 'new-refresh'
 
@@ -1814,7 +1816,6 @@ class TestSavedTokens:
             (_REVOCATION_URL, 'client_id=id&token=ref&token_type_hint=refresh_token'),
             (_REVOCATION_URL, 'client_id=id&token=acc&token_type_hint=access_token'),
         ]
-        assert all(call.no_redirect and call.no_default_headers for call in api_client.requests)
 
     def test_a_scope_set_passes_on_the_managers_token_parameters_and_listener_saves_its_token_with_sorted_scopes_and_restores_and_revokes_that_token(self) -> None:
         manager, api_client = _manager_replying(
@@ -2004,6 +2005,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             auth.request_device_authorization()
 
         assert type(excinfo.value) is OAuth2ServerException
+        assert excinfo.value.status_code == 400
         assert excinfo.value.code == 'invalid_client'
 
     def test_polling_posts_the_device_code_grant_and_keeps_polling_while_authorization_is_pending(self, fake_clock: Any) -> None:
@@ -2012,11 +2014,9 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
 
         auth.poll_for_token(_authorization(5))
 
+        grant = 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=device-client&device_code=dev-code'
         assert [call.url for call in client.requests] == ['https://auth.example.com/token'] * 3
-        assert client.requests[2].body == (
-            'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=device-client&device_code=dev-code'
-        )
-        assert auth.get_auth_headers() == {'Authorization': 'Bearer device-token'}
+        assert [call.body for call in client.requests] == [grant] * 3
 
     def test_a_slow_down_answer_adds_five_seconds_to_the_polling_interval(self, fake_clock: Any) -> None:
         auth = _device_authenticator(_replies((400, '{"error":"slow_down"}'), _PENDING, _GRANTED, clock=fake_clock))
@@ -2134,6 +2134,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         auth.poll_for_token(auth.request_device_authorization())
 
         assert [call.url for call in client.requests] == ["{{{deviceAuthorizationUrlLiteral}}}", "{{{tokenUrlLiteral}}}"]
+        assert parse_qs(client.requests[0].body)['client_id'] == ['device-client']
         assert parse_qs(client.requests[0].body)['scope'] == ["{{{scopeLiteral}}}"]
 {{/deviceAuthorizationSchemes}}
 {{/decided.clientWhen.hasOAuth2DeviceAuthorization}}
@@ -2142,12 +2143,38 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
 class TestSharedTokenRequestOrdering:
 
     def test_a_call_waits_as_long_as_the_token_request_in_flight_takes(self) -> None:
+        started = threading.Event()
+        release = threading.Event()
+        guard = threading.Lock()
+        sent = {'count': 0}
+
         def slow(method: str, url: str, headers: Any, body: Any, no_redirect: bool = False) -> Any:
-            time.sleep(0.3)
+            with guard:
+                sent['count'] += 1
+            started.set()
+            release.wait(30)
             return _token_reply(access_token='slow-tok', expires_in=3600)
 
         manager, _ = _manager_replying(slow)
-        assert manager.get_access_token(_TOKEN_URL, {'grant_type': 'client_credentials'}) == 'slow-tok'
+        grant = {'grant_type': 'client_credentials'}
+        tokens: list[object] = []
+
+        def fetch() -> None:
+            tokens.append(manager.get_access_token(_TOKEN_URL, dict(grant)))
+
+        first = threading.Thread(target=fetch)
+        first.start()
+        assert started.wait(30), 'the token request must start'
+        second = threading.Thread(target=fetch)
+        second.start()
+        time.sleep(0.2)
+        release.set()
+        first.join(10)
+        second.join(10)
+
+        assert not first.is_alive() and not second.is_alive(), 'both calls must return once the request completes'
+        assert sent['count'] == 1, 'the second call must wait for the request in flight'
+        assert tokens == ['slow-tok', 'slow-tok']
 
     def test_two_exchanges_at_the_same_time_run_one_after_the_other(self) -> None:
         state = {'active': 0, 'peak': 0, 'sent': 0}

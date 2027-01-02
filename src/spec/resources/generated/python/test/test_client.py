@@ -607,9 +607,14 @@ class TestClientClose:
 
     def test_closing_a_client_releases_its_transport_at_once(self) -> None:
         pool = _SlowPool()
+        client = _owning(pool)
 
-        _owning(pool).close()
+        client.close()
 
+        assert pool.clears == 1
+        with pytest.raises(RuntimeError, match="ApiClient has been closed"):
+            client._api_client.send_request("GET", "/api/v3/x", {}, None)
+        assert pool.requests == 0
         assert pool.clears == 1
 
     async def test_closing_a_client_a_second_time_raises_no_error_and_releases_nothing_further(
@@ -666,9 +671,14 @@ class TestClientClose:
     ) -> None:
         pool = _SlowPool()
 
-        with _owning(pool):
+        client = _owning(pool)
+        with client:
             assert pool.clears == 0
 
+        assert pool.clears == 1
+        with pytest.raises(RuntimeError, match="ApiClient has been closed"):
+            client._api_client.send_request("GET", "/api/v3/x", {}, None)
+        assert pool.requests == 0
         assert pool.clears == 1
 
 
@@ -778,10 +788,34 @@ class TestCallerTransportWithoutClose:
     def test_a_caller_transport_with_no_close_operation_is_valid_and_closing_repeatedly_succeeds(
         self,
     ) -> None:
-        client = DefaultApiClient(pool_manager=object())
+        class _SendOnlyPool:
+            def __init__(self) -> None:
+                self.sent = 0
+                self.headers: Dict[str, str] = {}
+
+            def request(
+                self,
+                method: str,
+                url: str,
+                body: Any = None,
+                fields: Any = None,
+                headers: Optional[Mapping[str, str]] = None,
+                json: Any = None,
+                **kwargs: Any,
+            ) -> Any:
+                self.sent += 1
+                return _Reply()
+
+        pool = _SendOnlyPool()
+        client = DefaultApiClient(pool_manager=pool)
+
+        response = client.send_request("GET", "/api/v3/x", {}, None)
 
         client.close()
         client.close()
+
+        assert response.status_code == 200
+        assert pool.sent == 1
 
 
 class _FakeGroup:
@@ -854,7 +888,8 @@ class TestMocking:
 
         adoptions_group: AdoptionsApiProtocol = client.adoptions
         adoptions_listed = _public_names(AdoptionsApiProtocol)
-        assert adoptions_group is client.adoptions
+        assert isinstance(adoptions_group, AdoptionsApi)
+        assert set(adoptions_listed) <= set(_public_names(AdoptionsApi))
         assert "create_adoption" in adoptions_listed
         assert "create_adoption_with_http_info" in adoptions_listed
         assert "find_pets_by_status" in adoptions_listed
@@ -865,26 +900,30 @@ class TestMocking:
         assert "upload_adoption_contract_with_http_info" in adoptions_listed
         documents_group: DocumentsApiProtocol = client.documents
         documents_listed = _public_names(DocumentsApiProtocol)
-        assert documents_group is client.documents
+        assert isinstance(documents_group, DocumentsApi)
+        assert set(documents_listed) <= set(_public_names(DocumentsApi))
         assert "search_documents" in documents_listed
         assert "search_documents_with_http_info" in documents_listed
         health_group: HealthApiProtocol = client.health
         health_listed = _public_names(HealthApiProtocol)
-        assert health_group is client.health
+        assert isinstance(health_group, HealthApi)
+        assert set(health_listed) <= set(_public_names(HealthApi))
         assert "ping_health" in health_listed
         assert "ping_health_with_http_info" in health_listed
         assert "probe_health" in health_listed
         assert "probe_health_with_http_info" in health_listed
         notices_group: NoticesApiProtocol = client.notices
         notices_listed = _public_names(NoticesApiProtocol)
-        assert notices_group is client.notices
+        assert isinstance(notices_group, NoticesApi)
+        assert set(notices_listed) <= set(_public_names(NoticesApi))
         assert "acknowledge_notice" in notices_listed
         assert "acknowledge_notice_with_http_info" in notices_listed
         assert "attach_notice_image" in notices_listed
         assert "attach_notice_image_with_http_info" in notices_listed
         pet_group: PetApiProtocol = client.pet
         pet_listed = _public_names(PetApiProtocol)
-        assert pet_group is client.pet
+        assert isinstance(pet_group, PetApi)
+        assert set(pet_listed) <= set(_public_names(PetApi))
         assert "add_pet" in pet_listed
         assert "add_pet_with_http_info" in pet_listed
         assert "add_pet_label" in pet_listed
@@ -997,7 +1036,8 @@ class TestMocking:
         assert "upload_pet_scan_with_http_info" in pet_listed
         problems_group: ProblemsApiProtocol = client.problems
         problems_listed = _public_names(ProblemsApiProtocol)
-        assert problems_group is client.problems
+        assert isinstance(problems_group, ProblemsApi)
+        assert set(problems_listed) <= set(_public_names(ProblemsApi))
         assert "get_fallback" in problems_listed
         assert "get_fallback_with_http_info" in problems_listed
         assert "get_member" in problems_listed
@@ -1012,7 +1052,8 @@ class TestMocking:
         assert "take_lock_with_http_info" in problems_listed
         store_group: StoreApiProtocol = client.store
         store_listed = _public_names(StoreApiProtocol)
-        assert store_group is client.store
+        assert isinstance(store_group, StoreApi)
+        assert set(store_listed) <= set(_public_names(StoreApi))
         assert "audit_shelves" in store_listed
         assert "audit_shelves_with_http_info" in store_listed
         assert "auditr153" in store_listed
@@ -1103,7 +1144,8 @@ class TestMocking:
         assert "watch_orders_stream" in store_listed
         tasks_group: TasksApiProtocol = client.tasks
         tasks_listed = _public_names(TasksApiProtocol)
-        assert tasks_group is client.tasks
+        assert isinstance(tasks_group, TasksApi)
+        assert set(tasks_listed) <= set(_public_names(TasksApi))
         assert "get_current_task" in tasks_listed
         assert "get_current_task_with_http_info" in tasks_listed
         client.close()
@@ -1187,6 +1229,7 @@ class TestClientCloseState:
         client.close()
 
         client.close()
+        assert client._closed is True
 
 
 class TestClientCloseCancelsStreams:
@@ -1614,6 +1657,8 @@ class TestRequest:
         await client.request("GET", base.url.replace("://", "://user@") + "/hidden")
 
         assert [sent["headers"].get("x-probe") for sent in other.requests] == ["1"]
+        for sent in other.requests:
+            assert "authorization" not in sent["headers"]
         for sent in [*other.requests, *base.requests]:
             assert sent["headers"].get("authorization") != "Bearer test-token"
 

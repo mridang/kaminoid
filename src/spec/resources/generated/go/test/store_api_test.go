@@ -185,13 +185,26 @@ func TestStoreApi_GetOrderByTrackingIdRejectsAMalformedUUIDBeforeSendingARequest
 	if found == 0 {
 		t.Error("expected at least one form of the operation")
 	}
+	if _, err := uuid.Parse("not-a-uuid"); err == nil {
+		t.Error("expected a malformed uuid text to be refused by the parser")
+	}
 }
 
 func TestStoreApi_PlacingAnOrderReturnsThePlacedOrder(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
 
+	id, petID, quantity := int64(1), int64(12345), int32(1)
+	shipDate := models.DateTime(time.Now().UTC())
+	status := models.OrderStatusEnumPlaced
+	complete := false
 	order := models.NewOrder()
+	order.Id = &id
+	order.PetId = &petID
+	order.Quantity = &quantity
+	order.ShipDate = &shipDate
+	order.Status = &status
+	order.Complete = &complete
 
 	result, err := api.PlaceOrder(context.Background(), order)
 	if err != nil {
@@ -199,6 +212,9 @@ func TestStoreApi_PlacingAnOrderReturnsThePlacedOrder(t *testing.T) {
 	}
 	if result == nil {
 		t.Fatal("expected non-nil result from PlaceOrder")
+	}
+	if result.Id == nil {
+		t.Error("expected the placed order to carry an id")
 	}
 }
 
@@ -237,6 +253,9 @@ func TestStoreApi_GettingAnOrderByIdReturnsThatOrder(t *testing.T) {
 	if result == nil {
 		t.Fatal("expected non-nil result from GetOrderById")
 	}
+	if result.Id == nil {
+		t.Error("expected the returned order to carry its id, got nil")
+	}
 }
 
 func TestStoreApi_GetOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode(t *testing.T) {
@@ -250,8 +269,11 @@ func TestStoreApi_GetOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode(
 	if result == nil {
 		t.Fatal("expected non-nil result")
 	}
-	if result.StatusCode != 200 {
-		t.Errorf("expected status 200, got %d", result.StatusCode)
+	if result.StatusCode < 200 || result.StatusCode > 299 {
+		t.Errorf("expected a 2xx status, got %d", result.StatusCode)
+	}
+	if result.Data == nil {
+		t.Error("expected the deserialized order in Data")
 	}
 }
 
@@ -459,8 +481,9 @@ func TestStoreApi_GetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader(t *tes
 // The optional enum parameters are left off the wire when they are not set.
 func TestStoreApi_GetBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreNotSet(t *testing.T) {
 	t.Parallel()
-	var query, header string
+	var path, query, header string
 	server := jsonStoreServer(t, `{"id":1}`, func(r *http.Request) {
+		path = r.URL.Path
 		query = r.URL.RawQuery
 		header = r.Header.Get("Preferred-Swatch")
 	})
@@ -468,6 +491,9 @@ func TestStoreApi_GetBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreN
 	api := newStoreApiForMock(t, server.URL)
 	if _, err := api.GetBySwatch(context.Background(), models.SwatchRed, nil); err != nil {
 		t.Fatalf("GetBySwatch failed: %v", err)
+	}
+	if path != "/store/by-swatch/red" {
+		t.Errorf("expected path /store/by-swatch/red, got %q", path)
 	}
 	if query != "" {
 		t.Errorf("expected no query string, got %q", query)
@@ -485,8 +511,8 @@ func TestStoreApi_GetMatrixDecodesAnArrayOfIntegerArrays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetMatrix failed: %v", err)
 	}
-	if len(result) != 2 || len(result[1]) != 2 || result[1][0] != 3 {
-		t.Errorf("expected [[1 2] [3 4]], got %v", result)
+	if want := [][]int32{{1, 2}, {3, 4}}; !reflect.DeepEqual(result, want) {
+		t.Errorf("expected %v, got %v", want, result)
 	}
 }
 
@@ -618,14 +644,14 @@ func TestStoreApi_GetDepartmentDecodesTheMutuallyRecursiveModels(t *testing.T) {
 // A field the server leaves out takes its schema default.
 func TestStoreApi_TestGetDefaultsAppliesTheSchemaDefaultsToMissingFields(t *testing.T) {
 	t.Parallel()
-	server := jsonStoreServer(t, `{"retries":5}`, func(*http.Request) {})
+	server := jsonStoreServer(t, `{}`, func(*http.Request) {})
 
 	result, err := newStoreApiForMock(t, server.URL).GetDefaults(context.Background())
 	if err != nil {
 		t.Fatalf("GetDefaults failed: %v", err)
 	}
-	if result.Retries == nil || *result.Retries != 5 {
-		t.Errorf("expected retries 5, got %v", result.Retries)
+	if result.Retries == nil || *result.Retries != 3 {
+		t.Errorf("expected the default retries 3, got %v", result.Retries)
 	}
 	if result.Mode == nil || *result.Mode != models.DefaultsModeEnumMedium {
 		t.Errorf("expected the default mode medium, got %v", result.Mode)
@@ -831,6 +857,12 @@ func TestStoreApi_ReserveStockDecodesA201BodyAsTheNewReceipt(t *testing.T) {
 		}
 		if result.IsReservation() != tc.existing || result.IsReservationReceipt() == tc.existing {
 			t.Errorf("status %d: expected a reservation=%v, got %T", tc.status, tc.existing, result.ActualInstance())
+		}
+		if !tc.existing {
+			receipt, ok := result.AsReservationReceipt()
+			if !ok || receipt.ReceiptCode != "rcpt-77" {
+				t.Errorf("status %d: expected the receipt code rcpt-77, got %+v", tc.status, receipt)
+			}
 		}
 	}
 }

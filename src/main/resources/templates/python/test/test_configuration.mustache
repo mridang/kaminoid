@@ -29,6 +29,7 @@ class TestConfigurationDefaults:
 
     def test_the_default_configuration_and_builder_both_use_the_base_url_declared_in_the_specification(self) -> None:
         assert Configuration.builder().build().base_url == '{{{basePathLiteral}}}'
+        assert Configuration.default_configuration().base_url == '{{{basePathLiteral}}}'
 
 
     def test_changing_the_headers_returned_from_a_configuration_does_not_change_the_headers_it_holds(self) -> None:
@@ -39,6 +40,7 @@ class TestConfigurationDefaults:
             headers['X-New'] = 'no'  # type: ignore[index]
 
         assert 'X-New' not in config.default_headers
+        assert config.default_headers['X-Keep'] == 'yes'
 
 
 class TestConfigurationBuilder:

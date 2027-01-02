@@ -38,15 +38,19 @@ public class TraceContextUtilTest
         DistributedContextPropagator previous = DistributedContextPropagator.Current;
         try
         {
-            // A propagator that writes nothing: with an active activity, no
-            // traceparent appears, which proves the caller's propagator was used.
+            // The caller's W3C propagator writes traceparent for the active activity.
             DistributedContextPropagator.Current =
-                DistributedContextPropagator.CreateNoOutputPropagator();
+                DistributedContextPropagator.CreateW3CPropagator();
 
             var headers = new Dictionary<string, string> { ["Authorization"] = "Bearer t" };
             TraceContextUtil.InjectTraceContext(headers);
 
-            Assert.False(headers.ContainsKey("traceparent"));
+            Assert.True(headers.ContainsKey("traceparent"));
+            Assert.StartsWith(
+                $"00-{activity.TraceId}-",
+                headers["traceparent"],
+                StringComparison.Ordinal
+            );
             Assert.Equal("Bearer t", headers["Authorization"]);
         }
         finally

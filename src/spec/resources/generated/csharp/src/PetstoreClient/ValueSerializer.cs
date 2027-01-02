@@ -123,7 +123,7 @@ internal static class ValueSerializer
     /// <summary>
     /// Percent-encodes a value for use as a URL path segment, preserving
     /// the OAS 3.0 sub-delimiters used by matrix/label/simple styles
-    /// (<c>; = , : @ ! $ &#38; ' ( ) * +</c>) and the unreserved characters.
+    /// (<c>; = , : @ ! $ ' ( ) * +</c> and the ampersand) and the unreserved characters.
     /// </summary>
     public static string EncodePathSegment(string value)
     {
@@ -390,7 +390,7 @@ internal static class ValueSerializer
     /// Everything that is not RFC 3986 reserved or unreserved — spaces, control
     /// characters, non-ASCII — is still percent-encoded, so the result is always
     /// a valid URL query segment. Only the characters RFC 3986 section 3.4
-    /// permits in a query, <c>: / ? @ ! $ &#38; ' ( ) * + , ; =</c>, are restored
+    /// permits in a query, <c>: / ? @ ! $ ' ( ) * + , ; =</c> and the ampersand, are restored
     /// after <see cref="Uri.EscapeDataString(string)"/> over-encodes them; <c>#</c>,
     /// <c>[</c> and <c>]</c> stay percent-encoded so a literal <c>#</c> can never
     /// start a fragment and truncate the query.

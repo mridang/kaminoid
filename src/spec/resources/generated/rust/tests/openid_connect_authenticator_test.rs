@@ -315,7 +315,18 @@ async fn the_authorization_url_always_requests_the_openid_scope_once() {
             .await
             .expect("should succeed");
 
-        assert!(url.contains("scope=openid"), "scopes {:?}: {}", scopes, url);
+        let expected = if scopes.is_empty() {
+            "scope=openid"
+        } else {
+            "scope=openid%20profile"
+        };
+        let pairs: Vec<&str> = url
+            .split_once('?')
+            .expect("a query string")
+            .1
+            .split('&')
+            .collect();
+        assert!(pairs.contains(&expected), "scopes {:?}: {}", scopes, url);
         assert_eq!(
             1,
             url.matches("openid").count(),
@@ -538,11 +549,10 @@ async fn a_discovery_response_with_status_404_raises_the_not_found_error() {
         .build_authorization_url("")
         .await
         .expect_err("a 404 discovery response must produce an error");
-    assert!(
-        err.downcast_ref::<NotFoundException>().is_some(),
-        "expected NotFoundException, got: {}",
-        err
-    );
+    let not_found = err
+        .downcast_ref::<NotFoundException>()
+        .unwrap_or_else(|| panic!("expected NotFoundException, got: {}", err));
+    assert_eq!(404, not_found.client_error().api_error().status_code());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -910,6 +920,7 @@ async fn generated_scheme_wrapper_discovers_from_its_spec_url_and_sends_the_open
         "{}",
         url
     );
+    assert!(url.contains("scope=openid"), "{}", url);
     assert_eq!("GET", client.last_method().unwrap());
     assert_eq!(
         "https://auth.example.com/.well-known/openid-configuration",
@@ -1285,6 +1296,17 @@ async fn rediscovery_keeps_the_pkce_verifier_of_the_authorization_url() {
         .build_authorization_url("")
         .await
         .expect("should succeed");
+    let query = url.split_once('?').expect("a query string").1;
+    assert!(
+        query.split('&').any(|p| p == "code_challenge_method=S256"),
+        "{}",
+        url
+    );
+    let nonce = query
+        .split('&')
+        .find_map(|p| p.strip_prefix("nonce="))
+        .expect("a nonce");
+    assert_eq!(43, nonce.len(), "{}", url);
     let challenge = url
         .split_once('?')
         .expect("a query string")
@@ -1383,8 +1405,23 @@ async fn discovery_rejects_a_clear_text_endpoint_unless_it_is_loopback() {
             result.is_ok(),
             "endpoint {}: {:?}",
             endpoint,
-            result.err()
+            result.as_ref().err()
         );
+        if let Err(err) = &result {
+            assert!(
+                err.is::<SerializationException>(),
+                "endpoint {}: {}",
+                endpoint,
+                err
+            );
+            assert!(
+                err.to_string()
+                    .contains("OIDC discovery document 'token_endpoint' must be an https URL"),
+                "endpoint {}: {}",
+                endpoint,
+                err
+            );
+        }
     }
 }
 
@@ -1489,13 +1526,19 @@ async fn a_clear_text_endpoint_is_accepted_on_a_loopback_host_only() {
             "{host}: {:?}",
             result.as_ref().err()
         );
-        if let Err(err) = result {
-            assert!(err.is::<SerializationException>(), "{host}: {err}");
-            assert!(
-                err.to_string()
-                    .contains("OIDC discovery document 'token_endpoint' must be an https URL"),
-                "{host}: {err}"
-            );
+        match result {
+            Ok(url) => assert!(
+                url.starts_with("https://auth.example.com/authorize?"),
+                "{host}: {url}"
+            ),
+            Err(err) => {
+                assert!(err.is::<SerializationException>(), "{host}: {err}");
+                assert_eq!(
+                    "OIDC discovery document 'token_endpoint' must be an https URL",
+                    err.to_string(),
+                    "{host}"
+                );
+            }
         }
     }
 }

@@ -222,6 +222,20 @@ public class OpenIdConnectAuthenticatorTest
         Uri url = await auth.BuildAuthorizationUrlAsync("");
 
         Assert.DoesNotContain("state", url.OriginalString, StringComparison.Ordinal);
+        /* Each URL carries its own PKCE challenge and nonce, so everything else must match. */
+        Uri withoutState = await auth.BuildAuthorizationUrlAsync();
+        Assert.Equal(
+            System.Text.RegularExpressions.Regex.Replace(
+                withoutState.OriginalString,
+                "&(code_challenge|nonce)=[A-Za-z0-9_-]+",
+                ""
+            ),
+            System.Text.RegularExpressions.Regex.Replace(
+                url.OriginalString,
+                "&(code_challenge|nonce)=[A-Za-z0-9_-]+",
+                ""
+            )
+        );
     }
 
     [Fact(
@@ -486,7 +500,8 @@ public class OpenIdConnectAuthenticatorTest
         var auth = CreateAuthenticator();
         auth.SetApiClient(client);
 
-        await auth.BuildAuthorizationUrlAsync();
+        Uri first = await auth.BuildAuthorizationUrlAsync();
+        Assert.Equal(1, client.RequestCount);
         await global::System.Threading.Tasks.Task.Delay(
             TimeSpan.FromMilliseconds(1100),
             TestContext.Current.CancellationToken
@@ -494,10 +509,16 @@ public class OpenIdConnectAuthenticatorTest
         Uri second = await auth.BuildAuthorizationUrlAsync();
 
         Assert.StartsWith(
+            "https://auth.example.com/authorize-1?",
+            first.AbsoluteUri,
+            StringComparison.Ordinal
+        );
+        Assert.StartsWith(
             "https://auth.example.com/authorize-2?",
             second.AbsoluteUri,
             StringComparison.Ordinal
         );
+        Assert.Equal(2, client.RequestCount);
     }
 
     [Theory(DisplayName = "a discovered endpoint that is not https is rejected")]
@@ -1001,24 +1022,35 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(DisplayName = "the authorization url always requests the openid scope once")]
     public async global::System.Threading.Tasks.Task TheAuthorizationUrlAlwaysRequestsTheOpenidScopeOnce()
     {
-        var client = new FakeApiClient();
-        client.Enqueue(
-            "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\","
-                + "\"token_endpoint\":\"https://auth.example.com/token\"}"
-        );
-        var auth = new OpenIdConnectAuthenticator(
-            "https://api.example.com",
-            new Uri("https://auth.example.com/.well-known/openid-configuration"),
-            "my-client-id",
-            "my-client-secret",
-            new Uri("https://app.example.com/callback"),
-            ["profile", "openid", "openid"]
-        );
-        auth.SetApiClient(client);
+        var cases = new (string[] Scopes, string Expected)[]
+        {
+            (Array.Empty<string>(), "openid"),
+            (new[] { "profile" }, "openid profile"),
+            (new[] { "openid" }, "openid"),
+            (new[] { "openid", "openid" }, "openid"),
+            (new[] { "OpenID" }, "openid OpenID"),
+        };
+        foreach (var (scopes, expected) in cases)
+        {
+            var client = new FakeApiClient();
+            client.Enqueue(
+                "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\","
+                    + "\"token_endpoint\":\"https://auth.example.com/token\"}"
+            );
+            var auth = new OpenIdConnectAuthenticator(
+                "https://api.example.com",
+                new Uri("https://auth.example.com/.well-known/openid-configuration"),
+                "my-client-id",
+                "my-client-secret",
+                new Uri("https://app.example.com/callback"),
+                scopes
+            );
+            auth.SetApiClient(client);
 
-        string url = (await auth.BuildAuthorizationUrlAsync()).ToString();
+            var url = await auth.BuildAuthorizationUrlAsync();
 
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(url, "openid"));
+            Assert.Equal(expected, System.Web.HttpUtility.ParseQueryString(url.Query)["scope"]);
+        }
     }
 
     [Fact(DisplayName = "failed rediscovery keeps the old delegate")]
@@ -1143,6 +1175,13 @@ public class OpenIdConnectAuthenticatorTest
 
         Assert.Equal(2, client.Discoveries);
         Assert.Equal(new Uri("https://auth.example.com/token2"), client.LastTokenUrl);
+
+        Uri url = await auth.BuildAuthorizationUrlAsync();
+        Assert.StartsWith(
+            "https://auth.example.com/authorize" + client.Discoveries + "?",
+            url.OriginalString,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact(DisplayName = "invalidate access token keeps the session and the refresh token")]
@@ -1203,7 +1242,9 @@ public class OpenIdConnectAuthenticatorTest
                 return global::System.Threading.Tasks.Task.FromResult(
                     new ApiHttpResponse(
                         200,
-                        "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\","
+                        "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize"
+                            + Discoveries
+                            + "\","
                             + "\"token_endpoint\":\"https://auth.example.com/token"
                             + Discoveries
                             + "\"}",

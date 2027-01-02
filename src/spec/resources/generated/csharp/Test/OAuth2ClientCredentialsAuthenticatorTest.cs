@@ -59,6 +59,13 @@ public class OAuth2ClientCredentialsAuthenticatorTest
             {
                 Headers[header.Key] = string.Join(",", header.Value);
             }
+            if (request.Content is not null)
+            {
+                foreach (var header in request.Content.Headers)
+                {
+                    Headers[header.Key] = string.Join(",", header.Value);
+                }
+            }
             return global::System.Threading.Tasks.Task.FromResult(
                 new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
@@ -91,6 +98,11 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         Assert.DoesNotContain(
             handler.Headers.Values,
             v => v.Contains("api-only", StringComparison.Ordinal)
+        );
+        Assert.StartsWith(
+            "application/x-www-form-urlencoded",
+            handler.Headers["Content-Type"],
+            StringComparison.Ordinal
         );
     }
 

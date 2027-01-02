@@ -310,6 +310,17 @@ public sealed class ClientTest : IDisposable
     public void AClientWithNoHostOrAnEmptyTokenIsRefusedAtConstruction()
     {
         WithEnvironment(
+            null,
+            null,
+            () =>
+            {
+                Assert.Throws<InvalidOperationException>(() =>
+                    Client.FromEnvironment(token: "valid-token")
+                );
+            }
+        );
+
+        WithEnvironment(
             "http://localhost",
             null,
             () =>
@@ -333,6 +344,18 @@ public sealed class ClientTest : IDisposable
         await client.Pet.DeletePetAsync(1);
 
         Assert.Equal(2, handler.Requests);
+        var bindingFlags =
+            global::System.Reflection.BindingFlags.Instance
+            | global::System.Reflection.BindingFlags.NonPublic;
+        var storeApiClient = client
+            .Store.GetType()
+            .GetProperty("ApiClient", bindingFlags)!
+            .GetValue(client.Store);
+        var petApiClient = client
+            .Pet.GetType()
+            .GetProperty("ApiClient", bindingFlags)!
+            .GetValue(client.Pet);
+        Assert.Same(storeApiClient, petApiClient);
     }
 
     [Fact(
@@ -1753,10 +1776,36 @@ public sealed class ClientTest : IDisposable
     [Fact(DisplayName = "wrappers reject an empty key at construction")]
     public void WrappersRejectAnEmptyKeyAtConstruction()
     {
-        Assert.Throws<ArgumentException>(() => new ApiKeyHeaderAuthenticator(Host, ""));
-        Assert.Throws<ArgumentException>(() => new InternalApiKeyAuthenticator(Host, ""));
-        Assert.Throws<ArgumentException>(() => new ApiKeyQueryAuthenticator(Host, ""));
-        Assert.Throws<ArgumentException>(() => new SessionCookieAuthenticator(Host, ""));
+        var header = Assert.Throws<ArgumentException>(() =>
+            new ApiKeyHeaderAuthenticator(Host, "")
+        );
+        Assert.StartsWith(
+            "API key value for 'X-API-Key' must not be empty",
+            header.Message,
+            StringComparison.Ordinal
+        );
+        var internalKey = Assert.Throws<ArgumentException>(() =>
+            new InternalApiKeyAuthenticator(Host, "")
+        );
+        Assert.StartsWith(
+            "API key value for 'X-Internal-Key' must not be empty",
+            internalKey.Message,
+            StringComparison.Ordinal
+        );
+        var query = Assert.Throws<ArgumentException>(() => new ApiKeyQueryAuthenticator(Host, ""));
+        Assert.StartsWith(
+            "API key value for 'api_key' must not be empty",
+            query.Message,
+            StringComparison.Ordinal
+        );
+        var cookie = Assert.Throws<ArgumentException>(() =>
+            new SessionCookieAuthenticator(Host, "")
+        );
+        Assert.StartsWith(
+            "API key value for 'SESSION_ID' must not be empty",
+            cookie.Message,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact(DisplayName = "every API key wrapper validates eagerly and redacts the key")]
@@ -1955,6 +2004,14 @@ public sealed class ClientTest : IDisposable
             "env-token",
             () =>
             {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    new BearerAuthenticator("https://api.example.com", "")
+                );
+                Assert.StartsWith(
+                    "Bearer token must not be empty",
+                    ex.Message,
+                    StringComparison.Ordinal
+                );
                 Assert.Throws<ArgumentException>(() => Client.FromEnvironment(token: ""));
             }
         );
@@ -2064,6 +2121,16 @@ public sealed class ClientTest : IDisposable
         );
         Assert.Throws<ArgumentException>(() => new PetStoreBearerAuthenticator(Host, ""));
         Assert.Throws<ArgumentException>(() => new ServiceTokenAuthenticator(Host, ""));
+        Assert.StartsWith(
+            "PetStoreBearerAuthenticator(",
+            new PetStoreBearerAuthenticator(Host, "xyz").ToString(),
+            StringComparison.Ordinal
+        );
+        Assert.StartsWith(
+            "ServiceTokenAuthenticator(",
+            new ServiceTokenAuthenticator(Host, "xyz").ToString(),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact(
@@ -2273,7 +2340,7 @@ public sealed class ClientTest : IDisposable
     }
 
     [Fact(DisplayName = "api groups hold the default and scheme credentials they were built with")]
-    public void ApiGroupsHoldTheDefaultAndSchemeCredentialsTheyWereBuiltWith()
+    public async global::System.Threading.Tasks.Task ApiGroupsHoldTheDefaultAndSchemeCredentialsTheyWereBuiltWith()
     {
         var held = new PetStoreBearerAuthenticator("http://localhost", "bearer-token");
         using var client = new Client("http://localhost", petStoreBearer: held);
@@ -2288,6 +2355,37 @@ public sealed class ClientTest : IDisposable
             var schemes = (IReadOnlyDictionary<string, IAuthenticator>)schemeField.GetValue(group)!;
             Assert.Equal(new IAuthenticator[] { held }, schemes.Values);
         }
+
+        /* The scheme credential is the one on the wire: addPet requires petStoreBearer. */
+        using var schemeHandler = new SchemeRecordingHandler();
+        using var schemeClient = new Client(
+            "http://localhost",
+            petStoreBearer: new PetStoreBearerAuthenticator("http://localhost", "scheme-token"),
+            transportOptions: TransportOptions
+                .Builder()
+                .HttpMessageHandler(schemeHandler)
+                .MaxRetries(0)
+                .Build()
+        );
+        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(() =>
+            schemeClient.Pet.AddPetAsync(
+                new PetstoreClient.Models.Pet { Name = "Fido", PhotoUrls = [] }
+            )
+        );
+        Assert.Equal("Bearer scheme-token", schemeHandler.Authorization);
+
+        /* A client built with only a default authenticator sends that default on the wire. */
+        using var defaultHandler = new SchemeRecordingHandler();
+        using var defaultClient = new Client(
+            new BearerAuthenticator("http://localhost", "default-token"),
+            TransportOptions.Builder().HttpMessageHandler(defaultHandler).MaxRetries(0).Build()
+        );
+        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(() =>
+            defaultClient.Pet.AddPetAsync(
+                new PetstoreClient.Models.Pet { Name = "Fido", PhotoUrls = [] }
+            )
+        );
+        Assert.Equal("Bearer default-token", defaultHandler.Authorization);
     }
 
     [Fact(
@@ -2675,6 +2773,7 @@ public sealed class ClientTest : IDisposable
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             client.RequestAsync("GET", "/slow", cancellationToken: before.Token)
         );
+        Assert.Equal(0, server.Hits);
 
         using var during = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>

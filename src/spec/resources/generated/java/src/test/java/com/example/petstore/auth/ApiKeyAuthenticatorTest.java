@@ -52,8 +52,10 @@ class ApiKeyAuthenticatorTest {
     ApiKeyAuthenticator cookie =
         new ApiKeyAuthenticator("https://api.example.com", "k", "v", ApiKeyLocation.COOKIE);
 
+    assertEquals(Map.of("k", "v"), header.getAuthHeaders());
     assertEquals(Map.of(), header.getQueryParams());
     assertEquals(Map.of(), header.getCookieParams());
+    assertEquals(Map.of("k", "v"), cookie.getCookieParams());
     assertEquals(Map.of(), cookie.getAuthHeaders());
     assertEquals(Map.of(), cookie.getQueryParams());
   }

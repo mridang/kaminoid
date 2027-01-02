@@ -44,6 +44,7 @@ void main() {
       );
 
       expect(() => variable.enumValues.add('dev'), throwsUnsupportedError);
+      expect(variable.enumValues, equals(['prod', 'staging']));
     });
 
     test('changing the allowed values a server variable was built from does not change them', () {

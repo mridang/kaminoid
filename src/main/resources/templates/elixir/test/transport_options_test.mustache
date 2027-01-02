@@ -115,8 +115,7 @@ defmodule {{moduleName}}.TransportOptionsTest do
   test "user Agent defaults to the published artifact name version and language" do
     user_agent = {{moduleName}}.TransportOptions.new().user_agent
 
-    assert String.starts_with?(user_agent, "{{packageName}}/")
-    assert String.ends_with?(user_agent, " (elixir)")
+    assert user_agent == "{{userAgentProduct}}/{{packageVersion}} (elixir)"
   end
 
   test "the retry limit defaults to two retries" do
@@ -147,6 +146,8 @@ defmodule {{moduleName}}.TransportOptionsTest do
     assert_raise ArgumentError,
                  "Invalid maxRedirects: must be a non-negative integer (got -1)",
                  fn -> {{moduleName}}.TransportOptions.new(max_redirects: -1) end
+
+    assert {{moduleName}}.TransportOptions.new(max_redirects: 0).max_redirects == 0
   end
 
   test "the first invalid transport option is the one reported" do
@@ -298,10 +299,31 @@ defmodule {{moduleName}}.TransportOptionsTest do
   end
 
   test "builder methods return same instance" do
-    # Elixir uses struct-based API; verify that repeated new() calls behave consistently
-    opts1 = {{moduleName}}.TransportOptions.new(verify_ssl: true)
-    opts2 = {{moduleName}}.TransportOptions.new(verify_ssl: true)
-    assert opts1 == opts2
+    # Elixir has no builder object: every option is a keyword of new/1, and each
+    # one is kept in the struct it returns. Each value the builder calls set is checked here.
+    opts =
+      {{moduleName}}.TransportOptions.new(
+        verify_ssl: true,
+        ca_cert_path: nil,
+        proxy: nil,
+        follow_redirects: true,
+        max_redirects: nil,
+        max_retries: 2,
+        user_agent: nil,
+        default_headers: %{"X-Key" => "val"},
+        inject_request_id: false
+      )
+
+    assert opts.verify_ssl == true
+    assert opts.ca_cert_path == nil
+    assert opts.proxy == nil
+    assert opts.follow_redirects == true
+    assert opts.max_redirects == nil
+    assert opts.max_retries == 2
+    assert opts.user_agent == nil
+    assert opts.default_headers == %{"X-Key" => "val"}
+    assert opts.inject_request_id == false
+    assert {{moduleName}}.TransportOptions.new(verify_ssl: true) == {{moduleName}}.TransportOptions.new(verify_ssl: true)
   end
 
   test "accumulates headers from default Header calls" do
@@ -439,6 +461,11 @@ defmodule {{moduleName}}.TransportOptionsTest do
       end
 
     assert Enum.sort(public) == [cancel: 1, cancelled?: 1, new: 0]
+
+    token = {{moduleName}}.CancellationToken.new()
+    refute {{moduleName}}.CancellationToken.cancelled?(token)
+    assert {{moduleName}}.CancellationToken.cancel(token) == :ok
+    assert {{moduleName}}.CancellationToken.cancelled?(token)
   end
 
   test "the transport options builder entry point carries the values set on it and the same defaults" do
@@ -673,6 +700,12 @@ defmodule {{moduleName}}.TransportOptionsTest do
   end
 
   test "the sensitive header names are stored in lower case" do
+    stored = [{{#sensitiveHeaderNames}}"{{name}}"{{comma}}{{/sensitiveHeaderNames}}] ++ [{{#sensitiveHeaderWords}}"{{word}}"{{comma}}{{/sensitiveHeaderWords}}]
+
+    for name <- stored do
+      assert name == String.downcase(name), "#{name} must be stored lower case for case-insensitive lookup"
+    end
+
     headers = %{"AUTHORIZATION" => "a", "x-api-KEY" => "b", "Accept" => "c"}
 
     assert {{moduleName}}.TransportOptions.redact_headers(headers) == %{

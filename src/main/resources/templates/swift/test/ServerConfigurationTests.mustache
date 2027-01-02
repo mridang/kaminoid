@@ -217,11 +217,15 @@ import Testing
 
     /* Changing the variables a server was built from, after building it, changes nothing. */
     @Test("changing the variables map a server configuration was built from does not change it")
-    func testChangingTheVariablesMapAServerConfigurationWasBuiltFromDoesNotChangeIt() {
+    func testChangingTheVariablesMapAServerConfigurationWasBuiltFromDoesNotChangeIt() throws {
         var variables = ["env": ServerVariable(defaultValue: "prod")]
         let server = ServerConfiguration(urlTemplate: "https://{env}.example.com", variables: variables)
         variables["env"] = ServerVariable(defaultValue: "dev")
+        variables["extra"] = ServerVariable(defaultValue: "x")
         #expect(server.variables["env"]?.defaultValue == "prod")
+        #expect(server.variables["extra"] == nil)
+        #expect(server.variables.count == 1)
+        #expect(try server.url() == "https://prod.example.com")
     }
 
     /* Changing the allowed-values list a variable was built from does not change its allowed values. */
@@ -276,13 +280,16 @@ import Testing
 
     /* Editing the variables map read back from a server configuration does not change the configuration. */
     @Test("editing the variables map from a server configuration does not change the configuration")
-    func testEditingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() {
+    func testEditingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() throws {
         let server = ServerConfiguration(
             urlTemplate: "https://{env}.example.com",
             variables: ["env": ServerVariable(defaultValue: "api")])
         var copy = server.variables
         copy["env"] = ServerVariable(defaultValue: "staging")
+        copy["extra"] = ServerVariable(defaultValue: "x")
         #expect(server.variables["env"]?.defaultValue == "api")
+        #expect(Array(server.variables.keys) == ["env"])
+        #expect(try server.url() == "https://api.example.com")
     }
 
     /* A server URL with templated variables resolves to the URL formed from each variable's default value when no overrides are supplied. */

@@ -90,12 +90,15 @@ class TestBearerAuthenticator:
         assert auth.get_auth_headers() == {'Authorization': 'Bearer live'}
 
     def test_when_a_token_provider_raises_an_error_the_request_fails_with_that_same_error(self) -> None:
+        failure = ValueError('provider boom')
+
         def failing() -> str:
-            raise ValueError('provider boom')
+            raise failure
 
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=failing)
-        with pytest.raises(ValueError, match='provider boom'):
+        with pytest.raises(ValueError, match='provider boom') as raised:
             auth.get_auth_headers()
+        assert raised.value is failure
 
     def test_empty_token_is_rejected_at_construction(self) -> None:
         with pytest.raises(ValueError) as error:
@@ -152,6 +155,7 @@ class TestBearerAuthenticator:
         auth = BearerAuthenticator(host='https://api.example.com', token='xyz')
         rendered = repr(auth)
         assert 'token=xyz' not in rendered
+        assert 'xyz' not in rendered
         assert '***' in rendered
 
     def test_a_client_built_without_a_required_host_or_token_fails_at_once_with_a_missing_credential_error(self) -> None:
@@ -228,6 +232,8 @@ class TestBearerTokenProvider:
 
         assert 'secret-value' not in repr(auth)
         assert 'lambda' not in repr(auth)
+        assert repr(auth).startswith('BearerAuthenticator(')
+        assert '***' in repr(auth)
 
 
 class TestBearerBehaviours:
