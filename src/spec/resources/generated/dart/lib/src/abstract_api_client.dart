@@ -98,11 +98,10 @@ abstract class AbstractApiClient
     this._httpClient,
     this._proxyAuthHeader, [
     this._ownsClient = true,
-    this.clock = const SystemClock(),
   ]);
 
   @override
-  final Clock clock;
+  Clock get clock => _transportOptions.clock;
 
   @override
   bool get jitter => _transportOptions.jitter;
@@ -1349,7 +1348,7 @@ abstract class AbstractApiClient
     );
     final cancelTimer = limit == null
         ? null
-        : this.clock.schedule(_remaining(clock), () {
+        : scheduleOn(this.clock, _remaining(clock), () {
             subscription.cancel();
             if (!done.isCompleted) {
               done.completeError(
@@ -2028,7 +2027,7 @@ class _OpenBody {
     if (millis == null || _ended) {
       return;
     }
-    _cancelTimer = _clock.schedule(Duration(milliseconds: millis), () {
+    _cancelTimer = scheduleOn(_clock, Duration(milliseconds: millis), () {
       _cancelTimer = null;
       if (_ended) return;
       unawaited(_subscription.cancel());

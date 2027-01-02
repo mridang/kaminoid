@@ -144,7 +144,7 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
       end
     end
     connection = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).follow_redirects(true)
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).follow_redirects(true)
                                                  .default_headers({ 'Authorization' => 'Bearer api-token', 'X-Default' => 'default' })
                                                  .build
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
@@ -193,7 +193,7 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     end
     connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
     transport = Petstore::Client::TransportOptions.builder.default_headers({ 'X-Api-Secret' => 'api-only' })
-                                                .connection(connection).build
+                                                .http_client(connection).build
     client = Petstore::Client::DefaultApiClient.new(transport)
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
@@ -507,7 +507,7 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
       stub.get('/.well-known/openid-configuration') { answers.shift }
     end
     connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(2).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(2).build
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
       'https://auth.example.com/.well-known/openid-configuration',
@@ -527,7 +527,7 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
       end
     end
     token_transport = Petstore::Client::TransportOptions.builder
-                                                       .connection(Faraday.new('https://auth.example.com') { |f| f.adapter :test, token_stubs })
+                                                       .http_client(Faraday.new('https://auth.example.com') { |f| f.adapter :test, token_stubs })
                                                        .max_retries(1).build
     token_client = Petstore::Client::Auth::AuthServerClient.new(Petstore::Client::DefaultApiClient.new(token_transport))
     refused = assert_raises(Petstore::Client::Errors::OAuth2ServerException) do

@@ -15,7 +15,10 @@ import type {
 import type { ApiResult } from "../api-result.js";
 import { BuiltRequest } from "../built-request.js";
 import type { ResponseHeaders } from "../response-headers.js";
-import type { Authenticator } from "../auth/authenticator.js";
+import type {
+  AccessTokenInvalidating,
+  Authenticator,
+} from "../auth/authenticator.js";
 import type {
   CallHook,
   CallInfo,
@@ -2785,10 +2788,13 @@ export abstract class BaseApi {
 }
 
 /** An authenticator that may hold a cached access token, which a 401 drops. */
-type RenewableAuthenticator = Authenticator & {
-  invalidateAccessToken?: () => void;
-  invalidateRefusedToken?: (refusedToken: string) => void;
-};
+type RenewableAuthenticator = Authenticator &
+  Partial<
+    Pick<
+      AccessTokenInvalidating,
+      "invalidateAccessToken" | "invalidateRefusedToken"
+    >
+  >;
 
 /** The key under which a composite holds the credentials it is made of. */
 const PARTS = Symbol("parts");

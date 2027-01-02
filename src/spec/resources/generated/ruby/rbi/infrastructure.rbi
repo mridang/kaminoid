@@ -413,7 +413,10 @@ module Petstore::Client
     attr_reader :jitter
 
     sig { returns(T.untyped) }
-    attr_reader :connection
+    attr_reader :http_client
+
+    sig { returns(T.untyped) }
+    attr_reader :clock
 
     sig { returns(T::Boolean) }
     attr_reader :http1_only
@@ -443,7 +446,8 @@ module Petstore::Client
         inject_request_id: T::Boolean,
         max_retries: Integer,
         jitter: T::Boolean,
-        connection: T.untyped,
+        http_client: T.untyped,
+        clock: T.untyped,
         idle_timeout: T.nilable(T.any(Integer, Float)),
         max_response_bytes: T.nilable(Integer),
         content_decoders: T::Hash[String, T.untyped],
@@ -454,7 +458,7 @@ module Petstore::Client
         http1_only: T::Boolean
       ).void
     end
-    def initialize(verify_ssl:, ca_cert_path:, proxy:, timeout:, follow_redirects:, max_redirects:, user_agent:, default_headers:, inject_request_id:, max_retries: T.unsafe(nil), jitter: T.unsafe(nil), connection: T.unsafe(nil), idle_timeout: T.unsafe(nil), max_response_bytes: T.unsafe(nil), content_decoders: T.unsafe(nil), cancellation_token: T.unsafe(nil), idempotency_header: T.unsafe(nil), attempt_header: T.unsafe(nil), compress_requests: T.unsafe(nil), http1_only: T.unsafe(nil)); end
+    def initialize(verify_ssl:, ca_cert_path:, proxy:, timeout:, follow_redirects:, max_redirects:, user_agent:, default_headers:, inject_request_id:, max_retries: T.unsafe(nil), jitter: T.unsafe(nil), http_client: T.unsafe(nil), clock: T.unsafe(nil), idle_timeout: T.unsafe(nil), max_response_bytes: T.unsafe(nil), content_decoders: T.unsafe(nil), cancellation_token: T.unsafe(nil), idempotency_header: T.unsafe(nil), attempt_header: T.unsafe(nil), compress_requests: T.unsafe(nil), http1_only: T.unsafe(nil)); end
 
     sig { returns(TransportOptions::Builder) }
     def self.builder; end
@@ -499,7 +503,7 @@ module Petstore::Client
     def self.validate_content_decoders!(arg0); end
 
     sig { params(arg0: T.untyped, arg1: T::Boolean, arg2: T.nilable(String), arg3: T.nilable(String)).void }
-    def self.validate_connection!(arg0, arg1, arg2, arg3); end
+    def self.validate_http_client!(arg0, arg1, arg2, arg3); end
 
     sig { params(arg0: T.untyped, arg1: T::Boolean).void }
     def self.validate_http1_only!(arg0, arg1); end
@@ -569,7 +573,10 @@ module Petstore::Client
       def jitter(arg0); end
 
       sig { params(arg0: T.untyped).returns(Builder) }
-      def connection(arg0); end
+      def http_client(arg0); end
+
+      sig { params(arg0: T.untyped).returns(Builder) }
+      def clock(arg0); end
 
       sig { params(arg0: T::Boolean).returns(Builder) }
       def http1_only(arg0); end
@@ -1128,11 +1135,11 @@ module Petstore::Client
         method: String,
         path: String,
         single_use_body: T::Boolean,
-        clock: T.untyped,
+        api_client: T.untyped,
         jitter: T::Boolean
       ).returns(SseStream)
     end
-    def self.open(opener:, decoder:, terminator:, options:, has_body:, method:, path:, single_use_body: T.unsafe(nil), clock: T.unsafe(nil), jitter: T.unsafe(nil)); end
+    def self.open(opener:, decoder:, terminator:, options:, has_body:, method:, path:, single_use_body: T.unsafe(nil), api_client: T.unsafe(nil), jitter: T.unsafe(nil)); end
 
     sig { params(arg0: T.untyped, arg1: String, arg2: String, arg3: String).returns(ByteStream) }
     def self.connect_to(arg0, arg1, arg2, arg3); end
@@ -1749,6 +1756,9 @@ module Petstore::Client
     end
 
     class TooManyRequestsException < ClientException
+      sig { returns(T.nilable(Float)) }
+      attr_reader :retry_after
+
       sig do
         params(
           message: T.nilable(String),
@@ -1756,10 +1766,14 @@ module Petstore::Client
           response_headers: T.nilable(T.any(ResponseHeaders, T::Hash[String, String])),
           error_body: T.untyped,
           request_method: T.nilable(String),
-          request_path: T.nilable(String)
+          request_path: T.nilable(String),
+          retry_after: T.nilable(T.any(Float, Integer))
         ).void
       end
-      def initialize(message: T.unsafe(nil), response_body: T.unsafe(nil), response_headers: T.unsafe(nil), error_body: T.unsafe(nil), request_method: T.unsafe(nil), request_path: T.unsafe(nil)); end
+      def initialize(message: T.unsafe(nil), response_body: T.unsafe(nil), response_headers: T.unsafe(nil), error_body: T.unsafe(nil), request_method: T.unsafe(nil), request_path: T.unsafe(nil), retry_after: T.unsafe(nil)); end
+
+      sig { params(arg0: T.untyped).returns(T.nilable(Float)) }
+      def self.retry_after_of(arg0); end
     end
 
     class ServerException < ApiException
@@ -2167,8 +2181,8 @@ module Petstore::Client
     end
     def write_multipart(arg0, arg1); end
 
-    sig { params(arg0: T.nilable(TransportOptions), clock: T.untyped).void }
-    def initialize(arg0 = T.unsafe(nil), clock: T.unsafe(nil)); end
+    sig { params(arg0: T.nilable(TransportOptions)).void }
+    def initialize(arg0 = T.unsafe(nil)); end
 
     sig do
       params(
@@ -2785,7 +2799,9 @@ module Petstore::Client
     module HttpAwareAuthenticator
       sig { params(arg0: ApiClient).void }
       def api_client=(arg0); end
+    end
 
+    module AccessTokenInvalidating
       sig { void }
       def invalidate_access_token; end
 
@@ -2803,6 +2819,7 @@ module Petstore::Client
 
     class AllOfHttpAwareAuthenticator < AllOfAuthenticator
       include HttpAwareAuthenticator
+      include AccessTokenInvalidating
 
       sig { params(arg0: ApiClient).void }
       def api_client=(arg0); end
@@ -2934,6 +2951,7 @@ module Petstore::Client
 
       class OAuth2ClientCredentialsAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
 
         sig do
           params(
@@ -2977,6 +2995,7 @@ module Petstore::Client
 
       class OAuth2PasswordAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
 
         sig do
           params(
@@ -3023,6 +3042,7 @@ module Petstore::Client
 
       class OAuth2AuthorizationCodeAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
 
         sig do
           params(
@@ -3139,6 +3159,7 @@ module Petstore::Client
 
       class OAuth2DeviceAuthorizationAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
         DEVICE_CODE_GRANT_TYPE = T.let(T.unsafe(nil), String)
         DEFAULT_INTERVAL_S = T.let(T.unsafe(nil), Integer)
         SLOW_DOWN_S = T.let(T.unsafe(nil), Integer)
@@ -3188,6 +3209,7 @@ module Petstore::Client
 
       class OpenIdConnectAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
         DEFAULT_DISCOVERY_MAX_AGE_SECONDS = T.let(T.unsafe(nil), Integer)
         MAX_DISCOVERY_MAX_AGE_SECONDS = T.let(T.unsafe(nil), Integer)
         ID_TOKEN_CLOCK_SKEW_SECONDS = T.let(T.unsafe(nil), Integer)
@@ -3277,6 +3299,7 @@ module Petstore::Client
       end
 
       class OAuth2TokenManager
+        include AccessTokenInvalidating
         EXPIRY_SAFETY_MARGIN_S = T.let(T.unsafe(nil), Integer)
         MAX_EXPIRES_IN_S = T.let(T.unsafe(nil), Integer)
 
@@ -3413,11 +3436,10 @@ module Petstore::Client
         sso_auth: T.nilable(Auth::Authenticator),
         partner_auth: T.nilable(Auth::Authenticator),
         call_hook: T.untyped,
-        default_query_params: T::Hash[String, T.untyped],
-        clock: T.untyped
+        default_query_params: T::Hash[String, T.untyped]
       ).void
     end
-    def initialize(arg0 = T.unsafe(nil), arg1 = T.unsafe(nil), pet_store_basic: T.unsafe(nil), admin_basic: T.unsafe(nil), archive_digest: T.unsafe(nil), pet_store_bearer: T.unsafe(nil), service_token: T.unsafe(nil), api_key_header: T.unsafe(nil), internal_api_key: T.unsafe(nil), api_key_query: T.unsafe(nil), session_cookie: T.unsafe(nil), api_key: T.unsafe(nil), machine_auth: T.unsafe(nil), legacy_auth: T.unsafe(nil), user_auth: T.unsafe(nil), browser_auth: T.unsafe(nil), device_auth: T.unsafe(nil), adoption_auth: T.unsafe(nil), pkce_auth: T.unsafe(nil), adoption_client_auth: T.unsafe(nil), sso_auth: T.unsafe(nil), partner_auth: T.unsafe(nil), call_hook: T.unsafe(nil), default_query_params: T.unsafe(nil), clock: T.unsafe(nil)); end
+    def initialize(arg0 = T.unsafe(nil), arg1 = T.unsafe(nil), pet_store_basic: T.unsafe(nil), admin_basic: T.unsafe(nil), archive_digest: T.unsafe(nil), pet_store_bearer: T.unsafe(nil), service_token: T.unsafe(nil), api_key_header: T.unsafe(nil), internal_api_key: T.unsafe(nil), api_key_query: T.unsafe(nil), session_cookie: T.unsafe(nil), api_key: T.unsafe(nil), machine_auth: T.unsafe(nil), legacy_auth: T.unsafe(nil), user_auth: T.unsafe(nil), browser_auth: T.unsafe(nil), device_auth: T.unsafe(nil), adoption_auth: T.unsafe(nil), pkce_auth: T.unsafe(nil), adoption_client_auth: T.unsafe(nil), sso_auth: T.unsafe(nil), partner_auth: T.unsafe(nil), call_hook: T.unsafe(nil), default_query_params: T.unsafe(nil)); end
 
     sig { void }
     def close; end
@@ -3441,22 +3463,20 @@ module Petstore::Client
         arg2: T.nilable(TransportOptions),
         token_provider: T.nilable(T.proc.returns(String)),
         call_hook: T.untyped,
-        default_query_params: T::Hash[String, T.untyped],
-        clock: T.untyped
+        default_query_params: T::Hash[String, T.untyped]
       ).returns(Petstore)
     end
-    def self.with_token(arg0, arg1 = T.unsafe(nil), arg2 = T.unsafe(nil), token_provider: T.unsafe(nil), call_hook: T.unsafe(nil), default_query_params: T.unsafe(nil), clock: T.unsafe(nil)); end
+    def self.with_token(arg0, arg1 = T.unsafe(nil), arg2 = T.unsafe(nil), token_provider: T.unsafe(nil), call_hook: T.unsafe(nil), default_query_params: T.unsafe(nil)); end
 
     sig do
       params(
         arg0: Auth::Authenticator,
         arg1: T.nilable(TransportOptions),
         call_hook: T.untyped,
-        default_query_params: T::Hash[String, T.untyped],
-        clock: T.untyped
+        default_query_params: T::Hash[String, T.untyped]
       ).returns(Petstore)
     end
-    def self.with_authenticator(arg0, arg1 = T.unsafe(nil), call_hook: T.unsafe(nil), default_query_params: T.unsafe(nil), clock: T.unsafe(nil)); end
+    def self.with_authenticator(arg0, arg1 = T.unsafe(nil), call_hook: T.unsafe(nil), default_query_params: T.unsafe(nil)); end
   end
 
   module Models

@@ -283,9 +283,8 @@ class TestClientSchemeCredentials:
             "self",
             "authenticator",
             "transport_options",
-            "pool_manager",
+            "http_client",
             "call_hook",
-            "clock",
             "default_query_params",
             "pet_store_basic",
             "admin_basic",
@@ -654,7 +653,7 @@ class TestClientClose:
         self,
     ) -> None:
         pool = _SlowPool()
-        client = Client(BearerAuthenticator("/api/v3", "test-token"), pool_manager=pool)
+        client = Client(BearerAuthenticator("/api/v3", "test-token"), http_client=pool)
         request = asyncio.ensure_future(_send(client))
         try:
             assert await asyncio.to_thread(pool.started.wait, 5)
@@ -703,7 +702,7 @@ class TestClientPoolManager:
         self,
     ) -> None:
         pool = _OwnedPool()
-        client = Client(BearerAuthenticator("/api/v3", "test-token"), pool_manager=pool)
+        client = Client(BearerAuthenticator("/api/v3", "test-token"), http_client=pool)
 
         client.close()
 
@@ -720,7 +719,7 @@ class TestClientPoolManager:
                 return super().request(*args, **kwargs)
 
         pool = _CountingPool()
-        client = Client(BearerAuthenticator("/api/v3", "test-token"), pool_manager=pool)
+        client = Client(BearerAuthenticator("/api/v3", "test-token"), http_client=pool)
         client.close()
 
         with pytest.raises(RuntimeError, match="closed"):
@@ -731,7 +730,7 @@ class TestClientPoolManager:
         self,
     ) -> None:
         pool = _OwnedPool()
-        client = Client(BearerAuthenticator("/api/v3", "test-token"), pool_manager=pool)
+        client = Client(BearerAuthenticator("/api/v3", "test-token"), http_client=pool)
 
         client.close()
 
@@ -760,7 +759,7 @@ class TestClientPoolManager:
 
         pool = _OwnedPool()
 
-        with Client.with_token("/api/v3", "test-token", pool_manager=pool):
+        with Client.with_token("/api/v3", "test-token", http_client=pool):
             pass
 
         assert pool.cleared is False
@@ -768,7 +767,7 @@ class TestClientPoolManager:
         supplied = _RecordingPool()
         client = DefaultApiClient(
             TransportOptions.builder().user_agent("sdk-agent/1.0").build(),
-            pool_manager=supplied,
+            http_client=supplied,
         )
 
         response = client.send_request("GET", "/api/v3/echo", {}, None)
@@ -807,7 +806,7 @@ class TestCallerTransportWithoutClose:
                 return _Reply()
 
         pool = _SendOnlyPool()
-        client = DefaultApiClient(pool_manager=pool)
+        client = DefaultApiClient(http_client=pool)
 
         response = client.send_request("GET", "/api/v3/x", {}, None)
 

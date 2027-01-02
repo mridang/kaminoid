@@ -348,6 +348,13 @@ void main() {
         const TooManyRequestsException(message: 'x'),
         isA<ClientException>(),
       );
+      expect(const TooManyRequestsException(message: 'x').retryAfter, isNull);
+      expect(
+        const TooManyRequestsException(
+          retryAfter: Duration(seconds: 3),
+        ).retryAfter,
+        equals(const Duration(seconds: 3)),
+      );
       expect(
         const PaymentRequiredException(message: 'x').statusCode,
         equals(402),

@@ -38,7 +38,8 @@ open class DigestAuthenticator internal constructor(
     password: String?,
     usernameVariable: String,
     passwordVariable: String,
-) : BaseAuthenticator() {
+) : BaseAuthenticator(),
+    ChallengeAuthenticator {
     /**
      * Creates an authenticator that reads `SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME` and
      * `SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD` for a credential that is not passed.
@@ -97,7 +98,7 @@ open class DigestAuthenticator internal constructor(
      * The `Authorization` header value that answers the remembered challenge, or null before any
      * challenge was accepted. Each answer increments the nonce count.
      */
-    internal fun authorization(
+    override fun authorization(
         method: String,
         requestTarget: String,
     ): String? {
@@ -144,7 +145,7 @@ open class DigestAuthenticator internal constructor(
      * Reads a `WWW-Authenticate` header value and remembers the first Digest challenge this
      * authenticator can answer, resetting the nonce count. Returns whether one was accepted.
      */
-    internal fun acceptChallenge(wwwAuthenticate: String): Boolean {
+    override fun acceptChallenge(wwwAuthenticate: String): Boolean {
         val params =
             AuthenticationChallenge.parse(wwwAuthenticate).firstOrNull { isAnswerable(it) }?.parameters
                 ?: return false

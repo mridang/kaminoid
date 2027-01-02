@@ -10,6 +10,7 @@
 import 'package:http/http.dart' as http;
 
 import 'cancellation_token.dart';
+import 'clock.dart';
 
 /// The version of this package, as the default `User-Agent` names it.
 const String sdkVersion = '2.4.1';
@@ -213,6 +214,11 @@ class TransportOptions {
   /// not a retry.
   final bool compressRequests;
 
+  /// The source of time the SDK reads and waits on: token expiry, `Retry-After`
+  /// dates, call deadlines, retry waits and reconnects; [SystemClock] by
+  /// default. A test passes a clock it moves by hand.
+  final Clock clock;
+
   TransportOptions._({
     required this.verifySsl,
     required this.caCertPath,
@@ -234,6 +240,7 @@ class TransportOptions {
     required this.idempotencyHeader,
     required this.attemptHeader,
     required this.compressRequests,
+    required this.clock,
   }) : _defaultHeaders = Map.unmodifiable(defaultHeaders),
        contentDecoders = Map.unmodifiable(contentDecoders);
 
@@ -259,7 +266,7 @@ class TransportOptions {
         'idleTimeout: $idleTimeout, maxResponseBytes: $maxResponseBytes, '
         'contentDecoders: ${contentDecoders.keys.toList()}, '
         'idempotencyHeader: $idempotencyHeader, '
-        'attemptHeader: $attemptHeader, compressRequests: $compressRequests)';
+        'attemptHeader: $attemptHeader, compressRequests: $compressRequests, clock: $clock)';
   }
 
   String? _redactedProxy() {
@@ -304,6 +311,7 @@ class TransportOptions {
 /// - `idempotencyHeader` -- null (no key is added)
 /// - `attemptHeader` -- null (no attempt number is sent)
 /// - `compressRequests` -- false
+/// - `clock` -- [SystemClock]
 /// - `userAgent` -- a package-specific default string
 /// - All other fields -- null or empty
 ///
@@ -337,6 +345,7 @@ class TransportOptionsBuilder {
   String? _idempotencyHeader;
   String? _attemptHeader;
   bool _compressRequests = false;
+  Clock _clock = const SystemClock();
 
   /// Enable or disable TLS certificate verification.
   ///
@@ -569,6 +578,13 @@ class TransportOptionsBuilder {
     }
   }
 
+  /// Set the clock the SDK reads time from and waits on (default
+  /// [SystemClock]). A test passes a clock it moves by hand.
+  TransportOptionsBuilder clock(Clock val) {
+    _clock = val;
+    return this;
+  }
+
   /// Send the bodies the SDK serializes (JSON, forms and text) gzipped.
   ///
   /// Pass true to compress, false to send bodies as they are (default). See
@@ -637,6 +653,7 @@ class TransportOptionsBuilder {
       idempotencyHeader: _idempotencyHeader,
       attemptHeader: _attemptHeader,
       compressRequests: _compressRequests,
+      clock: _clock,
     );
   }
 }

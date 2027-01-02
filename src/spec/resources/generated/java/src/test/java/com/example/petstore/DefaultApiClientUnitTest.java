@@ -2417,10 +2417,10 @@ class DefaultApiClientUnitTest {
             .defaultHeaders(java.util.Map.of(attempt.toUpperCase(java.util.Locale.ROOT), "mine"))
             .build();
     DefaultApiClient heldClient = new DefaultApiClient(held);
-    assertNull(heldClient.attemptHeader(java.util.List.of()));
+    assertNull(heldClient.attemptHeaderFor(java.util.List.of()));
     assertEquals(
         attempt,
-        heldClient.attemptHeader(java.util.List.of(attempt.toUpperCase(java.util.Locale.ROOT))));
+        heldClient.attemptHeaderFor(java.util.List.of(attempt.toUpperCase(java.util.Locale.ROOT))));
   }
 
   @Test

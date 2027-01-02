@@ -16,7 +16,7 @@ module Petstore::Client
   # SSE reconnect delay and device-flow polling.
   #
   # Any object that responds to +now+ (a +Time+), +monotonic+ (seconds as a +Float+) and
-  # +sleep(seconds)+ can be passed as the +clock:+ option. Tests pass a fake clock so that
+  # +sleep(seconds)+ can be passed to {TransportOptions::Builder#clock}. Tests pass a fake clock so that
   # no test sleeps for real.
   #
   # @example A clock that stands still until a test moves it

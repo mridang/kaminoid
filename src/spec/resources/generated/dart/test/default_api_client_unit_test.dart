@@ -7405,8 +7405,8 @@ Future<void> main(List<String> args) async {
               )
               .maxRetries(0)
               .idleTimeout(300)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
         final response = await client.sendStreaming(
           'GET',
@@ -7447,8 +7447,8 @@ Future<void> main(List<String> args) async {
               )
               .maxRetries(0)
               .idleTimeout(300)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
         final response = await client.sendStreaming(
           'GET',
@@ -7500,8 +7500,8 @@ Future<void> main(List<String> args) async {
                 }),
               )
               .maxRetries(0)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
         final pending = client
             .sendRequest(
@@ -7533,8 +7533,8 @@ Future<void> main(List<String> args) async {
           transportOptions: TransportOptionsBuilder()
               .maxRetries(0)
               .timeout(60000)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
         addTearDown(client.close);
 
@@ -7624,8 +7624,8 @@ Future<void> main(List<String> args) async {
               .httpClient(MockClient((request) => release.future))
               .maxRetries(0)
               .timeout(60000)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
 
         final call = client.sendRequest(
@@ -7686,8 +7686,8 @@ Future<void> main(List<String> args) async {
                 ),
               )
               .maxRetries(0)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
 
         final failure = expectLater(
@@ -7733,8 +7733,8 @@ Future<void> main(List<String> args) async {
                 }),
               )
               .maxRetries(1)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
         Object? failure;
         final call = _StreamingApi(client)
@@ -7780,8 +7780,8 @@ Future<void> main(List<String> args) async {
                 }),
               )
               .maxRetries(3)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
 
         await expectLater(
@@ -7814,8 +7814,8 @@ Future<void> main(List<String> args) async {
                 ),
               )
               .maxRetries(0)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
 
         final failure = expectLater(
@@ -7855,8 +7855,8 @@ Future<void> main(List<String> args) async {
               )
               .maxRetries(0)
               .timeout(1000)
+              .clock(clock)
               .build(),
-          clock: clock,
         );
         addTearDown(client.close);
 

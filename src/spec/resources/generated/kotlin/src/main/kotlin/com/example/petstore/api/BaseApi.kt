@@ -32,6 +32,7 @@ import com.example.petstore.SseStream
 import com.example.petstore.StreamOptions
 import com.example.petstore.TraceContextUtil
 import com.example.petstore.ValueSerializer
+import com.example.petstore.auth.AccessTokenInvalidating
 import com.example.petstore.auth.Authenticator
 import com.example.petstore.auth.BaseAuthenticator
 import com.example.petstore.auth.ChallengeResponder
@@ -909,7 +910,7 @@ abstract class BaseApi {
         if (effectiveAuth != null) {
             headers.putAll(authHeaders)
             // A Digest authenticator answers the challenge it remembers up front (D192).
-            if (effectiveAuth is DigestAuthenticator) {
+            if (effectiveAuth is com.example.petstore.auth.ChallengeAuthenticator) {
                 effectiveAuth.authorization(call.method.uppercase(java.util.Locale.ROOT), requestTargetOf(url))?.let { answer ->
                     headers.keys.removeAll { it.equals("Authorization", ignoreCase = true) }
                     headers["Authorization"] = answer
@@ -1140,7 +1141,7 @@ abstract class BaseApi {
         }
         /* A Digest authenticator answers the server's challenge and the request is replayed once
          * under the same rules as the token replay below; a second 401 stands (D192). */
-        if (!answered && transport.statusOf(response) == 401 && effectiveAuth is DigestAuthenticator) {
+        if (!answered && transport.statusOf(response) == 401 && effectiveAuth is com.example.petstore.auth.ChallengeAuthenticator) {
             // A server may send one line per scheme, so every line is read, joined as one value.
             val challenge =
                 transport
@@ -1163,7 +1164,7 @@ abstract class BaseApi {
                 }
             }
         }
-        if (!answered && transport.statusOf(response) == 401 && effectiveAuth is HttpAwareAuthenticator && !ownAuthorization) {
+        if (!answered && transport.statusOf(response) == 401 && effectiveAuth is AccessTokenInvalidating && !ownAuthorization) {
             /* The request is replayed once with a freshly obtained token (a refresh grant first when
              * a refresh token is held). A single-use body, or a multipart body holding one, is not
              * replayed, and a re-authentication that fails leaves the 401 as the answer. A second 401
@@ -1250,7 +1251,7 @@ abstract class BaseApi {
                 return false
             }
         // A Digest authenticator that remembers a challenge answers it here as well (D192).
-        if (renewed is DigestAuthenticator) {
+        if (renewed is com.example.petstore.auth.ChallengeAuthenticator) {
             val method = request.call.method.uppercase(java.util.Locale.ROOT)
             renewed.authorization(method, requestTargetOf(request.url))?.let { fresh["Authorization"] = it }
         }
@@ -2351,7 +2352,8 @@ private open class AllOfAuthenticator(
 private class AllOfHttpAwareAuthenticator(
     parts: List<Authenticator>,
 ) : AllOfAuthenticator(parts),
-    HttpAwareAuthenticator {
+    HttpAwareAuthenticator,
+    AccessTokenInvalidating {
     override fun setApiClient(apiClient: ApiClient) {
         for (part in parts) {
             if (part is HttpAwareAuthenticator) {
@@ -2362,7 +2364,7 @@ private class AllOfHttpAwareAuthenticator(
 
     override fun invalidateAccessToken() {
         for (part in parts) {
-            if (part is HttpAwareAuthenticator) {
+            if (part is AccessTokenInvalidating) {
                 part.invalidateAccessToken()
             }
         }
@@ -2370,7 +2372,7 @@ private class AllOfHttpAwareAuthenticator(
 
     override fun invalidateRefusedToken(refusedToken: String) {
         for (part in parts) {
-            if (part is HttpAwareAuthenticator) {
+            if (part is AccessTokenInvalidating) {
                 part.invalidateRefusedToken(refusedToken)
             }
         }
@@ -2382,7 +2384,7 @@ private class AllOfHttpAwareAuthenticator(
  * another call obtained is kept. A request without a Bearer token drops whatever token is cached.
  */
 private fun dropRefusedToken(
-    auth: HttpAwareAuthenticator,
+    auth: AccessTokenInvalidating,
     headers: Map<String, String>,
 ) {
     val authorization = headers.entries.firstOrNull { it.key.equals("Authorization", ignoreCase = true) }?.value

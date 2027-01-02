@@ -1390,6 +1390,22 @@ class ApiExceptionTest {
     assertEquals(409, new ConflictException().getStatusCode());
     assertEquals(422, new UnprocessableEntityException().getStatusCode());
     assertEquals(429, new TooManyRequestsException().getStatusCode());
+    assertNull(new TooManyRequestsException().getRetryAfter());
+    assertEquals(
+        java.time.Duration.ofSeconds(7),
+        new TooManyRequestsException(
+                "m",
+                ApiHttpResponse.ResponseHeaders.ofSingle(Map.of("Retry-After", "7")),
+                null,
+                null)
+            .getRetryAfter());
+    assertNull(
+        new TooManyRequestsException(
+                "m",
+                ApiHttpResponse.ResponseHeaders.ofSingle(Map.of("Retry-After", "soon")),
+                null,
+                null)
+            .getRetryAfter());
     assertEquals(500, new InternalServerErrorException().getStatusCode());
   }
 

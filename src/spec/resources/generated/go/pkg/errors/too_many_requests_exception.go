@@ -11,7 +11,36 @@
 
 package errors
 
+import (
+	"math"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var retryAfterSeconds = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
+
 // TooManyRequestsException is the error for HTTP 429 Too Many Requests.
 type TooManyRequestsException struct {
 	ClientException
+}
+
+// RetryAfter returns the wait the server asked for in its Retry-After header,
+// which holds a number of seconds or an HTTP date. It is zero when the header is
+// absent, unreadable or names a time that has passed.
+func (e *TooManyRequestsException) RetryAfter() time.Duration {
+	value := strings.TrimSpace(e.ResponseHeaders().Get("Retry-After"))
+	if retryAfterSeconds.MatchString(value) {
+		seconds, err := strconv.ParseFloat(value, 64)
+		if err != nil || seconds > math.MaxInt64/float64(time.Second) {
+			return 0
+		}
+		return time.Duration(seconds * float64(time.Second))
+	}
+	if at, err := http.ParseTime(value); err == nil {
+		return max(time.Until(at), 0)
+	}
+	return 0
 }

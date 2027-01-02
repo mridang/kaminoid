@@ -212,6 +212,9 @@ void main() {
         greaterThanOrEqualTo(first),
         reason: 'the monotonic reading went backwards',
       );
+      expect(TransportOptionsBuilder().build().clock, isA<SystemClock>());
+      final fake = SystemClock();
+      expect(TransportOptionsBuilder().clock(fake).build().clock, same(fake));
     });
 
     test(

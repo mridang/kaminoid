@@ -313,7 +313,7 @@ describe TelemetryCallHook do
       end
     end
     connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
-    client = SeamDefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(connection).build)
+    client = SeamDefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(connection).build)
 
     api_for(client, telemetry.hook).call('/items/7')
 

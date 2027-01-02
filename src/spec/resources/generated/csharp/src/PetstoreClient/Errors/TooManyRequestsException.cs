@@ -31,7 +31,8 @@ public class TooManyRequestsException : ClientException
         object? errorBody = null,
         Exception? innerException = null,
         string? requestMethod = null,
-        string? requestPath = null
+        string? requestPath = null,
+        TimeSpan? retryAfter = null
     )
         : base(
             429,
@@ -42,5 +43,11 @@ public class TooManyRequestsException : ClientException
             innerException,
             requestMethod,
             requestPath
-        ) { }
+        )
+    {
+        RetryAfter = retryAfter;
+    }
+
+    /// <summary>The wait the server asked for in <c>Retry-After</c>, at most 60 seconds, or null when it sent none.</summary>
+    public TimeSpan? RetryAfter { get; }
 }

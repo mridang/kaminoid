@@ -250,10 +250,10 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
       "device_code": authorization.deviceCode,
     ]
     let clock = tokenManager.sdkClock
-    let started = clock.uptime().timeInterval
+    let started = clock.monotonic().timeInterval
     var interval = authorization.interval
     while true {
-      if clock.uptime().timeInterval - started + TimeInterval(interval)
+      if clock.monotonic().timeInterval - started + TimeInterval(interval)
         > TimeInterval(authorization.expiresIn)
       {
         throw OAuth2TokenException.invalidResponse(
@@ -280,7 +280,7 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
   ///
   /// Equivalent to ``authHeaders()``.
   func authHeadersOrThrow() async throws -> [String: String] {
-    guard tokenManager.exchanged else {
+    guard tokenManager.isExchanged else {
       throw OAuth2AuthorizationCodeException.deviceTokenNotPolled
     }
     let params: [String: String] = [
@@ -308,7 +308,7 @@ extension OAuth2DeviceAuthorizationAuthenticator: CustomStringConvertible,
   /// A description of the configuration. The flow has no client secret, and
   /// the tokens held by the token manager are never printed.
   public var description: String {
-    "\(type(of: self))(host: \(_host), clientID: \(clientID), deviceAuthorizationURL: \(deviceAuthorizationURL), tokenURL: \(tokenURL), refreshURL: \(refreshURL), scopes: \(scopes), tokenObtained: \(tokenManager.exchanged))"
+    "\(type(of: self))(host: \(_host), clientID: \(clientID), deviceAuthorizationURL: \(deviceAuthorizationURL), tokenURL: \(tokenURL), refreshURL: \(refreshURL), scopes: \(scopes), tokenObtained: \(tokenManager.isExchanged))"
   }
 
   /// The same text as ``description``.

@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import '../api_http_response.dart';
 import '../object_serializer.dart';
+import '../retry_after.dart';
 import 'bad_gateway_exception.dart';
 import 'bad_request_exception.dart';
 import 'client_exception.dart';
@@ -316,6 +317,7 @@ class ApiException extends OpenAPIException {
           requestPath: path,
         );
       case 429:
+        final retryHeaders = responseHeaders;
         return TooManyRequestsException(
           message: message,
           responseBody: responseBody,
@@ -324,6 +326,10 @@ class ApiException extends OpenAPIException {
           cause: cause,
           requestMethod: requestMethod,
           requestPath: path,
+          retryAfter: retryHeaders == null
+              ? null
+              : retryAfterMsOf(retryHeaders) ??
+                    retryAfterOf(retryHeaders, DateTime.now()),
         );
       case 402:
         return PaymentRequiredException(

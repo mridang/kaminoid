@@ -142,7 +142,7 @@ public final class TransportOptions: Sendable {
   /// ``DefaultApiClient/close()`` never invalidates it. A session cannot be
   /// combined with the SDK's own proxy or TLS settings;
   /// ``TransportOptionsBuilder/build()`` rejects that combination.
-  public let session: URLSession?
+  public let httpClient: URLSession?
 
   /// Whether every call is kept on HTTP/1.1. Always false.
   ///
@@ -226,7 +226,7 @@ public final class TransportOptions: Sendable {
     idempotencyHeader: String?,
     attemptHeader: String?,
     compressRequests: Bool,
-    session: URLSession?,
+    httpClient: URLSession?,
     http1Only: Bool,
     maxRetries: Int,
     idleTimeout: Int?,
@@ -248,7 +248,7 @@ public final class TransportOptions: Sendable {
     self.idempotencyHeader = idempotencyHeader
     self.attemptHeader = attemptHeader
     self.compressRequests = compressRequests
-    self.session = session
+    self.httpClient = httpClient
     self.http1Only = http1Only
     self.maxRetries = maxRetries
     self.idleTimeout = idleTimeout
@@ -306,7 +306,7 @@ public final class TransportOptionsBuilder {
   private var idempotencyHeader: String? = nil
   private var attemptHeader: String? = nil
   private var compressRequests: Bool = false
-  private var session: URLSession? = nil
+  private var httpClient: URLSession? = nil
   private var http1Only: Bool = false
   private var maxRetries: Int = 2
   private var idleTimeout: Int? = 60000
@@ -437,8 +437,8 @@ public final class TransportOptionsBuilder {
   /// ``followRedirects(_:)`` and ``maxRedirects(_:)`` to each request it
   /// sends through the session.
   @discardableResult
-  public func session(_ val: URLSession?) -> TransportOptionsBuilder {
-    self.session = val
+  public func httpClient(_ val: URLSession?) -> TransportOptionsBuilder {
+    self.httpClient = val
     return self
   }
 
@@ -446,7 +446,7 @@ public final class TransportOptionsBuilder {
   /// use HTTP/2 when the server offers it.
   ///
   /// URLSession has no setting for the protocol, so ``build()`` refuses
-  /// `true`, with or without a supplied ``session(_:)``.
+  /// `true`, with or without a supplied ``httpClient(_:)``.
   @discardableResult
   public func http1Only(_ val: Bool) -> TransportOptionsBuilder {
     self.http1Only = val
@@ -593,12 +593,12 @@ public final class TransportOptionsBuilder {
       }
       parsedProxy = parsed
     }
-    if session != nil, parsedProxy != nil || caCertPath != nil || !verifySsl {
+    if httpClient != nil, parsedProxy != nil || caCertPath != nil || !verifySsl {
       throw ConfigurationException.invalidArgument(
         "A supplied URLSession owns its proxy and TLS settings; "
           + "do not combine it with proxy, caCertPath or verifySsl(false)")
     }
-    if session != nil, http1Only {
+    if httpClient != nil, http1Only {
       throw ConfigurationException.invalidArgument(
         "A supplied URLSession owns its protocol settings; do not combine it with http1Only")
     }
@@ -623,7 +623,7 @@ public final class TransportOptionsBuilder {
       idempotencyHeader: idempotencyHeader,
       attemptHeader: attemptHeader,
       compressRequests: compressRequests,
-      session: session,
+      httpClient: httpClient,
       http1Only: http1Only,
       maxRetries: maxRetries,
       idleTimeout: idleTimeout == 0 ? nil : idleTimeout,

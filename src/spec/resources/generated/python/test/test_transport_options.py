@@ -22,10 +22,18 @@ class TestTransportOptions:
     ) -> None:
         supplied = urllib3.PoolManager()
 
-        opts = TransportOptions.builder().pool_manager(supplied).build()
+        opts = TransportOptions.builder().http_client(supplied).build()
 
-        assert opts.pool_manager is supplied
+        assert opts.http_client is supplied
         assert opts.proxy is None
+
+        class _Frozen:
+            pass
+
+        frozen: Any = _Frozen()
+
+        assert TransportOptions.builder().build().clock is None
+        assert TransportOptions.builder().clock(frozen).build().clock is frozen
 
     def test_the_timeout_defaults_to_60_seconds(self) -> None:
         opts = TransportOptions.builder().build()
@@ -613,7 +621,7 @@ class TestTransportOptionsBehaviours:
         self,
     ) -> None:
         with pytest.raises(ValueError, match="verify_ssl"):
-            TransportOptions.builder().pool_manager(urllib3.PoolManager()).verify_ssl(
+            TransportOptions.builder().http_client(urllib3.PoolManager()).verify_ssl(
                 False
             ).build()
 

@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Auth\OAuth;
 
+use PetstoreClient\Clocks;
 use PetstoreClient\SystemClock;
 use Psr\Clock\ClockInterface;
 use PetstoreClient\Errors\OAuth2ServerException;
@@ -87,7 +88,7 @@ final class OAuth2TokenManager
     public function setApiClient(ApiClient $apiClient): void
     {
         $this->apiClient = $apiClient;
-        $this->clock = SystemClock::of($apiClient);
+        $this->clock = Clocks::forClient($apiClient);
         foreach ($this->scoped as $manager) {
             $manager->setApiClient($apiClient);
         }

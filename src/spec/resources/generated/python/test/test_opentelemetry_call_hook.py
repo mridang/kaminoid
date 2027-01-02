@@ -37,7 +37,7 @@ class _Transport(DefaultApiClient):
 
     def __init__(self, *replies: Any, max_retries: int = 0, clock: Any = None) -> None:
         super().__init__(
-            TransportOptions.builder().max_retries(max_retries).build(), clock=clock
+            TransportOptions.builder().max_retries(max_retries).clock(clock).build()
         )
         self._replies = list(replies)
         self.sent: list[dict[str, str]] = []

@@ -48,13 +48,19 @@ interface HttpAwareAuthenticator : Authenticator {
      * authenticator that caches one token per scope set; every other one returns itself.
      */
     fun withScopes(scopes: List<String>): HttpAwareAuthenticator = this
+}
 
+/**
+ * An [Authenticator] that caches an access token and can drop it. The OAuth2 and OpenID Connect
+ * authenticators implement it; [BaseApi][com.example.petstore.api.BaseApi] calls it when the API answers 401.
+ */
+interface AccessTokenInvalidating : Authenticator {
     /**
      * Drop the cached access token so that the next call fetches (or refreshes) a new one.
      * [BaseApi][com.example.petstore.api.BaseApi] calls it when the API answers 401, so a token revoked
      * on the server is not served from the cache until it expires. The default does nothing.
      */
-    fun invalidateAccessToken() {}
+    fun invalidateAccessToken()
 
     /**
      * Drop the cached access token only when it is still [refusedToken], the one the request that
@@ -64,4 +70,31 @@ interface HttpAwareAuthenticator : Authenticator {
     fun invalidateRefusedToken(refusedToken: String) {
         invalidateAccessToken()
     }
+}
+
+/**
+ * An [Authenticator] that answers an HTTP challenge, as HTTP Digest does: the SDK reads the
+ * `WWW-Authenticate` header of a 401 through [acceptChallenge] and replays the request once with
+ * the header that [authorization] returns.
+ */
+interface ChallengeAuthenticator : Authenticator {
+    /**
+     * Remember the first challenge of [wwwAuthenticate] that this authenticator can answer.
+     *
+     * @param wwwAuthenticate the `WWW-Authenticate` header value, every line joined
+     * @return whether a challenge was accepted
+     */
+    fun acceptChallenge(wwwAuthenticate: String): Boolean
+
+    /**
+     * The `Authorization` header value that answers the remembered challenge.
+     *
+     * @param method the upper-case HTTP method
+     * @param requestTarget the path and query of the request
+     * @return the header value, or null before any challenge was accepted
+     */
+    fun authorization(
+        method: String,
+        requestTarget: String,
+    ): String?
 }

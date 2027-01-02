@@ -468,7 +468,10 @@ public class ApiException: OpenAPIException, LocalizedError, @unchecked Sendable
         return TooManyRequestsException(
           message: msg, responseBody: body,
           responseHeaders: headers, errorBody: parsed,
-          requestMethod: method, requestPath: shownPath
+          requestMethod: method, requestPath: shownPath,
+          retryAfter: DefaultApiClient.parseRetryAfter(
+            headers?.value(forName: "retry-after"), now: Date()
+          ).map { Duration.seconds($0) }
         )
       case 402:
         return PaymentRequiredException(

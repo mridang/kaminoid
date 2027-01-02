@@ -675,7 +675,7 @@ test('a multipart body of replayable parts is replayed after a 401 response', fu
  */
 function renewedElsewhereAuthenticator(\ArrayObject $refused): Authenticator
 {
-    return new class ($refused) implements Authenticator {
+    return new class ($refused) implements Authenticator, \PetstoreClient\Auth\AccessTokenInvalidating {
         private string $token = 't1';
 
         /** @param \ArrayObject<int, string|null> $refused */
@@ -738,7 +738,7 @@ test('a 401 replays with a token another call renewed and drops the refused one'
 
 test('a call cancelled during the token renewal after a 401 ends with the cancellation', function (): void {
     $token = new CancellationToken();
-    $auth = new class ($token) implements Authenticator {
+    $auth = new class ($token) implements Authenticator, \PetstoreClient\Auth\AccessTokenInvalidating {
         private int $issued = 0;
 
         public function __construct(private readonly CancellationToken $token)
@@ -2898,7 +2898,8 @@ test('a failed re authentication leaves the 401 as it is', function (): void {
 test('a 401 is replayed only for an authenticator that can drop its token', function (): void {
     /** @var \ArrayObject<int, array{url: string, headers: array<string, string>}> $requests */
     $requests = new \ArrayObject();
-    $dropping = new class extends \PetstoreClient\Auth\BaseAuthenticator {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $dropping = new class extends \PetstoreClient\Auth\BaseAuthenticator implements \PetstoreClient\Auth\AccessTokenInvalidating {
         private int $generation = 1;
 
         public function getHost(): string
@@ -2915,6 +2916,11 @@ test('a 401 is replayed only for an authenticator that can drop its token', func
         public function invalidateAccessToken(): void
         {
             $this->generation++;
+        }
+
+        public function invalidateRefusedToken(string $refusedToken): void
+        {
+            $this->invalidateAccessToken();
         }
     };
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -5449,12 +5455,17 @@ function numbered(): TransportOptionsBuilder
 /** An authenticator whose token a 401 can renew. */
 function renewableAuthenticator(): Authenticator
 {
-    return new class extends TestAuthenticator {
+    return new class extends TestAuthenticator implements \PetstoreClient\Auth\AccessTokenInvalidating {
         private int $renewals = 0;
 
         public function invalidateAccessToken(): void
         {
             $this->renewals++;
+        }
+
+        public function invalidateRefusedToken(string $refusedToken): void
+        {
+            $this->invalidateAccessToken();
         }
 
         public function getAuthHeaders(?CancellationToken $cancellationToken = null): array
@@ -6807,7 +6818,8 @@ test('an encoded plus and an encoded space in a query stay distinct', function (
 });
 
 test('a 401 is replayed once even when the authenticator returns the same headers', function (): void {
-    $auth = new class extends \PetstoreClient\Auth\BaseAuthenticator {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $auth = new class extends \PetstoreClient\Auth\BaseAuthenticator implements \PetstoreClient\Auth\AccessTokenInvalidating {
         public function getHost(): string
         {
             return 'http://localhost';
@@ -6821,6 +6833,11 @@ test('a 401 is replayed once even when the authenticator returns the same header
 
         public function invalidateAccessToken(): void
         {
+        }
+
+        public function invalidateRefusedToken(string $refusedToken): void
+        {
+            $this->invalidateAccessToken();
         }
     };
     $json = ['Content-Type' => 'application/json'];
@@ -6848,7 +6865,8 @@ test('a 401 is replayed once even when the authenticator returns the same header
 });
 
 test('a header of refused credentials that the new credentials lack is not sent again', function (): void {
-    $auth = new class extends \PetstoreClient\Auth\BaseAuthenticator {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $auth = new class extends \PetstoreClient\Auth\BaseAuthenticator implements \PetstoreClient\Auth\AccessTokenInvalidating {
         private int $generation = 1;
 
         public function getHost(): string
@@ -6867,6 +6885,11 @@ test('a header of refused credentials that the new credentials lack is not sent 
         public function invalidateAccessToken(): void
         {
             $this->generation++;
+        }
+
+        public function invalidateRefusedToken(string $refusedToken): void
+        {
+            $this->invalidateAccessToken();
         }
     };
     $json = ['Content-Type' => 'application/json'];

@@ -73,6 +73,28 @@ func TestClient_AClientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions(t *t
 	if client == nil {
 		t.Fatal("expected non-nil client")
 	}
+
+	// The builder's Clock and HttpClient options have a reader on the built options, like every other option.
+	{
+		defaults, err := petstore.NewTransportOptionsBuilder().Build()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if defaults.Clock() != nil || defaults.HttpClient() != nil {
+			t.Fatalf("expected no clock and no HTTP client by default")
+		}
+		supplied := &http.Client{}
+		options, err := petstore.NewTransportOptionsBuilder().Clock(fixedSdkClock{}).HttpClient(supplied).Build()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if _, ok := options.Clock().(fixedSdkClock); !ok {
+			t.Errorf("expected the clock set on the builder, got %T", options.Clock())
+		}
+		if options.HttpClient() != petstore.HttpDoer(supplied) {
+			t.Errorf("expected the HTTP client set on the builder")
+		}
+	}
 }
 
 // RFC 7230 §3.2.6 and bearer-no-empty-token-guard: NewClientWithToken
@@ -1847,3 +1869,9 @@ func TestClient_EveryNamedClientFactoryPassesTheDefaultQueryParametersOn(t *test
 		}
 	}
 }
+
+type fixedSdkClock struct{}
+
+func (fixedSdkClock) Now() time.Time                                   { return time.Unix(0, 0) }
+func (fixedSdkClock) Since(t time.Time) time.Duration                  { return time.Unix(0, 0).Sub(t) }
+func (fixedSdkClock) Sleep(ctx context.Context, d time.Duration) error { return nil }

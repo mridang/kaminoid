@@ -10,6 +10,7 @@
 package com.example.petstore.auth.oauth
 
 import com.example.petstore.ApiClient
+import com.example.petstore.auth.AccessTokenInvalidating
 import com.example.petstore.auth.BaseAuthenticator
 import com.example.petstore.auth.HttpAwareAuthenticator
 
@@ -36,7 +37,8 @@ open class OAuth2ClientCredentialsAuthenticator(
     private val scopes: List<String>,
     private val clientAuthMethod: ClientAuthMethod = ClientAuthMethod.BODY,
 ) : BaseAuthenticator(),
-    HttpAwareAuthenticator {
+    HttpAwareAuthenticator,
+    AccessTokenInvalidating {
     init {
         require(clientId.isNotEmpty() && clientSecret.isNotEmpty()) {
             "OAuth2 client credentials need both a client id and a client secret"

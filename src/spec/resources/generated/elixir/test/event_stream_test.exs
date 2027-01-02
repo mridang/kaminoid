@@ -514,7 +514,7 @@ defmodule PetstoreClient.EventStreamTest do
     def now, do: ~U[2024-01-01 00:00:00Z]
 
     @impl true
-    def monotonic_ms, do: waited()
+    def monotonic, do: waited()
 
     @impl true
     def sleep(milliseconds) do

@@ -79,7 +79,7 @@ defmodule PetstoreClient.CancellationToken do
   @spec await(Task.t(), [t() | nil], non_neg_integer() | :infinity, module()) ::
           {:ok, term()} | :cancelled | :timeout
   def await(task, tokens, timeout, clock) do
-    stop_at = if timeout == :infinity, do: :infinity, else: clock.monotonic_ms() + timeout
+    stop_at = if timeout == :infinity, do: :infinity, else: clock.monotonic() + timeout
     wait(task, tokens, stop_at, clock)
   end
 
@@ -97,7 +97,7 @@ defmodule PetstoreClient.CancellationToken do
   end
 
   defp wait_more(task, tokens, stop_at, clock) do
-    if stop_at != :infinity and clock.monotonic_ms() >= stop_at do
+    if stop_at != :infinity and clock.monotonic() >= stop_at do
       case Task.shutdown(task, :brutal_kill) do
         {:ok, reply} -> {:ok, reply}
         _gone -> :timeout
@@ -108,5 +108,5 @@ defmodule PetstoreClient.CancellationToken do
   end
 
   defp slice(:infinity, _clock), do: @poll_ms
-  defp slice(stop_at, clock), do: min(@poll_ms, max(stop_at - clock.monotonic_ms(), 0))
+  defp slice(stop_at, clock), do: min(@poll_ms, max(stop_at - clock.monotonic(), 0))
 end

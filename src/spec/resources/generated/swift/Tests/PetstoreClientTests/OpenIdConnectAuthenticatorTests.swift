@@ -33,7 +33,7 @@ import Testing
       Date(timeIntervalSince1970: 1_700_000_000 + lock.withLock { _elapsed })
     }
 
-    func uptime() -> Duration {
+    func monotonic() -> Duration {
       .seconds(lock.withLock { _elapsed })
     }
 

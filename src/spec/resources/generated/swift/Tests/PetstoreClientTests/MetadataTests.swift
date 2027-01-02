@@ -1401,8 +1401,8 @@ import Testing
     let rest = text[transport.upperBound...]
     let section = rest.range(of: "\n### ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
     #expect(
-      section.contains("`TransportOptionsBuilder.session(_:)` sends every request through your own")
-    )
+      section.contains(
+        "`TransportOptionsBuilder.httpClient(_:)` sends every request through your own"))
     let testing = try #require(text.range(of: "\n### Testing your code\n"))
     #expect(
       text[testing.upperBound...].prefix(800).contains(

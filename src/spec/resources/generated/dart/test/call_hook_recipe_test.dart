@@ -690,8 +690,8 @@ class _Api extends BaseApi {
            transportOptions: TransportOptionsBuilder()
                .httpClient(transport)
                .maxRetries(maxRetries)
+               .clock(clock)
                .build(),
-           clock: clock,
          ),
          config: ConfigurationBuilder()
              .baseUrl('https://api.example.com')

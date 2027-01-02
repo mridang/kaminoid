@@ -249,23 +249,23 @@ public abstract class AbstractApiClient implements ApiClient {
   @Override
   @Nullable
   public String idempotencyHeader() {
-    return idempotencyHeader(List.of());
+    return idempotencyHeaderFor(List.of());
   }
 
   @Override
   @Nullable
-  public String idempotencyHeader(List<String> omitDefaultHeaders) {
+  public String idempotencyHeaderFor(List<String> omitDefaultHeaders) {
     return unlessDefault(transportOptions.getIdempotencyHeader(), omitDefaultHeaders);
   }
 
   @Override
   @Nullable
-  public String attemptHeader(List<String> omitDefaultHeaders) {
+  public String attemptHeaderFor(List<String> omitDefaultHeaders) {
     return unlessDefault(transportOptions.getAttemptHeader(), omitDefaultHeaders);
   }
 
   @Override
-  public boolean compressRequests(List<String> omitDefaultHeaders) {
+  public boolean compressRequestsFor(List<String> omitDefaultHeaders) {
     return transportOptions.isCompressRequests()
         && unlessDefault("Content-Encoding", omitDefaultHeaders) != null;
   }
@@ -466,7 +466,9 @@ public abstract class AbstractApiClient implements ApiClient {
    * Extended {@code sendRequest} that lets the caller keep the transport's default headers off this
    * single request. OpenID Connect discovery goes to the identity provider, a different origin, so
    * it carries only the SDK's own headers and never the caller's default headers (which may hold
-   * the API credentials). Redirects are still followed.
+   * the API credentials). Redirects are still followed. A request that refuses redirects ({@code
+   * noRedirect}) carries credentials in its body, as an OAuth2 token request does, and is sent once
+   * and never retried.
    */
   @Override
   public ApiHttpResponse sendRequest(
@@ -484,7 +486,7 @@ public abstract class AbstractApiClient implements ApiClient {
         noRedirect,
         noDefaultHeaders,
         null,
-        null,
+        noRedirect ? 0 : null,
         null,
         null,
         List.of(),
@@ -613,16 +615,6 @@ public abstract class AbstractApiClient implements ApiClient {
         omitDefaultHeaders,
         plainBody,
         shouldRetry);
-  }
-
-  /**
-   * Sends a token-endpoint request: it never follows a redirect, sends no default headers, and is
-   * never retried, so the credentials in the body are sent once.
-   */
-  @Override
-  public ApiHttpResponse sendTokenRequest(
-      String method, String url, Map<String, String> headers, @Nullable Object body) {
-    return send(method, url, headers, body, true, true, null, 0, null, null, List.of(), null, null);
   }
 
   /**

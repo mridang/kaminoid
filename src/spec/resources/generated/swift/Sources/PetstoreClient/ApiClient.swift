@@ -28,6 +28,19 @@ public protocol ApiClient: Sendable {
   /// already carry a header of that name; a client that does not say gets `nil`.
   var idempotencyHeader: String? { get }
 
+  /// ``idempotencyHeader`` for a call that leaves out the default headers named in
+  /// `omitDefaultHeaders`. The default implementation returns ``idempotencyHeader``.
+  func idempotencyHeaderFor(omitDefaultHeaders: [String]) -> String?
+
+  /// The name of the header that carries the attempt number for a call that leaves out the
+  /// default headers named in `omitDefaultHeaders`, or `nil` when none is sent. The default
+  /// implementation returns `nil`.
+  func attemptHeaderFor(omitDefaultHeaders: [String]) -> String?
+
+  /// Whether request bodies are gzipped for a call that leaves out the default headers named in
+  /// `omitDefaultHeaders`. The default implementation returns `false`.
+  func compressRequestsFor(omitDefaultHeaders: [String]) -> Bool
+
   /// Send an HTTP request and return the response.
   ///
   /// - Parameters:
@@ -143,5 +156,20 @@ extension ApiClient {
   /// No idempotency key, unless the client says otherwise.
   public var idempotencyHeader: String? {
     nil
+  }
+
+  /// The client-wide ``idempotencyHeader``, unless the client says otherwise.
+  public func idempotencyHeaderFor(omitDefaultHeaders: [String]) -> String? {
+    idempotencyHeader
+  }
+
+  /// No attempt header, unless the client says otherwise.
+  public func attemptHeaderFor(omitDefaultHeaders: [String]) -> String? {
+    nil
+  }
+
+  /// No request compression, unless the client says otherwise.
+  public func compressRequestsFor(omitDefaultHeaders: [String]) -> Bool {
+    false
   }
 }

@@ -3894,7 +3894,7 @@ class PetApiTest {
 
         private suspend fun read(source: BodySource): String {
             val out = java.io.ByteArrayOutputStream()
-            source.chunks().collect { out.write(it) }
+            source.open().collect { out.write(it) }
             return String(out.toByteArray(), Charsets.UTF_8)
         }
 

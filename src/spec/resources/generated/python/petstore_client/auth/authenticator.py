@@ -9,7 +9,7 @@
 
 import asyncio
 from abc import ABC, abstractmethod
-from typing import Dict
+from typing import Dict, Optional
 
 
 class Authenticator(ABC):
@@ -42,3 +42,54 @@ class Authenticator(ABC):
     def get_cookie_params(self) -> Dict[str, str]:
         """Returns cookie parameters to include for authentication."""
         return {}
+
+
+class AccessTokenInvalidating(Authenticator):
+    """An authenticator that caches an access token and can drop it.
+
+    The SDK drops the cached token of such an authenticator when the server refuses
+    it with ``401`` and sends the call once more with a fresh one.
+    """
+
+    @abstractmethod
+    def invalidate_access_token(self) -> None:
+        """Drops the cached access token; the next call obtains a fresh one."""
+
+    @abstractmethod
+    def invalidate_refused_token(self, refused_token: str) -> None:
+        """Drops the cached access token only while it is still ``refused_token``.
+
+        A newer token that another call obtained after the refused request was sent is kept.
+
+        Args:
+            refused_token: The access token a request was refused with.
+        """
+
+
+class ChallengeAuthenticator(Authenticator):
+    """An authenticator that answers the server's ``401`` challenge, such as HTTP Digest.
+
+    The SDK hands it the ``WWW-Authenticate`` value of a ``401`` and, when it accepts the
+    challenge, asks it for the ``Authorization`` header of the request, which needs the
+    method and the request target, and sends the call once more.
+    """
+
+    @abstractmethod
+    def accept_challenge(self, www_authenticate: str) -> bool:
+        """Remembers the first challenge of the header value this authenticator can answer.
+
+        Args:
+            www_authenticate: The joined ``WWW-Authenticate`` header values of the ``401``.
+
+        Returns:
+            Whether a challenge was accepted.
+        """
+
+    @abstractmethod
+    def authorization(self, method: str, request_target: str) -> Optional[str]:
+        """The header that answers the remembered challenge, or ``None`` before any.
+
+        Args:
+            method: The HTTP method of the request.
+            request_target: The path and query of the request.
+        """

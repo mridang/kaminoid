@@ -78,7 +78,7 @@ public interface IAuthenticator
 /// not implement it: their requests are replayed only with the credentials a
 /// challenge callback gives.
 /// </summary>
-public interface IInvalidatableAuthenticator : IAuthenticator
+public interface IAccessTokenInvalidating : IAuthenticator
 {
     /// <summary>
     /// Drops the cached access token so that the next call to

@@ -56,7 +56,7 @@ class _ScriptedApiClient(DefaultApiClient):
     """
 
     def __init__(self, *replies: Any, clock: Optional[Clock] = None) -> None:
-        super().__init__(clock=clock)
+        super().__init__(TransportOptions.builder().clock(clock).build())
         self.replies: List[Any] = list(replies)
         self.requests: List[_SentRequest] = []
 
@@ -1621,7 +1621,7 @@ class TestTokenRequestDetails:
         pool = _Pool()
         transport = DefaultApiClient(
             TransportOptions.builder().default_header("X-Default", "d").build(),
-            pool_manager=pool,
+            http_client=pool,
         )
         manager = OAuth2TokenManager()
         manager.set_api_client(transport)
@@ -1761,7 +1761,7 @@ class TestTokenRequestDetails:
         manager = OAuth2TokenManager()
         manager.set_api_client(
             DefaultApiClient(
-                TransportOptions.builder().max_retries(2).build(), pool_manager=pool
+                TransportOptions.builder().max_retries(2).build(), http_client=pool
             )
         )
 

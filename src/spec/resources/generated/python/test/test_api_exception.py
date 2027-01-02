@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Any, cast
 import pytest
 
@@ -1376,9 +1377,27 @@ class TestErrorBehaviours:
             def request(self, method: str, url: str, **kwargs: Any) -> _Reply:
                 return _Reply()
 
-        reply = DefaultApiClient(pool_manager=_Pool()).send_request(
+        reply = DefaultApiClient(http_client=_Pool()).send_request(
             "GET", "https://api.example.com/x", {}, None
         )
 
         error = ApiException.from_response(reply.status_code, reply.headers, reply.body)
         assert "a\ufffdb\ufffd" in str(error)
+
+        many = ApiException.from_response(
+            429, ResponseHeaders({"Retry-After": "7"}), ""
+        )
+        assert isinstance(many, TooManyRequestsException)
+        assert many.retry_after == timedelta(seconds=7)
+        assert TooManyRequestsException().retry_after is None
+        assert (
+            TooManyRequestsException(
+                response_headers=ResponseHeaders({"retry-after": "soon"})
+            ).retry_after
+            is None
+        )
+        explicit = TooManyRequestsException(
+            response_headers=ResponseHeaders({"retry-after": "7"}),
+            retry_after=timedelta(seconds=2),
+        )
+        assert explicit.retry_after == timedelta(seconds=2)

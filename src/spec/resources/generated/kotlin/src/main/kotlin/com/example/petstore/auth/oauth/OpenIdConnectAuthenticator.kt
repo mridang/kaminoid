@@ -13,6 +13,7 @@ import com.example.petstore.ApiClient
 import com.example.petstore.Clock
 import com.example.petstore.ResponseHeaders
 import com.example.petstore.SystemClock
+import com.example.petstore.auth.AccessTokenInvalidating
 import com.example.petstore.auth.BaseAuthenticator
 import com.example.petstore.auth.HttpAwareAuthenticator
 import com.example.petstore.errors.ApiException
@@ -83,7 +84,8 @@ open class OpenIdConnectAuthenticator(
     private val redirectUri: String,
     scopes: List<String>,
 ) : BaseAuthenticator(),
-    HttpAwareAuthenticator {
+    HttpAwareAuthenticator,
+    AccessTokenInvalidating {
     init {
         for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret)) {
             require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {

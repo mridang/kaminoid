@@ -278,7 +278,7 @@ class CannedPool(urllib3.PoolManager):
         )
 
 def stubbed_client(fake: Authenticator) -> Client:
-    return Client(fake, pool_manager=CannedPool())
+    return Client(fake, http_client=CannedPool())
 ```
 
 ## Error Handling
@@ -376,7 +376,7 @@ def make_transport() -> TransportOptions:
     return TransportOptions.builder().max_retries(0).build()
 ```
 
-The `clock` argument of the client's constructor injects the clock the SDK reads time from and waits on: an object with `now()`, `monotonic()`, `sleep(seconds)` and `asleep(seconds)` (by default `SystemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder().jitter(False)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
+`TransportOptions.builder().clock(clock)` injects the clock the SDK reads time from and waits on: an object with `now()`, `monotonic()`, `sleep(seconds)` and `asleep(seconds)` (by default `SystemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder().jitter(False)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
 
 `TransportOptions.builder().content_decoder(name, decoder)` registers a response decoder for a `Content-Encoding` the SDK has no codec for: on a buffered call the name is advertised in `Accept-Encoding` after the built-in codecs and a body sent with it is decoded through the decoder, a function from the encoded body bytes to the decoded bytes.
 
@@ -463,7 +463,7 @@ from petstore_client.auth.authenticator import Authenticator
 
 def make_client(authenticator: Authenticator) -> Client:
     pool = urllib3.PoolManager()
-    return Client(authenticator, pool_manager=pool)
+    return Client(authenticator, http_client=pool)
 ```
 
 The SDK applies its timeout, user agent, redirect policy and request id on top of the pool manager, and never closes it: you own its lifecycle. Combining it with `proxy`, `ca_cert_path` or `verify_ssl(False)` raises `ValueError`; configure those on the pool manager instead.

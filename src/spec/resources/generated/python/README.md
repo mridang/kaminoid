@@ -69,7 +69,7 @@ A request is retried after a network error that happened before a response arriv
 
 `should_retry` in the per-call options decides for one call. It is given the failed attempt (a `RetryInfo`) and whether the SDK would send it again, and its answer replaces that decision: `False` stops, `True` retries a status or a dropped connection the SDK would not retry. It is asked only while a retry is still possible, so `max_retries`, the timeout and a single-use body keep their limits, and it is not asked after a timeout or for a 401, which the credential renewal answers. An error it raises ends the call. An operation whose document turns retries off (`x-fern-retries` with `disabled: true`) is sent once, whatever the options say.
 
-The `clock` argument of the client's constructor injects the clock the SDK reads time from and waits on: an object with `now()`, `monotonic()`, `sleep(seconds)` and `asleep(seconds)` (by default `SystemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder().jitter(False)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
+`TransportOptions.builder().clock(clock)` injects the clock the SDK reads time from and waits on: an object with `now()`, `monotonic()`, `sleep(seconds)` and `asleep(seconds)` (by default `SystemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder().jitter(False)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
 
 ### Idempotency key
 
@@ -280,9 +280,9 @@ The generator finds a paged operation by its names and shape. The operation must
 
 ### Custom HTTP client
 
-`TransportOptions.builder().pool_manager(pool)` sends every request through a
+`TransportOptions.builder().http_client(pool)` sends every request through a
 `urllib3.PoolManager` you built. The client takes it as an argument as well
-(`Client(authenticator, pool_manager=pool)`; `with_token` and
+(`Client(authenticator, http_client=pool)`; `with_token` and
 `with_authenticator` take it too). The SDK defaults (timeout, redirect policy,
 user agent, request id, default headers) are applied on top of it, and the SDK
 never closes it: you own its lifecycle. Combining it with a proxy, a CA bundle
@@ -845,7 +845,7 @@ client = Client.with_token("https://api.example.com", "my-token", options)
 
 A connection belongs to the event loop that opened it, so open and close the client inside that
 loop: `with` goes inside the coroutine you pass to `asyncio.run`, not around the call.
-`async_transport` cannot be combined with your own `pool_manager`. Token requests of an OAuth
+`async_transport` cannot be combined with your own `http_client`. Token requests of an OAuth
 authenticator still use urllib3 on a worker thread.
 
 ## Caveats

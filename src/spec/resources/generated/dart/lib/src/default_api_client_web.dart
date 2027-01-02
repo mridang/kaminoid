@@ -13,7 +13,6 @@ import 'dart:typed_data';
 import 'package:http/browser_client.dart';
 
 import 'abstract_api_client.dart';
-import 'clock.dart';
 import 'transport_options.dart';
 
 export 'abstract_api_client.dart';
@@ -39,10 +38,7 @@ class DefaultApiClient extends AbstractApiClient {
   /// cannot express -- proxy, custom CA certificate, or TLS-verification-off --
   /// is requested, so the misconfiguration fails fast rather than being
   /// silently dropped.
-  factory DefaultApiClient({
-    TransportOptions? transportOptions,
-    Clock clock = const SystemClock(),
-  }) {
+  factory DefaultApiClient({TransportOptions? transportOptions}) {
     final options = transportOptions ?? TransportOptionsBuilder().build();
     if (options.proxy != null ||
         options.caCertPath != null ||
@@ -65,7 +61,6 @@ class DefaultApiClient extends AbstractApiClient {
       options.httpClient ?? BrowserClient(),
       AbstractApiClient.buildProxyAuthHeader(options.proxy),
       options.httpClient == null,
-      clock,
     );
   }
 
@@ -74,7 +69,6 @@ class DefaultApiClient extends AbstractApiClient {
     super.client,
     super.proxyAuth, [
     super.ownsClient,
-    super.clock,
   ]);
 
   /// The browser's fetch layer decodes these before the SDK sees the body, so

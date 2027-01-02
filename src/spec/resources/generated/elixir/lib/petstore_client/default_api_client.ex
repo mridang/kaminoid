@@ -257,7 +257,7 @@ defmodule PetstoreClient.DefaultApiClient do
       `default_headers` that are not added to this call. It comes from the
       `omit_headers` option of a call; a header passed in `headers` is sent
       whatever its name.
-    * `:deadline` -- a `monotonic_ms/0` instant of the client clock by which the
+    * `:deadline` -- a `monotonic/0` instant of the client clock by which the
       whole call, redirects included, must be over. Without it the call has
       `TransportOptions.timeout` from now. Used by the retry loop in
       `Api.BaseApi`, so the attempts of one operation share a single budget.
@@ -1602,7 +1602,7 @@ defmodule PetstoreClient.DefaultApiClient do
   defp ensure_not_past_deadline!(_client, nil), do: :ok
 
   defp ensure_not_past_deadline!(client, deadline) do
-    if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
+    if deadline <= PetstoreClient.Clock.for_client(client).monotonic() do
       raise PetstoreClient.Errors.NetworkTimeoutException,
         message: "The call timed out before it was sent",
         status_code: 0
@@ -1616,7 +1616,7 @@ defmodule PetstoreClient.DefaultApiClient do
   defp ensure_time_left!(_client, nil, _call_timeout), do: :ok
 
   defp ensure_time_left!(client, deadline, call_timeout) do
-    if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
+    if deadline <= PetstoreClient.Clock.for_client(client).monotonic() do
       raise PetstoreClient.Errors.NetworkTimeoutException,
         message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
         status_code: 0
@@ -1628,7 +1628,7 @@ defmodule PetstoreClient.DefaultApiClient do
   defp run_hop(deadline, req_fun, client, {call_timeout, tokens}) when tokens != [] do
     total =
       if deadline,
-        do: max(deadline - PetstoreClient.Clock.for_client(client).monotonic_ms(), 0),
+        do: max(deadline - PetstoreClient.Clock.for_client(client).monotonic(), 0),
         else: :infinity
 
     task = Task.async(req_fun)
@@ -1665,7 +1665,7 @@ defmodule PetstoreClient.DefaultApiClient do
         end
 
       _deadline ->
-        total = max(deadline - PetstoreClient.Clock.for_client(client).monotonic_ms(), 0)
+        total = max(deadline - PetstoreClient.Clock.for_client(client).monotonic(), 0)
 
         # Req/Finch's :receive_timeout is per-chunk inactivity
         # (it resets on every received packet), so a slow-trickle response
@@ -1747,7 +1747,7 @@ defmodule PetstoreClient.DefaultApiClient do
     deadline =
       case {given_deadline, call_timeout || client.transport_options.timeout} do
         {nil, nil} -> nil
-        {nil, total} -> PetstoreClient.Clock.for_client(client).monotonic_ms() + total
+        {nil, total} -> PetstoreClient.Clock.for_client(client).monotonic() + total
         {given, _total} -> given
       end
 

@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * body is raw binary takes one.
  *
  * A body is either replayable or single use:
- * - [of], [ofFile], [fromSupplier] and [fromFlow] can be read again, so the SDK retries the
+ * - [of], [ofFile], [fromFactory] and [fromFlow] can be read again, so the SDK retries the
  *   request after a 5xx, a 429 or a network error and follows a 307 or 308 redirect.
  * - [once] wraps a stream, a channel or a flow that can be read once. It is never retried (the
  *   original error is raised unchanged) and a redirect that would need it again is refused with
@@ -116,7 +116,7 @@ class BodySource private constructor(
      *
      * @return the pieces of the body
      */
-    fun chunks(): Flow<ByteArray> =
+    fun open(): Flow<ByteArray> =
         flow {
             check(isReplayable || taken.compareAndSet(false, true)) {
                 "A single use request body can be sent only once"
@@ -172,7 +172,7 @@ class BodySource private constructor(
          * @return the body
          * @throws IllegalArgumentException when [length] is negative
          */
-        fun fromSupplier(
+        fun fromFactory(
             length: Long? = null,
             factory: () -> InputStream,
         ): BodySource = BodySource(Kind.FACTORY, null, null, checkedLength(length)) { readingStream(factory) }

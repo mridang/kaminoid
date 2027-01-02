@@ -76,7 +76,7 @@ import Testing
       Date(timeIntervalSince1970: 1_700_000_000 + lock.withLock { _elapsed + _wallStep })
     }
 
-    func uptime() -> Duration {
+    func monotonic() -> Duration {
       .seconds(lock.withLock { _elapsed })
     }
 
@@ -673,12 +673,12 @@ import Testing
     #expect(second - first < 5)
   }
 
-  /* A Swift clock has two readings: now() is the wall clock itself, and uptime() is the one that never steps back. */
+  /* A Swift clock has two readings: now() is the wall clock itself, and monotonic() is the one that never steps back. */
   @Test("the default clock stays near the wall clock and never steps back")
   func testTheDefaultClockStaysNearTheWallClockAndNeverStepsBack() throws {
     let clock = try TransportOptionsBuilder().build().clock
-    let first = clock.uptime()
-    let second = clock.uptime()
+    let first = clock.monotonic()
+    let second = clock.monotonic()
 
     #expect(second >= first)
     #expect(abs(clock.now().timeIntervalSince(Date())) < 1)
@@ -1812,7 +1812,7 @@ import Testing
     #expect(client.requests.count == 2)
     #expect(formFields(client.requests[1].body) == authorizationCodeGrant)
     #expect(manager.refreshToken == "")
-    #expect(manager.exchanged)
+    #expect(manager.isExchanged)
   }
 
   /* exchange never redeems the stored refresh token. */
@@ -2241,7 +2241,7 @@ import Testing
       Date(timeIntervalSince1970: lock.withLock { _now })
     }
 
-    func uptime() -> Duration {
+    func monotonic() -> Duration {
       .seconds(lock.withLock { _now })
     }
 

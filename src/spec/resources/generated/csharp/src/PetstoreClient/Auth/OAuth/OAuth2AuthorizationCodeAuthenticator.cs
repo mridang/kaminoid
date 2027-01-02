@@ -31,7 +31,7 @@ namespace PetstoreClient.Auth.OAuth;
 public class OAuth2AuthorizationCodeAuthenticator
     : BaseAuthenticator,
         IHttpAwareAuthenticator,
-        IInvalidatableAuthenticator
+        IAccessTokenInvalidating
 {
     private readonly string _host;
     private readonly string _clientId;

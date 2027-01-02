@@ -774,8 +774,8 @@ DefaultApiClient transport({
   final client = DefaultApiClient(
     transportOptions: TransportOptionsBuilder()
         .defaultHeaders(defaultHeaders)
+        .clock(clock ?? const SystemClock())
         .build(),
-    clock: clock ?? const SystemClock(),
   );
   addTearDown(client.close);
   return client;
@@ -11877,7 +11877,7 @@ void main() {
               loginHint: 'ada@example.com',
             ),
           ),
-        clock: clock,
+        transportOptions: TransportOptionsBuilder().clock(clock).build(),
       );
       addTearDown(client.close);
       return client;

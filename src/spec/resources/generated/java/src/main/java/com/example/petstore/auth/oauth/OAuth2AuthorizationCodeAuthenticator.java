@@ -12,6 +12,7 @@ package com.example.petstore.auth.oauth;
 
 import com.example.petstore.ApiClient;
 import com.example.petstore.SecretString;
+import com.example.petstore.auth.AccessTokenInvalidating;
 import com.example.petstore.auth.BaseAuthenticator;
 import com.example.petstore.auth.HttpAwareAuthenticator;
 import java.nio.charset.StandardCharsets;
@@ -45,7 +46,7 @@ import javax.annotation.Nullable;
  * </ol>
  */
 public class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator
-    implements HttpAwareAuthenticator {
+    implements HttpAwareAuthenticator, AccessTokenInvalidating {
 
   private final String host;
   private final String clientId;

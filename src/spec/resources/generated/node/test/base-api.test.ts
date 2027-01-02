@@ -1595,8 +1595,7 @@ describe("BaseApi", () => {
         });
       }) as typeof fetch;
       const client = new DefaultApiClient(
-        TransportOptions.builder().fetch(moving).build(),
-        clock,
+        TransportOptions.builder().fetch(moving).clock(clock).build(),
       );
       const call = () =>
         new TestableApi(
@@ -5659,9 +5658,13 @@ describe("BaseApi idempotency key and retry notification", () => {
     }) as unknown as typeof fetch;
     const clock = new FakeClock();
     const options = edit(
-      TransportOptions.builder().fetch(stub).jitter(false).maxRetries(2),
+      TransportOptions.builder()
+        .fetch(stub)
+        .jitter(false)
+        .maxRetries(2)
+        .clock(clock),
     ).build();
-    return { client: new DefaultApiClient(options, clock), clock, seen };
+    return { client: new DefaultApiClient(options), clock, seen };
   }
 
   /* An authenticator that gives a new token each time it is asked and can drop one after a 401. */
@@ -7847,7 +7850,7 @@ describe("BaseApi challenge callback", () => {
     clock = new FakeClock(),
     builder = TransportOptions.builder(),
   ): DefaultApiClient {
-    const client = new DefaultApiClient(builder.build(), clock);
+    const client = new DefaultApiClient(builder.clock(clock).build());
     opened.push(client);
     return client;
   }
@@ -8670,7 +8673,10 @@ describe("BaseApi challenge callback", () => {
         "ada@example.com",
       ),
     );
-    const client = new Client(authenticator, undefined, { clock });
+    const client = new Client(
+      authenticator,
+      TransportOptions.builder().clock(clock).build(),
+    );
     opened.push(client);
     return client;
   }

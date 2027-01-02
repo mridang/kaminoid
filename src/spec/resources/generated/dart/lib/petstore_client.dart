@@ -23,7 +23,7 @@ export 'src/api/problems_api.dart';
 export 'src/api/store_api.dart';
 export 'src/api/tasks_api.dart';
 export 'src/api_client.dart';
-export 'src/clock.dart';
+export 'src/clock.dart' hide SchedulingClock, scheduleOn;
 export 'src/secret_string.dart';
 export 'src/patch_value.dart';
 export 'src/api_http_response.dart';

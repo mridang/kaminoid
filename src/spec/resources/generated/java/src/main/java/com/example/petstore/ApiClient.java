@@ -73,7 +73,9 @@ public interface ApiClient extends AutoCloseable {
    * <p>The default headers can carry the API credentials, which the identity provider's host must
    * never see. The default implementation delegates to {@link #sendRequest(String, String, Map,
    * Object, boolean)} and ignores {@code noDefaultHeaders}; a transport that merges default headers
-   * should override this method and honour the flag.
+   * should override this method and honour the flag. A call with {@code noRedirect} carries
+   * credentials in its body, as an OAuth2 token request does, and a transport that owns the retry
+   * loop must send it once and never retry it.
    *
    * @param method HTTP method
    * @param url Fully qualified URL
@@ -188,7 +190,7 @@ public interface ApiClient extends AutoCloseable {
    *
    * <p>A transport that has default headers should override this method and leave out those that
    * {@code omitDefaultHeaders} names. One that answers {@code true} from {@link
-   * #compressRequests(List)} is handed a gzipped {@code body} with its {@code Content-Encoding}
+   * #compressRequestsFor(List)} is handed a gzipped {@code body} with its {@code Content-Encoding}
    * header; when the server answers 415 it sends the request once more, at once, with the body that
    * {@code plainBody} gives and without that header. That is not a retry: it holds for every
    * method, is not counted and is not told to the listener. The default implementation ignores
@@ -275,25 +277,6 @@ public interface ApiClient extends AutoCloseable {
         omitDefaultHeaders,
         plainBody,
         shouldRetry);
-  }
-
-  /**
-   * Send an OAuth2 token-endpoint request. It never follows a redirect, so the credentials in the
-   * body are not replayed to another origin, and it is sent once and never retried. The default
-   * implementation delegates to {@link #sendRequest(String, String, Map, Object, boolean, boolean)}
-   * with both flags set and no retry control; a transport that owns the retry loop should override
-   * this method.
-   *
-   * @param method HTTP method
-   * @param url Fully qualified URL
-   * @param headers HTTP headers
-   * @param body Request body (may be null)
-   * @return ApiHttpResponse containing status code, body, and headers
-   * @throws ApiException if the request fails
-   */
-  default ApiHttpResponse sendTokenRequest(
-      String method, String url, Map<String, String> headers, @Nullable Object body) {
-    return sendRequest(method, url, headers, body, true, true);
   }
 
   /**
@@ -593,7 +576,7 @@ public interface ApiClient extends AutoCloseable {
    * @return the header name, or {@code null} when no key is to be generated
    */
   @Nullable
-  default String idempotencyHeader(List<String> omitDefaultHeaders) {
+  default String idempotencyHeaderFor(List<String> omitDefaultHeaders) {
     return idempotencyHeader();
   }
 
@@ -607,7 +590,7 @@ public interface ApiClient extends AutoCloseable {
    * @return the header name, or {@code null} when the attempts are not numbered
    */
   @Nullable
-  default String attemptHeader(List<String> omitDefaultHeaders) {
+  default String attemptHeaderFor(List<String> omitDefaultHeaders) {
     return null;
   }
 
@@ -620,7 +603,7 @@ public interface ApiClient extends AutoCloseable {
    * @param omitDefaultHeaders names, in any case, of the default headers the call leaves out
    * @return {@code true} when the bodies are gzipped
    */
-  default boolean compressRequests(List<String> omitDefaultHeaders) {
+  default boolean compressRequestsFor(List<String> omitDefaultHeaders) {
     return false;
   }
 }

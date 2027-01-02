@@ -171,8 +171,23 @@ class BodySource:
     ``repr`` shows the kind and the length, never the content or the path.
     """
 
-    def __init__(
-        self,
+    def __init__(self) -> None:
+        self._kind = "bytes"
+        self._data: Optional[bytes] = None
+        self._path: Optional[str] = None
+        self._factory: Optional[Callable[[], BodyContent]] = None
+        self._stream: Optional[BodyContent] = None
+        self._length: Optional[int] = None
+        self._parts: Optional[List[Union[bytes, "BodySource"]]] = None
+        self._filename: Optional[str] = None
+        self._content_type: Optional[str] = None
+        # Taken by the one send of a single-use body; a copy shares it, because it shares the stream.
+        self._unread = threading.Lock()
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+
+    @classmethod
+    def _create(
+        cls,
         kind: str,
         *,
         data: Optional[bytes] = None,
@@ -181,19 +196,17 @@ class BodySource:
         stream: Optional[BodyContent] = None,
         length: Optional[int] = None,
         parts: Optional[List[Union[bytes, "BodySource"]]] = None,
-    ) -> None:
-        self._kind = kind
-        self._data = data
-        self._path = path
-        self._factory = factory
-        self._stream = stream
-        self._length = length
-        self._parts = parts
-        self._filename: Optional[str] = None
-        self._content_type: Optional[str] = None
-        # Taken by the one send of a single-use body; a copy shares it, because it shares the stream.
-        self._unread = threading.Lock()
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
+    ) -> "BodySource":
+        """Build a body of one kind. Private: a caller uses the static factories."""
+        created = cls()
+        created._kind = kind
+        created._data = data
+        created._path = path
+        created._factory = factory
+        created._stream = stream
+        created._length = length
+        created._parts = parts
+        return created
 
     @staticmethod
     def of(data: Union[bytes, bytearray, memoryview]) -> "BodySource":
@@ -203,7 +216,7 @@ class BodySource:
             data: The content, which is copied.
         """
         copy = bytes(data)
-        return BodySource("bytes", data=copy, length=len(copy))
+        return BodySource._create("bytes", data=copy, length=len(copy))
 
     @staticmethod
     def of_file(path: Union[str, "os.PathLike[str]"]) -> "BodySource":
@@ -214,7 +227,7 @@ class BodySource:
         Args:
             path: The file.
         """
-        return BodySource("file", path=os.fspath(path))
+        return BodySource._create("file", path=os.fspath(path))
 
     @staticmethod
     def from_factory(
@@ -233,7 +246,9 @@ class BodySource:
         Raises:
             ValueError: If ``length`` is negative.
         """
-        return BodySource("factory", factory=factory, length=_checked_length(length))
+        return BodySource._create(
+            "factory", factory=factory, length=_checked_length(length)
+        )
 
     @staticmethod
     def once(stream: BodyContent, length: Optional[int] = None) -> "BodySource":
@@ -247,7 +262,9 @@ class BodySource:
         Raises:
             ValueError: If ``length`` is negative.
         """
-        return BodySource("single use", stream=stream, length=_checked_length(length))
+        return BodySource._create(
+            "single use", stream=stream, length=_checked_length(length)
+        )
 
     def with_filename(self, filename: str) -> "BodySource":
         """A copy of this body that is sent under ``filename`` when it is a multipart file part.
@@ -304,7 +321,7 @@ class BodySource:
         replayable = all(
             isinstance(piece, bytes) or piece.replayable for piece in pieces
         )
-        return BodySource(
+        return BodySource._create(
             "multipart" if replayable else "single use", parts=pieces, length=known
         )
 

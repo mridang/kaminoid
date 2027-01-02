@@ -10,6 +10,7 @@
 package com.example.petstore.errors
 
 import com.example.petstore.ResponseHeaders
+import kotlin.time.Duration
 
 /**
  * Exception for HTTP 429 Too Many Requests.
@@ -21,6 +22,7 @@ import com.example.petstore.ResponseHeaders
  * @param cause the underlying failure, if any
  * @param requestMethod the HTTP method of the request that failed, if known
  * @param requestPath the path of the request that failed, without its query string, if known
+ * @param retryAfter the wait the server asked for in its `Retry-After` header (a number of seconds), if any
  */
 open class TooManyRequestsException(
     message: String = "",
@@ -30,4 +32,5 @@ open class TooManyRequestsException(
     cause: Throwable? = null,
     requestMethod: String? = null,
     requestPath: String? = null
+    val retryAfter: Duration? = null,
 ) : ClientException(429, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

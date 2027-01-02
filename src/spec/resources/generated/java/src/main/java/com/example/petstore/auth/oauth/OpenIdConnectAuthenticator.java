@@ -15,6 +15,7 @@ import com.example.petstore.ApiHttpResponse;
 import com.example.petstore.Clock;
 import com.example.petstore.SecretString;
 import com.example.petstore.SystemClock;
+import com.example.petstore.auth.AccessTokenInvalidating;
 import com.example.petstore.auth.BaseAuthenticator;
 import com.example.petstore.auth.HttpAwareAuthenticator;
 import com.example.petstore.errors.ApiException;
@@ -52,7 +53,7 @@ import javax.annotation.Nullable;
  * (proxy, TLS, timeouts) as regular API calls.
  */
 public class OpenIdConnectAuthenticator extends BaseAuthenticator
-    implements HttpAwareAuthenticator {
+    implements HttpAwareAuthenticator, AccessTokenInvalidating {
 
   private static final Pattern MAX_AGE_PATTERN =
       Pattern.compile("max-age=(\\d+)", Pattern.CASE_INSENSITIVE);

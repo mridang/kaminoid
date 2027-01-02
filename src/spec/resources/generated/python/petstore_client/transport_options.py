@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Tuple
 
 from petstore_client import __version__
 from petstore_client.cancellation_token import CancellationToken
+from petstore_client.clock import Clock
 from urllib.parse import urlparse, urlsplit
 
 _PROXY_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*://)[^/?#]*@")
@@ -216,21 +217,21 @@ def _assert_valid_max_redirects(max_redirects: Optional[int]) -> None:
 
 
 def _assert_pool_manager_compatible(
-    pool_manager: Optional[Any],
+    http_client: Optional[Any],
     proxy: Optional[str],
     ca_cert_path: Optional[str],
     verify_ssl: bool,
 ) -> None:
     """Reject a supplied pool manager combined with a proxy or TLS setting it owns (D421).
 
-    Shared by the options and by the ``pool_manager`` argument of the client,
+    Shared by the options and by the ``http_client`` argument of the client,
     which meets the options only when the client is made (D1000).
 
     Raises:
         ValueError: If a pool manager comes with a proxy, a CA bundle or
             disabled TLS verification.
     """
-    if pool_manager is None:
+    if http_client is None:
         return
     if proxy is not None or ca_cert_path is not None or not verify_ssl:
         raise ValueError(
@@ -239,15 +240,13 @@ def _assert_pool_manager_compatible(
         )
 
 
-def _assert_pool_manager_protocol(
-    pool_manager: Optional[Any], http1_only: bool
-) -> None:
+def _assert_pool_manager_protocol(http_client: Optional[Any], http1_only: bool) -> None:
     """Reject ``http1_only`` beside a supplied pool manager, which owns its protocol (D1151).
 
     Raises:
         ValueError: If a pool manager comes with ``http1_only``.
     """
-    if pool_manager is not None and http1_only:
+    if http_client is not None and http1_only:
         raise ValueError(
             "A supplied PoolManager owns its protocol settings; do not combine it with http1_only"
         )
@@ -547,7 +546,7 @@ class TransportOptions:
     or an error body: as soon as either passes the limit the client drops the
     connection and raises :class:`ResponseTooLargeException`. A streamed
     response (a binary operation) is not bounded: the caller reads it. ``None``
-    (the default) means no limit. A caller-supplied ``pool_manager`` is bounded
+    (the default) means no limit. A caller-supplied ``http_client`` is bounded
     too, because the limit is applied where this client reads the body.
     """
 
@@ -584,7 +583,7 @@ class TransportOptions:
     headers, is kept.
     """
 
-    pool_manager: Optional[Any] = field(default=None, compare=False)
+    http_client: Optional[Any] = field(default=None, compare=False)
     """The ``urllib3.PoolManager`` you own that carries the requests, or ``None`` for the SDK's own (the default).
 
     The SDK applies its timeout, redirect policy, user agent and default headers
@@ -601,7 +600,7 @@ class TransportOptions:
     waits on the event loop, and only the connections bound it. It needs httpx2, which
     ``pip install petstore-client[httpx2]`` adds. A call behaves the same with both, except
     that only this one can speak HTTP/2 (see :attr:`http1_only`). It is
-    read by :class:`Client` and cannot be combined with its ``pool_manager``.
+    read by :class:`Client` and cannot be combined with its ``http_client``.
     """
 
     attempt_header: Optional[str] = None
@@ -627,17 +626,24 @@ class TransportOptions:
     With ``False`` (the default) an ``https`` call of the :attr:`async_transport` uses HTTP/2
     when h2 is installed (``pip install petstore-client[http2]``) and the server offers it, and
     HTTP/1.1 otherwise. A plain ``http`` URL, and every call of the default urllib3
-    transport, uses HTTP/1.1. A supplied ``pool_manager`` owns its protocol settings, so
+    transport, uses HTTP/1.1. A supplied ``http_client`` owns its protocol settings, so
     combining it with ``True`` raises :class:`ValueError`.
+    """
+
+    clock: Optional[Clock] = field(default=None, compare=False)
+    """The source of time the client reads and waits on, or ``None`` for :class:`SystemClock` (the default).
+
+    It drives token expiry, the OpenID Connect discovery cache, deadlines, retry backoff and
+    polling. Tests pass a fake :class:`Clock` to move time without waiting.
     """
 
     def __post_init__(self) -> None:
         """Validate the proxy, the supplied pool manager, the timeout, the retry count, the redirect budget, the body limit, the names of the idempotency and attempt headers and the content decoder names, and make default_headers and content_decoders immutable MappingProxyTypes."""
         _assert_valid_proxy(self.proxy)
         _assert_pool_manager_compatible(
-            self.pool_manager, self.proxy, self.ca_cert_path, self.verify_ssl
+            self.http_client, self.proxy, self.ca_cert_path, self.verify_ssl
         )
-        _assert_pool_manager_protocol(self.pool_manager, self.http1_only)
+        _assert_pool_manager_protocol(self.http_client, self.http1_only)
         _assert_valid_timeout(self.timeout)
         _assert_valid_max_retries(self.max_retries)
         _assert_valid_idle_timeout(self.idle_timeout)
@@ -736,7 +742,8 @@ class TransportOptionsBuilder:
         self._async_transport: bool = False
         self._cancellation_token: Optional[CancellationToken] = None
         self._idempotency_header: Optional[str] = None
-        self._pool_manager: Optional[Any] = None
+        self._http_client: Optional[Any] = None
+        self._clock: Optional[Clock] = None
         self._attempt_header: Optional[str] = None
         self._compress_requests: bool = False
         self._http1_only: bool = False
@@ -990,7 +997,7 @@ class TransportOptionsBuilder:
         self._idempotency_header = idempotency_header
         return self
 
-    def pool_manager(self, pool_manager: Optional[Any]) -> "TransportOptionsBuilder":
+    def http_client(self, http_client: Optional[Any]) -> "TransportOptionsBuilder":
         """Send every request through a ``urllib3.PoolManager`` you own.
 
         The SDK applies its timeout, redirect policy, user agent and default
@@ -1000,12 +1007,12 @@ class TransportOptionsBuilder:
         :meth:`build` raise :class:`ValueError`.
 
         Args:
-            pool_manager: The pool manager, or ``None`` for the SDK's own.
+            http_client: The pool manager, or ``None`` for the SDK's own.
 
         Returns:
             This builder.
         """
-        self._pool_manager = pool_manager
+        self._http_client = http_client
         return self
 
     def async_transport(self, async_transport: bool) -> "TransportOptionsBuilder":
@@ -1068,6 +1075,18 @@ class TransportOptionsBuilder:
         self._http1_only = http1_only
         return self
 
+    def clock(self, clock: Optional[Clock]) -> "TransportOptionsBuilder":
+        """Set the source of time the client reads and waits on.
+
+        Args:
+            clock: A :class:`Clock`, or ``None`` for :class:`SystemClock` (the default).
+
+        Returns:
+            This builder.
+        """
+        self._clock = clock
+        return self
+
     def build(self) -> TransportOptions:
         """Build and return an immutable :class:`TransportOptions` instance.
 
@@ -1095,7 +1114,8 @@ class TransportOptionsBuilder:
             content_decoders=self._content_decoders,
             cancellation_token=self._cancellation_token,
             idempotency_header=self._idempotency_header,
-            pool_manager=self._pool_manager,
+            http_client=self._http_client,
+            clock=self._clock,
             async_transport=self._async_transport,
             attempt_header=self._attempt_header,
             compress_requests=self._compress_requests,

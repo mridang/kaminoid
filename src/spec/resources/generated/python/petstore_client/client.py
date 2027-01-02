@@ -18,7 +18,6 @@ from petstore_client.auth.http_aware_authenticator import HttpAwareAuthenticator
 from petstore_client.call_hook import CallHook
 from petstore_client.configuration import Configuration
 from petstore_client.default_api_client import DefaultApiClient
-from petstore_client.clock import Clock
 from petstore_client.request_options import RequestOptions
 from petstore_client.transport_options import TransportOptions
 from petstore_client.api.adoptions_api import AdoptionsApi, AdoptionsApiProtocol
@@ -37,16 +36,14 @@ def _from_environment(variable: str) -> Optional[str]:
 
 
 def _new_api_client(
-    transport_options: TransportOptions,
-    pool_manager: Optional[Any],
-    clock: Optional[Clock],
+    transport_options: TransportOptions, http_client: Optional[Any]
 ) -> DefaultApiClient:
     """The transport the options ask for: urllib3, or httpx2 when ``async_transport`` is on."""
     if not transport_options.async_transport:
-        return DefaultApiClient(transport_options, pool_manager, clock)
-    if pool_manager is not None or transport_options.pool_manager is not None:
+        return DefaultApiClient(transport_options, http_client)
+    if http_client is not None or transport_options.http_client is not None:
         raise ValueError(
-            "A caller-supplied pool_manager sends with urllib3; remove it or turn async_transport off"
+            "A caller-supplied http_client sends with urllib3; remove it or turn async_transport off"
         )
     try:
         from petstore_client._httpx_api_client import HttpxApiClient
@@ -54,7 +51,7 @@ def _new_api_client(
         raise ImportError(
             'async_transport needs httpx2: install it with pip install "petstore-client[httpx2]"'
         ) from error
-    return HttpxApiClient(transport_options, clock)
+    return HttpxApiClient(transport_options)
 
 
 class ClientProtocol(Protocol):
@@ -181,16 +178,15 @@ class Client:
         client = Client(authenticator, transport)
 
         # Your own urllib3 pool manager (you keep ownership and close it)
-        client = Client(authenticator, pool_manager=urllib3.PoolManager())
+        client = Client(authenticator, http_client=urllib3.PoolManager())
     """
 
     def __init__(
         self,
         authenticator: Optional[Authenticator] = None,
         transport_options: Optional[TransportOptions] = None,
-        pool_manager: Optional[Any] = None,
+        http_client: Optional[Any] = None,
         call_hook: Optional[CallHook] = None,
-        clock: Optional[Clock] = None,
         default_query_params: Optional[Mapping[str, Any]] = None,
         *,
         pet_store_basic: Optional[Authenticator] = None,
@@ -232,7 +228,7 @@ class Client:
                 no scheme credential matches.
             transport_options: HTTP transport configuration (proxy, TLS,
                 timeouts, etc.).
-            pool_manager: A ``urllib3.PoolManager`` you own. The SDK defaults
+            http_client: A ``urllib3.PoolManager`` you own. The SDK defaults
                 (timeout, redirects, user agent, default headers) are applied
                 on top of it and the SDK never closes it. It cannot be
                 combined with a proxy or TLS setting in ``transport_options``;
@@ -240,9 +236,6 @@ class Client:
                 ``async_transport``, which does not send with urllib3.
             call_hook: A :class:`CallHook` that runs around every operation
                 call: it can edit the request headers and observe the outcome.
-            clock: The source of time the client reads and waits on (token
-                expiry, the OIDC discovery cache, deadlines, retry backoff and
-                polling). ``None`` uses :class:`SystemClock`; tests pass a fake.
             default_query_params: Query parameters that every request of the
                 client carries, for example a tenant or an API version: a string,
                 number or boolean, or a list of them, by name. A parameter the
@@ -322,7 +315,7 @@ class Client:
         if transport_options is None:
             transport_options = TransportOptions.builder().build()
 
-        api_client = _new_api_client(transport_options, pool_manager, clock)
+        api_client = _new_api_client(transport_options, http_client)
         self._api_client = api_client
 
         for credential in credentials:
@@ -409,10 +402,9 @@ class Client:
         host: Optional[str] = None,
         access_token: Optional[str] = None,
         transport_options: Optional[TransportOptions] = None,
-        pool_manager: Optional[Any] = None,
+        http_client: Optional[Any] = None,
         token_provider: Optional[Callable[[], Union[str, Awaitable[str]]]] = None,
         call_hook: Optional[CallHook] = None,
-        clock: Optional[Clock] = None,
         default_query_params: Optional[Mapping[str, Any]] = None,
     ) -> "Client":
         """Creates a client authenticated with a Bearer token.
@@ -429,11 +421,10 @@ class Client:
             access_token: Bearer token.
             transport_options: Optional HTTP transport configuration (proxy,
                 TLS, timeouts, etc.).
-            pool_manager: Optional caller-owned ``urllib3.PoolManager``.
+            http_client: Optional caller-owned ``urllib3.PoolManager``.
             token_provider: Optional callable returning the current token or an awaitable of it.
                 It replaces ``access_token`` and the environment variable.
             call_hook: Optional :class:`CallHook` around every operation call.
-            clock: Optional :class:`Clock`; ``None`` uses :class:`SystemClock`.
             default_query_params: Optional query parameters that every request carries.
 
         Returns:
@@ -473,9 +464,8 @@ class Client:
         return cls(
             authenticator,
             transport_options,
-            pool_manager,
+            http_client,
             call_hook,
-            clock,
             default_query_params,
         )
 
@@ -484,9 +474,8 @@ class Client:
         cls,
         authenticator: Authenticator,
         transport_options: Optional[TransportOptions] = None,
-        pool_manager: Optional[Any] = None,
+        http_client: Optional[Any] = None,
         call_hook: Optional[CallHook] = None,
-        clock: Optional[Clock] = None,
         default_query_params: Optional[Mapping[str, Any]] = None,
     ) -> "Client":
         """Creates a client from a ready-made authenticator.
@@ -502,9 +491,8 @@ class Client:
             authenticator: Provides host URL and auth headers.
             transport_options: Optional HTTP transport configuration (proxy,
                 TLS, timeouts, etc.).
-            pool_manager: Optional caller-owned ``urllib3.PoolManager``.
+            http_client: Optional caller-owned ``urllib3.PoolManager``.
             call_hook: Optional :class:`CallHook` around every operation call.
-            clock: Optional :class:`Clock`; ``None`` uses :class:`SystemClock`.
             default_query_params: Optional query parameters that every request carries.
 
         Returns:
@@ -513,9 +501,8 @@ class Client:
         return cls(
             authenticator,
             transport_options,
-            pool_manager,
+            http_client,
             call_hook,
-            clock,
             default_query_params,
         )
 
@@ -524,7 +511,7 @@ class Client:
 
         Requests already in flight finish, and the pool this client created is
         released when the last of them completes. A request started afterwards
-        raises :class:`RuntimeError`. A ``pool_manager`` you supplied is never
+        raises :class:`RuntimeError`. A ``http_client`` you supplied is never
         closed. To abandon one request, cancel the asyncio task awaiting it.
         """
         self._api_client.close()

@@ -179,7 +179,7 @@ describe 'Client' do
     keywords = Petstore::Client::Petstore.instance_method(:initialize).parameters
                                                   .filter_map { |kind, name| name if kind == :key }
 
-    _(keywords).must_equal %i[pet_store_basic admin_basic archive_digest pet_store_bearer service_token api_key_header internal_api_key api_key_query session_cookie api_key machine_auth legacy_auth user_auth browser_auth device_auth adoption_auth pkce_auth adoption_client_auth sso_auth partner_auth call_hook default_query_params clock]
+    _(keywords).must_equal %i[pet_store_basic admin_basic archive_digest pet_store_bearer service_token api_key_header internal_api_key api_key_query session_cookie api_key machine_auth legacy_auth user_auth browser_auth device_auth adoption_auth pkce_auth adoption_client_auth sso_auth partner_auth call_hook default_query_params]
 
     parameters = Petstore::Client::Petstore.instance_method(:initialize).parameters
 
@@ -208,7 +208,7 @@ describe 'Client' do
   it 'a client constructor takes the credential of each scheme' do
     server, seen = request_server(json_reply(200, '{}'))
     keywords = Petstore::Client::Petstore.instance_method(:initialize).parameters.filter_map { |kind, name| name if kind == :key }
-    credentials = (keywords - %i[call_hook default_query_params clock]).to_h do |name|
+    credentials = (keywords - %i[call_hook default_query_params]).to_h do |name|
       [name, Petstore::Client::Auth::BearerAuthenticator.new(server.url(''), "token-#{name}")]
     end
     client = Petstore::Client::Petstore.new(nil, nil, **credentials)
@@ -386,7 +386,7 @@ describe 'Client' do
       end
     end
     conn = Faraday.new { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(conn).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(conn).build
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
     client = Petstore::Client::Petstore.new(authenticator, transport)
     api_client = client.instance_variable_get(:@api_client)
@@ -400,7 +400,7 @@ describe 'Client' do
 
   it 'close on a client with a supplied transport leaves that transport usable' do
     conn = RecordingCloseConnection.new
-    transport = Petstore::Client::TransportOptions.builder.connection(conn).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(conn).build
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
 
     Petstore::Client::Petstore.new(authenticator, transport).close
@@ -478,7 +478,7 @@ describe 'Client' do
   end
 
   it 'an injected transport is shared by every api group of a client' do
-    transport = Petstore::Client::TransportOptions.builder.connection(RecordingCloseConnection.new).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(RecordingCloseConnection.new).build
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
     client = Petstore::Client::Petstore.new(authenticator, transport)
     clients = [] # : Array[untyped]

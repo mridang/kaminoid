@@ -57,13 +57,13 @@ final class CompositeAuthenticator implements Authenticator
      *
      * @internal
      *
-     * @return list<Authenticator>
+     * @return list<AccessTokenInvalidating>
      */
     public function renewable(): array
     {
         return array_values(array_filter(
             $this->authenticators,
-            static fn (Authenticator $one): bool => method_exists($one, 'invalidateAccessToken')
+            static fn (Authenticator $one): bool => $one instanceof AccessTokenInvalidating
         ));
     }
 

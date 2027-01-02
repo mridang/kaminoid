@@ -14,6 +14,7 @@ module Petstore::Client
     # The composite of a requirement that includes a token authenticator.
     class AllOfHttpAwareAuthenticator < AllOfAuthenticator
       include HttpAwareAuthenticator
+      include AccessTokenInvalidating
 
       # @param client [ApiClient]
       # @return [void]
@@ -24,7 +25,7 @@ module Petstore::Client
       # @return [void]
       def invalidate_access_token
         parts.each do |part|
-          next unless part.is_a?(HttpAwareAuthenticator) && part.respond_to?(:invalidate_access_token)
+          next unless part.is_a?(AccessTokenInvalidating)
 
           part.invalidate_access_token
         end
@@ -34,13 +35,9 @@ module Petstore::Client
       # @return [void]
       def invalidate_refused_token(refused_token)
         parts.each do |part|
-          next unless part.is_a?(HttpAwareAuthenticator)
+          next unless part.is_a?(AccessTokenInvalidating)
 
-          if part.respond_to?(:invalidate_refused_token)
-            part.invalidate_refused_token(refused_token)
-          elsif part.respond_to?(:invalidate_access_token)
-            part.invalidate_access_token
-          end
+          part.invalidate_refused_token(refused_token)
         end
       end
     end

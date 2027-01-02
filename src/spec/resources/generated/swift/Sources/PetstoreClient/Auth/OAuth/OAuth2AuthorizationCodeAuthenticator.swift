@@ -39,7 +39,7 @@ public class OAuth2AuthorizationCodeAuthenticator: BaseAuthenticator, HttpAwareA
   /* The exchanged flag lives in the token manager, which sets it under its
      own lock once an explicit exchange succeeds. */
   private var tokenExchanged: Bool {
-    tokenManager.exchanged
+    tokenManager.isExchanged
   }
 
   /// Creates a new authorization code authenticator.

@@ -18,6 +18,7 @@ namespace PetstoreClient\Auth\OAuth;
 
 use PetstoreClient\ApiClient;
 use PetstoreClient\CancellationToken;
+use PetstoreClient\Auth\AccessTokenInvalidating;
 use PetstoreClient\Auth\BaseAuthenticator;
 use PetstoreClient\Auth\HttpAwareAuthenticator;
 use PetstoreClient\Errors\OAuth2ServerException;
@@ -32,7 +33,7 @@ use PetstoreClient\Errors\OAuth2ServerException;
  * @category Class
  * @package  PetstoreClient
  */
-class OAuth2PasswordAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+class OAuth2PasswordAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
     /** @var string API base URL. */
     private readonly string $host;

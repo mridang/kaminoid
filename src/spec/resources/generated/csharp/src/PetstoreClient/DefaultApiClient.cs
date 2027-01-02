@@ -139,7 +139,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         UnlessDefault(_transportOptions.AttemptHeader, omitDefaultHeaders);
 
     /// <inheritdoc/>
-    public bool CompressesRequestsFor(IReadOnlyList<string> omitDefaultHeaders) =>
+    public bool CompressRequestsFor(IReadOnlyList<string> omitDefaultHeaders) =>
         _transportOptions.CompressRequests
         && UnlessDefault("Content-Encoding", omitDefaultHeaders) is not null;
 

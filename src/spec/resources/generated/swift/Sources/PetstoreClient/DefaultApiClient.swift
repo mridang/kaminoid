@@ -63,23 +63,23 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   /// The name of ``TransportOptions/idempotencyHeader``, or `nil` when a default header of that
   /// name is the key of every call.
   public var idempotencyHeader: String? {
-    idempotencyHeader(omitting: [])
+    idempotencyHeaderFor(omitDefaultHeaders: [])
   }
 
   /// ``idempotencyHeader`` for a call that leaves out the default headers named in `omitted`.
-  func idempotencyHeader(omitting omitted: [String]) -> String? {
+  public func idempotencyHeaderFor(omitDefaultHeaders omitted: [String]) -> String? {
     unlessDefault(transportOptions.idempotencyHeader, omitting: omitted)
   }
 
   /// The name of ``TransportOptions/attemptHeader`` for a call that leaves out the default headers
   /// named in `omitted`, or `nil` when the option is off or a default header has that name.
-  func attemptHeader(omitting omitted: [String]) -> String? {
+  public func attemptHeaderFor(omitDefaultHeaders omitted: [String]) -> String? {
     unlessDefault(transportOptions.attemptHeader, omitting: omitted)
   }
 
   /// Whether the body of a call is gzipped. A default `Content-Encoding` header says that the
   /// caller encodes its bodies already.
-  func compressesRequests(omitting omitted: [String]) -> Bool {
+  public func compressRequestsFor(omitDefaultHeaders omitted: [String]) -> Bool {
     transportOptions.compressRequests && unlessDefault("Content-Encoding", omitting: omitted) != nil
   }
 
@@ -101,7 +101,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   /* The streams handed out and not yet ended: ``close()`` cancels them. */
   private let openStreams = OpenStreams()
   /* False when the caller supplied the session through
-     ``TransportOptionsBuilder/session(_:)``: the caller owns its lifecycle,
+     ``TransportOptionsBuilder/httpClient(_:)``: the caller owns its lifecycle,
      so ``close()`` must never invalidate it. */
   private let ownsSession: Bool
   /* The session used for noRedirect requests (OAuth2 token calls). Built
@@ -150,7 +150,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     try DefaultApiClient.validateCaCertPath(opts.caCertPath)
     self.transportOptions = opts
     self.proxyCredential = DefaultApiClient.buildProxyCredential(opts.proxy)
-    if let supplied = opts.session {
+    if let supplied = opts.httpClient {
       self.session = supplied
       /* The supplied session carries none of the SDK's redirect rules, so
        * the SDK's own delegate is attached to every task it sends (see
@@ -819,11 +819,11 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     send: ([String: String], Any?, TimeInterval?) async throws -> R
   ) async throws -> R {
     let clock = self.clock
-    let started = clock.uptime().timeInterval
+    let started = clock.monotonic().timeInterval
     var current = headers
     var attempt = 0
     while true {
-      let remaining: TimeInterval? = total.map { $0 - (clock.uptime().timeInterval - started) }
+      let remaining: TimeInterval? = total.map { $0 - (clock.monotonic().timeInterval - started) }
       let jitter: Double = transportOptions.jitter ? Double.random(in: 0..<1) : 0
       var delay: TimeInterval = 0
       var failure: Error?
@@ -875,7 +875,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         attempt: attempt + 1, delay: .seconds(delay),
         statusCode: response.map(statusCode) ?? 0, error: failure)
       /* The budget left is measured now, after the attempt, not when it started. */
-      let left = total.map { $0 - (clock.uptime().timeInterval - started) }
+      let left = total.map { $0 - (clock.monotonic().timeInterval - started) }
       let fits = left.map { delay < $0 } ?? true
       if !fits || !(decision?(retry, byDefault) ?? true) {
         if let response = response { return response }
@@ -1261,10 +1261,10 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       var next = request
       var followed = 0
       let clock = self.clock
-      let started = clock.uptime().timeInterval
+      let started = clock.monotonic().timeInterval
       while true {
         let remaining = effectiveTimeout.map {
-          max($0 - (clock.uptime().timeInterval - started), 0.001)
+          max($0 - (clock.monotonic().timeInterval - started), 0.001)
         }
         (data, response, task) = try await DefaultApiClient.performDataTask(
           on: activeSession, for: next,
@@ -2117,7 +2117,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     }
     let box = TaskBox()
     let started = ContinuousClock.now
-    let begun = clock.uptime()
+    let begun = clock.monotonic()
     /* One end-to-end deadline for the whole call, redirect hops included.
        Darwin's `timeoutIntervalForResource` already behaves that way, but
        Foundation on Linux restarts its timers on every redirect hop, so
@@ -2185,7 +2185,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
               body: request.httpBody, source: source, hops: redirectsFollowed, for: task)
             if let limit = deadline {
               redirects?.stopRedirects(of: task) {
-                guard clock.uptime() - begun >= .seconds(limit) else { return false }
+                guard clock.monotonic() - begun >= .seconds(limit) else { return false }
                 box.overran()
                 return true
               }
@@ -2374,7 +2374,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   /// released (`finishTasksAndInvalidate()`) when the last of them ends, or
   /// at once when none is running. A stream that is still open is cancelled:
   /// its next read throws the same error. A second call does nothing. A session
-  /// supplied through ``TransportOptionsBuilder/session(_:)`` belongs to the
+  /// supplied through ``TransportOptionsBuilder/httpClient(_:)`` belongs to the
   /// caller and is left untouched.
   public func close() {
     let streams = openStreams.closeAll()

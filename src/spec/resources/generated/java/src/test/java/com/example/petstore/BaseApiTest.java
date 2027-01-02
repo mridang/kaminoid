@@ -460,7 +460,8 @@ public class BaseApiTest {
 
   /** A token authenticator whose invalidation moves it on to the next token. */
   static class RotatingTokenAuthenticator
-      implements com.example.petstore.auth.HttpAwareAuthenticator {
+      implements com.example.petstore.auth.HttpAwareAuthenticator,
+          com.example.petstore.auth.AccessTokenInvalidating {
 
     int token = 1;
     int invalidations = 0;

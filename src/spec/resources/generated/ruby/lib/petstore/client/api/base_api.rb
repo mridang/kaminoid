@@ -500,7 +500,7 @@ module Petstore::Client
         ::Petstore::Client::SseStream.open(
           opener: opener, decoder: stream_decoder(item_type), terminator: terminator, options: options,
           has_body: !body.nil?, single_use_body: body.is_a?(::Petstore::Client::BodySource) && !body.replayable?,
-          clock: ::Petstore::Client.clock_of(@api_client),
+          api_client: @api_client,
           jitter: @api_client.respond_to?(:jitter) ? @api_client.jitter : true,
           method: method.to_s.upcase, path: request_path_of(path)
         )

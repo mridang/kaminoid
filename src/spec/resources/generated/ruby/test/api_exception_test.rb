@@ -423,6 +423,14 @@ describe Petstore::Client::Errors::ApiException do
     _(err.response_headers).must_be_nil
     _(err.response_body).must_be_nil
     _(err.error_body).must_be_nil
+
+    error = Petstore::Client::Errors::ApiException.from_response(429, { 'Retry-After' => '12' }, 'slow down')
+
+    _(error).must_be_instance_of Petstore::Client::Errors::TooManyRequestsException
+    _(error.retry_after).must_equal 12.0
+    _(Petstore::Client::Errors::TooManyRequestsException.new(message: 'x').retry_after).must_be_nil
+    _(Petstore::Client::Errors::TooManyRequestsException.new(message: 'x', retry_after: 3).retry_after).must_equal 3.0
+    _(Petstore::Client::Errors::TooManyRequestsException.new(response_headers: { 'Retry-After' => 'soon' }).retry_after).must_be_nil
   end
 
   it 'the OAuth2 errors are rooted at the branded base not at api error' do

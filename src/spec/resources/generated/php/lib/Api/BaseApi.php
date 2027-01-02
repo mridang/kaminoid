@@ -47,7 +47,7 @@ use PetstoreClient\PreciseDuration;
 use PetstoreClient\SseStream;
 use PetstoreClient\StreamingApiClient;
 use PetstoreClient\StreamOptions;
-use PetstoreClient\SystemClock;
+use PetstoreClient\Clocks;
 use PetstoreClient\SystemSleeper;
 use PetstoreClient\TraceContextUtil;
 use PetstoreClient\ValueSerializer;
@@ -55,6 +55,7 @@ use Psr\Clock\ClockInterface;
 use PetstoreClient\Auth\Authenticator;
 use PetstoreClient\Auth\AuthServerClient;
 use PetstoreClient\Auth\BaseAuthenticator;
+use PetstoreClient\Auth\AccessTokenInvalidating;
 use PetstoreClient\Auth\ChallengeResponder;
 use PetstoreClient\Auth\CompositeAuthenticator;
 use PetstoreClient\Auth\DigestAuthenticator;
@@ -193,7 +194,7 @@ class BaseApi
      * The authenticators of a request whose cached access token a 401 can renew: the OAuth2 and
      * OpenID Connect ones, alone or in a requirement that names several schemes.
      *
-     * @return list<Authenticator>
+     * @return list<AccessTokenInvalidating>
      */
     private function renewableAuthenticators(?Authenticator $auth): array
     {
@@ -201,7 +202,7 @@ class BaseApi
             return $auth->renewable();
         }
 
-        return $auth instanceof Authenticator && method_exists($auth, 'invalidateAccessToken') ? [$auth] : [];
+        return $auth instanceof AccessTokenInvalidating ? [$auth] : [];
     }
 
     /**
@@ -299,7 +300,7 @@ class BaseApi
             $described->urlTemplate,
             $this->urlWithoutQuery($url),
             $this->serverAddress($url),
-            SystemClock::of($this->apiClient),
+            Clocks::forClient($this->apiClient),
             $described->tags,
             $described->summary,
             $described->deprecated,
@@ -311,10 +312,9 @@ class BaseApi
 
     /**
      * Drops the access token that a request sent with $headers was refused with. A newer token
-     * that another call obtained is kept. An authenticator without invalidateRefusedToken(), or a
-     * request without a Bearer token, drops whatever token is cached.
+     * that another call obtained is kept. A request without a Bearer token drops whatever token is cached.
      *
-     * @param list<Authenticator>   $renewable
+     * @param list<AccessTokenInvalidating> $renewable
      * @param array<string, string> $headers
      */
     private function dropRefusedToken(array $renewable, array $headers): void
@@ -322,9 +322,9 @@ class BaseApi
         $authorization = array_change_key_case($headers)['authorization'] ?? '';
         $token = str_starts_with($authorization, 'Bearer ') ? substr($authorization, strlen('Bearer ')) : '';
         foreach ($renewable as $auth) {
-            if ($token !== '' && method_exists($auth, 'invalidateRefusedToken')) {
+            if ($token !== '') {
                 $auth->invalidateRefusedToken($token);
-            } elseif (method_exists($auth, 'invalidateAccessToken')) {
+            } else {
                 $auth->invalidateAccessToken();
             }
         }
@@ -1373,7 +1373,7 @@ class BaseApi
         /* The clock the client was built with: the call hook gets it in CallInfo, and the duration of
          * the call is the time from the end of the hook's start to the end of the call on that clock
          * (CallOutcome). */
-        $clock = SystemClock::of($this->apiClient);
+        $clock = Clocks::forClient($this->apiClient);
 
         /* Builds the headers of one attempt. A retry calls it again, so every
          * attempt is a fresh request carrying the authenticator's current

@@ -22,6 +22,8 @@ module Petstore::Client
       # honour the same transport configuration (proxy, TLS, timeouts) as
       # regular API calls.
       class OAuth2TokenManager
+        include AccessTokenInvalidating
+
         # Largest safety margin (in seconds) applied when the cached token is
         # read, so that we refresh slightly before it actually expires. The
         # real expiry is stored and this is the only margin: it is capped at

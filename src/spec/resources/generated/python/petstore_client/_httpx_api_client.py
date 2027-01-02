@@ -377,19 +377,16 @@ class HttpxApiClient(DefaultApiClient):
     through the urllib3 pool of the base class.
     """
 
-    def __init__(
-        self, transport_options: TransportOptions, clock: Optional[Clock] = None
-    ) -> None:
+    def __init__(self, transport_options: TransportOptions) -> None:
         """Create the transport.
 
         Args:
             transport_options: The transport configuration.
-            clock: The source of time, or ``None`` for :class:`SystemClock`.
 
         Raises:
             ValueError: If the CA certificate cannot be read or parsed.
         """
-        super().__init__(transport_options, None, clock)
+        super().__init__(transport_options)
         self._ssl_context = self._new_ssl_context()
         self._pools: MutableMapping[asyncio.AbstractEventLoop, _Pool] = (
             WeakKeyDictionary()

@@ -305,7 +305,7 @@ The generator finds a paged operation by its names and shape. The operation must
 
 ### Custom HTTP client
 
-`TransportOptionsBuilder.session(_:)` sends every request through your own `URLSession`
+`TransportOptionsBuilder.httpClient(_:)` sends every request through your own `URLSession`
 you supply. The timeout, `User-Agent`, default headers and request id still
 apply on top. You own the session: `close()` never invalidates it. A session
 cannot be combined with the SDK's own `proxy`, `caCertPath` or `verifySsl(false)`,

@@ -913,7 +913,7 @@ function newBodyCapturingPetApi(array $defaultQueryParams = []): array
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
             $this->captured->body = $body instanceof BodySource
-                ? implode('', iterator_to_array($body->chunks(), false))
+                ? implode('', iterator_to_array($body->open(), false))
                 : (is_string($body) ? $body : '');
             $this->captured->url = $url;
             $this->captured->headers = $headers;
@@ -1152,7 +1152,7 @@ test('upload pet scan sends the chosen type inside the declared media range', fu
         {
             $this->captured->sent[] = [
                 'headers' => $headers,
-                'body' => $body instanceof BodySource ? implode('', iterator_to_array($body->chunks(), false)) : '',
+                'body' => $body instanceof BodySource ? implode('', iterator_to_array($body->open(), false)) : '',
             ];
             $chunks = ['processed-scan'];
 
@@ -1305,7 +1305,7 @@ test('upload pet document octet stream selection sends raw bytes not multipart',
     // (1) The outbound body is the single binary part, the body source itself, read
     //     as it is sent: its bytes are the file's, byte-for-byte, not base64.
     expect($captured->body)->toBe($file);
-    $sent = implode('', iterator_to_array($file->chunks(), false));
+    $sent = implode('', iterator_to_array($file->open(), false));
     unlink($tmpFile);
     expect($sent)->toBe($rawBytes);
     expect($sent)->not->toBe(base64_encode($rawBytes));
@@ -2208,7 +2208,7 @@ test('a null required nullable query parameter is sent as the key with an empty 
         $captured = $binaryClient->capturedBody;
         if ($captured instanceof \PetstoreClient\BodySource) {
             expect($captured->isReplayable())->toBeFalse();
-            $captured = implode('', iterator_to_array($captured->chunks(), false));
+            $captured = implode('', iterator_to_array($captured->open(), false));
         }
         expect($captured)->toBe('raw-bytes');
         fclose($resource);
@@ -2933,8 +2933,8 @@ test('a file part takes its filename and media type from its body source', funct
     fwrite($stream, "\x01");
     rewind($stream);
     $once = BodySource::once($stream);
-    expect(implode('', iterator_to_array($once->withFilename('a.bin')->chunks(), false)))->toBe("\x01");
-    expect(fn () => $once->chunks())->toThrow(\LogicException::class);
+    expect(implode('', iterator_to_array($once->withFilename('a.bin')->open(), false)))->toBe("\x01");
+    expect(fn () => $once->open())->toThrow(\LogicException::class);
     fclose($stream);
 });
 
@@ -2970,8 +2970,8 @@ test('a copy of a single use body shares its one send', function (): void {
     fwrite($stream, 'data');
     rewind($stream);
     $source = BodySource::once($stream);
-    expect(implode('', iterator_to_array($source->withFilename('a.pdf')->chunks(), false)))->toBe('data');
-    expect(fn () => $source->chunks())->toThrow(\LogicException::class);
+    expect(implode('', iterator_to_array($source->withFilename('a.pdf')->open(), false)))->toBe('data');
+    expect(fn () => $source->open())->toThrow(\LogicException::class);
     fclose($stream);
 });
 
@@ -3019,7 +3019,7 @@ test('the as request method returns the request of the call and sends nothing', 
     $built = $api->attachPetFilesAsRequest(1, new AttachPetFilesOptions(file: BodySource::of('data')));
     expect($built->body)->toBeInstanceOf(BodySource::class);
     assert($built->body instanceof BodySource);
-    $body = implode('', iterator_to_array($built->body->chunks(), false));
+    $body = implode('', iterator_to_array($built->body->open(), false));
     expect($built->headers['Content-Type'])->toStartWith('multipart/mixed; boundary=');
     expect($body)->toContain('--' . explode('boundary=', $built->headers['Content-Type'])[1]);
 

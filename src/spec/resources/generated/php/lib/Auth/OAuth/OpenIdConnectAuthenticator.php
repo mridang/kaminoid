@@ -19,11 +19,13 @@ namespace PetstoreClient\Auth\OAuth;
 use PetstoreClient\AbstractApiClient;
 use PetstoreClient\ApiClient;
 use PetstoreClient\CancellationToken;
+use PetstoreClient\Clocks;
 use PetstoreClient\SystemClock;
 use Psr\Clock\ClockInterface;
 use PetstoreClient\Errors\ApiException;
 use PetstoreClient\ResponseHeaders;
 use PetstoreClient\ApiHttpResponse;
+use PetstoreClient\Auth\AccessTokenInvalidating;
 use PetstoreClient\Auth\BaseAuthenticator;
 use PetstoreClient\Auth\HttpAwareAuthenticator;
 use PetstoreClient\Errors\OAuth2ServerException;
@@ -50,7 +52,7 @@ use PetstoreClient\Errors\SerializationException;
  * @category Class
  * @package  PetstoreClient
  */
-class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
     /** @var string API base URL. */
     private readonly string $host;
@@ -144,7 +146,7 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
     public function setApiClient(ApiClient $apiClient): void
     {
         $this->apiClient = $apiClient;
-        $this->clock = SystemClock::of($apiClient);
+        $this->clock = Clocks::forClient($apiClient);
         $this->tokenManager->setApiClient($apiClient);
     }
 

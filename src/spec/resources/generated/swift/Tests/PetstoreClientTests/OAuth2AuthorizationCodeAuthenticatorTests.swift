@@ -861,7 +861,7 @@ import Testing
       try await auth.exchangeCode("bad")
     }
     #expect(auth.description.contains("tokenExchanged: false"))
-    #expect(!auth.tokenManager.exchanged)
+    #expect(!auth.tokenManager.isExchanged)
     #expect(auth.tokenManager.refreshToken == "")
     await #expect(throws: OAuth2AuthorizationCodeException.self) {
       _ = try await auth.authHeadersOrThrow()

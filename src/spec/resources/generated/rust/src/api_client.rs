@@ -445,7 +445,7 @@ pub trait ApiClient: Send + Sync {
     /// [`idempotency_header`](Self::idempotency_header) for a call that leaves out the
     /// default headers named in `omitted`: a default header the call does not send
     /// holds no key back. The default ignores the names.
-    fn idempotency_header_omitting(&self, _omitted: &[String]) -> Option<String> {
+    fn idempotency_header_for(&self, _omitted: &[String]) -> Option<String> {
         self.idempotency_header()
     }
 
@@ -453,7 +453,7 @@ pub trait ApiClient: Send + Sync {
     /// leaves out the default headers named in `omitted`. The default is `None`, no
     /// number; `DefaultApiClient` returns `TransportOptions::attempt_header`, or `None`
     /// when its own default headers already carry a header of that name.
-    fn attempt_header(&self, _omitted: &[String]) -> Option<String> {
+    fn attempt_header_for(&self, _omitted: &[String]) -> Option<String> {
         None
     }
 
@@ -461,7 +461,7 @@ pub trait ApiClient: Send + Sync {
     /// in `omitted` is sent gzipped. The default is `false`; `DefaultApiClient` returns
     /// `TransportOptions::compress_requests`, or `false` when its own default headers
     /// carry a `Content-Encoding`, which says that the caller encodes the bodies.
-    fn compresses_requests(&self, _omitted: &[String]) -> bool {
+    fn compress_requests_for(&self, _omitted: &[String]) -> bool {
         false
     }
 
@@ -589,8 +589,8 @@ mod tests {
         assert_eq!(0, client.max_retries());
         assert_eq!(None, client.request_timeout());
         assert_eq!(None, client.idempotency_header());
-        assert_eq!(None, client.idempotency_header_omitting(&[]));
-        assert_eq!(None, client.attempt_header(&[]));
-        assert!(!client.compresses_requests(&[]));
+        assert_eq!(None, client.idempotency_header_for(&[]));
+        assert_eq!(None, client.attempt_header_for(&[]));
+        assert!(!client.compress_requests_for(&[]));
     }
 }

@@ -252,7 +252,7 @@ describe Petstore::Client::DefaultApiClient do
     end
 
     it 'http1Only combined with a caller supplied HTTP client is refused at construction' do
-      builder = Petstore::Client::TransportOptions.builder.connection(Faraday.new).http1_only(true)
+      builder = Petstore::Client::TransportOptions.builder.http_client(Faraday.new).http1_only(true)
 
       error = assert_raises(ArgumentError) { builder.build }
 
@@ -1363,7 +1363,7 @@ describe Petstore::Client::DefaultApiClient do
           [200, { 'content-type' => 'text/plain' }, 'ok']
         end
       end
-      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).connection(stub_connection_n1(stubs)).build
+      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).http_client(stub_connection_n1(stubs)).build
       client = Petstore::Client::DefaultApiClient.new(transport)
       err = assert_raises(Petstore::Client::Errors::ApiException) do
         client.send_request(:POST, 'https://localhost/r', {}, 'secret=payload')
@@ -1379,7 +1379,7 @@ describe Petstore::Client::DefaultApiClient do
           [307, { 'location' => 'http://insecure.example.com/upload' }, '']
         end
       end
-      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).connection(stub_connection_n1(stubs)).build
+      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).http_client(stub_connection_n1(stubs)).build
       client = Petstore::Client::DefaultApiClient.new(transport)
       err = assert_raises(Petstore::Client::Errors::ApiException) do
         client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload')
@@ -1394,7 +1394,7 @@ describe Petstore::Client::DefaultApiClient do
           [308, { 'location' => 'http://insecure.example.com/upload' }, '']
         end
       end
-      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).connection(stub_connection_n1(stubs)).build
+      transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).http_client(stub_connection_n1(stubs)).build
       client = Petstore::Client::DefaultApiClient.new(transport)
       err = assert_raises(Petstore::Client::Errors::ApiException) do
         client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload')
@@ -1429,7 +1429,7 @@ describe Petstore::Client::DefaultApiClient do
         expectations.each_case do |verb, expected|
           seen = [] # : Array[Array[String]]
           transport = Petstore::Client::TransportOptions.builder
-                                                      .connection(redirect_connection(status, seen))
+                                                      .http_client(redirect_connection(status, seen))
                                                       .follow_redirects(true).build
           client = Petstore::Client::DefaultApiClient.new(transport)
 
@@ -1446,7 +1446,7 @@ describe Petstore::Client::DefaultApiClient do
         stub.get('http://localhost/start') { [302, { 'location' => 'ftp://localhost/file' }, ''] }
       end
       conn = Faraday.new { |f| f.adapter :test, stubs }
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).follow_redirects(true).build)
+      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(conn).follow_redirects(true).build)
       _(-> { client.send_request(:GET, 'http://localhost/start', {}, nil) }).must_raise Petstore::Client::Errors::ApiException
     end
 
@@ -1455,7 +1455,7 @@ describe Petstore::Client::DefaultApiClient do
         { post: ['GET', ''], put: ['PUT', 'payload'], patch: ['PATCH', 'payload'], delete: ['DELETE', 'payload'] }.each do |verb, expected|
           seen = [] # : Array[Array[String]]
           transport = Petstore::Client::TransportOptions.builder
-                                                      .connection(redirect_connection(status, seen))
+                                                      .http_client(redirect_connection(status, seen))
                                                       .follow_redirects(true).build
           Petstore::Client::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, 'payload')
           _(seen).must_equal([expected])
@@ -1463,7 +1463,7 @@ describe Petstore::Client::DefaultApiClient do
         %i[head get].each do |verb|
           seen = [] # : Array[Array[String]]
           transport = Petstore::Client::TransportOptions.builder
-                                                      .connection(redirect_connection(status, seen))
+                                                      .http_client(redirect_connection(status, seen))
                                                       .follow_redirects(true).build
           Petstore::Client::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, nil)
           _(seen.map(&:first)).must_equal([verb.to_s.upcase])
@@ -1475,7 +1475,7 @@ describe Petstore::Client::DefaultApiClient do
       [307, 308].each do |status|
         %i[post put patch delete].each do |verb|
           seen = [] # : Array[Array[String]]
-          transport = Petstore::Client::TransportOptions.builder.connection(redirect_connection(status, seen)).build
+          transport = Petstore::Client::TransportOptions.builder.http_client(redirect_connection(status, seen)).build
           resp = Petstore::Client::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, 'payload')
           _(resp.status_code).must_equal(200)
           _(seen).must_equal([[verb.to_s.upcase, 'payload']])
@@ -1492,7 +1492,7 @@ describe Petstore::Client::DefaultApiClient do
       end
       conn = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
       client = Petstore::Client::DefaultApiClient.new(
-        Petstore::Client::TransportOptions.builder.connection(conn).follow_redirects(true).max_redirects(2).build
+        Petstore::Client::TransportOptions.builder.http_client(conn).follow_redirects(true).max_redirects(2).build
       )
       _(client.send_request(:GET, 'http://localhost/a', {}, nil).status_code).must_equal(200)
       err = _(-> { client.send_request(:GET, 'http://localhost/loop', {}, nil) }).must_raise Petstore::Client::Errors::ApiException
@@ -1510,7 +1510,7 @@ describe Petstore::Client::DefaultApiClient do
         end
       end
       conn = Faraday.new { |f| f.adapter :test, stubs }
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).follow_redirects(true).build)
+      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(conn).follow_redirects(true).build)
       client.send_request(:GET, 'http://localhost/start', { 'Authorization' => 'Bearer x', 'Cookie' => 'a=b', 'Proxy-Authorization' => 'p', 'X-Api-Secret' => 's', 'X-Trace' => 't1' }, nil)
       _(seen.first.keys.map(&:downcase) & %w[authorization cookie proxy-authorization x-api-secret]).must_be_empty
       _(seen.first['X-Trace']).must_equal 't1'
@@ -1532,7 +1532,7 @@ describe Petstore::Client::DefaultApiClient do
         end
       end
       conn = Faraday.new { |f| f.adapter :test, stubs }
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).follow_redirects(true).build)
+      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(conn).follow_redirects(true).build)
       %w[http://localhost/same https://localhost/down http://localhost/up].each do |url|
         client.send_request(:GET, url, { 'Authorization' => 'Bearer x' }, nil)
       end
@@ -1543,7 +1543,7 @@ describe Petstore::Client::DefaultApiClient do
       run = lambda do |status, verb|
         seen = [] # : Array[Array[String]]
         transport = Petstore::Client::TransportOptions.builder
-                                                    .connection(redirect_connection(status, seen))
+                                                    .http_client(redirect_connection(status, seen))
                                                     .follow_redirects(true).build
         Petstore::Client::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, 'payload')
         seen
@@ -1559,7 +1559,7 @@ describe Petstore::Client::DefaultApiClient do
       run = lambda do |verb, body|
         seen = [] # : Array[Array[String]]
         transport = Petstore::Client::TransportOptions.builder
-                                                    .connection(redirect_connection(303, seen))
+                                                    .http_client(redirect_connection(303, seen))
                                                     .follow_redirects(true).build
         Petstore::Client::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, body)
         seen
@@ -1585,7 +1585,7 @@ describe Petstore::Client::DefaultApiClient do
 
     it 'a caller supplied HTTP client or connection pool receives the SDKs request' do
       seen = [] # : Array[Hash[String, String]]
-      transport = Petstore::Client::TransportOptions.builder.connection(injected_connection(seen)).user_agent('sdk-ua/1').build
+      transport = Petstore::Client::TransportOptions.builder.http_client(injected_connection(seen)).user_agent('sdk-ua/1').build
       client = Petstore::Client::DefaultApiClient.new(transport)
       resp = client.send_request(:GET, 'http://localhost/ping', {}, nil)
       _(resp.status_code).must_equal(200)
@@ -1596,14 +1596,14 @@ describe Petstore::Client::DefaultApiClient do
 
     it 'injected http client receives the request with sdk defaults applied' do
       seen = [] # : Array[Hash[String, String]]
-      transport = Petstore::Client::TransportOptions.builder.connection(injected_connection(seen)).user_agent('sdk-ua/1').build
+      transport = Petstore::Client::TransportOptions.builder.http_client(injected_connection(seen)).user_agent('sdk-ua/1').build
       client = Petstore::Client::DefaultApiClient.new(transport)
       resp = client.send_request(:GET, 'http://localhost/ping', {}, nil)
       _(resp.status_code).must_equal(200)
       _(resp.body).must_equal('pong')
       _(seen.length).must_equal(1)
       _(seen.first['User-Agent']).must_equal('sdk-ua/1')
-      transport = Petstore::Client::TransportOptions.builder.connection(injected_connection(seen)).default_header('X-Custom', 'custom-value').build
+      transport = Petstore::Client::TransportOptions.builder.http_client(injected_connection(seen)).default_header('X-Custom', 'custom-value').build
       Petstore::Client::DefaultApiClient.new(transport).send_request(:GET, 'http://localhost/ping', {}, nil)
       _(seen.last['X-Custom']).must_equal('custom-value')
     end
@@ -1611,7 +1611,7 @@ describe Petstore::Client::DefaultApiClient do
     it 'closing the SDK client does not close an HTTP client or session the caller supplied' do
       seen = [] # : Array[Hash[String, String]]
       conn = injected_connection(seen, RecordingCloseConnection)
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).build)
+      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(conn).build)
       client.send_request(:GET, 'http://localhost/ping', {}, nil)
       client.close
       _(conn.closes).must_be_empty
@@ -1621,7 +1621,7 @@ describe Petstore::Client::DefaultApiClient do
 
     it 'after close a new request fails with a closed client error and never reaches the network' do
       seen = []
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(injected_connection(seen)).build)
+      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(injected_connection(seen)).build)
       client.close
       _(-> { client.send_request(:GET, 'http://localhost/ping', {}, nil) }).must_raise RuntimeError
       _(seen).must_be_empty
@@ -1638,7 +1638,7 @@ describe Petstore::Client::DefaultApiClient do
         end
       end
       conn = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).build)
+      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(conn).build)
       worker = Thread.new { client.send_request(:GET, 'http://localhost/ping', {}, nil) }
       started.pop
       client.close
@@ -1648,7 +1648,7 @@ describe Petstore::Client::DefaultApiClient do
 
     it 'closing a client never closes a transport the caller supplied' do
       conn = injected_connection([], RecordingCloseConnection)
-      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).build)
+      client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(conn).build)
       client.send_request(:GET, 'http://localhost/ping', {}, nil)
       client.close
       _(conn.closes).must_be_empty

@@ -364,7 +364,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   # The reading of the monotonic clock, in milliseconds, that a date stands for now.
   defp monotonic_deadline(state, %DateTime{} = date) do
     clock = PetstoreClient.Clock.for_client(state.api_client)
-    clock.monotonic_ms() + DateTime.diff(date, clock.now(), :millisecond)
+    clock.monotonic() + DateTime.diff(date, clock.now(), :millisecond)
   end
 
   # The expiry of a token just obtained, as a date.
@@ -372,14 +372,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
 
   defp expires_at(state) do
     clock = PetstoreClient.Clock.for_client(state.api_client)
-    DateTime.add(clock.now(), state.token_expiry - clock.monotonic_ms(), :millisecond)
+    DateTime.add(clock.now(), state.token_expiry - clock.monotonic(), :millisecond)
   end
 
   defp fresh?(%{access_token: nil}), do: false
   defp fresh?(%{token_expiry: nil}), do: true
 
   defp fresh?(state),
-    do: PetstoreClient.Clock.for_client(state.api_client).monotonic_ms() < state.token_expiry
+    do: PetstoreClient.Clock.for_client(state.api_client).monotonic() < state.token_expiry
 
   @doc false
   @spec mark_exchanged(pid()) :: :ok
@@ -757,15 +757,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
               %{
                 new_state
                 | token_expiry:
-                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms() +
+                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic() +
                       lifetime_ms - margin_ms
               }
 
             _ ->
               %{
                 new_state
-                | token_expiry:
-                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms()
+                | token_expiry: PetstoreClient.Clock.for_client(new_state.api_client).monotonic()
               }
           end
       end

@@ -19,6 +19,7 @@ module Petstore::Client
       # (proxy, TLS, timeouts) as regular API calls.
       class OAuth2PasswordAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
 
         # @return [String]
         attr_reader :host

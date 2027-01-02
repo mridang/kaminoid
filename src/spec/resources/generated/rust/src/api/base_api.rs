@@ -989,7 +989,7 @@ impl BaseApi {
          * send of the call is made from, so each of them repeats it. */
         if let Some(name) = self
             .api_client
-            .idempotency_header_omitting(omitted)
+            .idempotency_header_for(omitted)
             .filter(|_| !is_safe_method(params.method))
         {
             if !headers.keys().any(|held| held.eq_ignore_ascii_case(&name)) {
@@ -1089,7 +1089,7 @@ impl BaseApi {
          * header of that name from any layer is kept, and then nothing is numbered. */
         let mut numbered = self
             .api_client
-            .attempt_header(omitted)
+            .attempt_header_for(omitted)
             .filter(|name| !headers.keys().any(|held| held.eq_ignore_ascii_case(name)));
         if let Some(name) = &numbered {
             headers.insert(name.clone(), "1".to_string());
@@ -1237,7 +1237,7 @@ impl BaseApi {
         let mut gzipped_body: Option<RequestBody> = match &serialized_body {
             Some(RequestBody::Bytes(plain))
                 if !plain.is_empty()
-                    && self.api_client.compresses_requests(omitted)
+                    && self.api_client.compress_requests_for(omitted)
                     && !headers
                         .keys()
                         .any(|name| name.eq_ignore_ascii_case("content-encoding")) =>

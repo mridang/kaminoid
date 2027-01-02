@@ -16,6 +16,8 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Errors;
 
+use PetstoreClient\AbstractApiClient;
+use PetstoreClient\PreciseDuration;
 use PetstoreClient\ResponseHeaders;
 use Throwable;
 
@@ -24,6 +26,13 @@ use Throwable;
  */
 class TooManyRequestsException extends ClientException
 {
+    private readonly ?\DateInterval $retryAfter;
+
+    /**
+     * @param \DateInterval|null $retryAfter how long the server asks to wait; when null it is read from the
+     *                                       `Retry-After` header of the response (seconds or an HTTP date,
+     *                                       at most 60 seconds), or stays null when there is none
+     */
     public function __construct(
         string $message = "",
         ?ResponseHeaders $responseHeaders = null,
@@ -31,7 +40,8 @@ class TooManyRequestsException extends ClientException
         mixed $errorBody = null,
         ?Throwable $previous = null,
         ?string $requestMethod = null,
-        ?string $requestPath = null
+        ?string $requestPath = null,
+        ?\DateInterval $retryAfter = null
     ) {
         parent::__construct(
             429,
@@ -43,5 +53,18 @@ class TooManyRequestsException extends ClientException
             $requestMethod,
             $requestPath
         );
+        if (!$retryAfter instanceof \DateInterval && $responseHeaders instanceof \PetstoreClient\ResponseHeaders) {
+            $seconds = AbstractApiClient::retryAfterSeconds($responseHeaders->getFirstHeader('retry-after'), time());
+            $retryAfter = $seconds === null ? null : PreciseDuration::ofMicroseconds((int) round($seconds * 1000000));
+        }
+        $this->retryAfter = $retryAfter;
+    }
+
+    /**
+     * How long the server asks to wait before the next request, or null when it did not say.
+     */
+    public function getRetryAfter(): ?\DateInterval
+    {
+        return $this->retryAfter;
     }
 }

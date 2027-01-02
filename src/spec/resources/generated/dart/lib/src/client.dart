@@ -14,7 +14,6 @@ import 'auth/authenticator.dart';
 import 'auth/bearer_authenticator.dart';
 import 'auth/http_aware_authenticator.dart';
 import 'call_hook.dart';
-import 'clock.dart';
 import 'configuration.dart';
 import 'default_api_client.dart';
 import 'request_options.dart';
@@ -250,7 +249,6 @@ class Client implements ClientInterface {
     TransportOptions? transportOptions,
     CallHook? callHook,
     Map<String, Object?> defaultQueryParams = const {},
-    Clock? clock,
   }) {
     final schemes = <String, Authenticator>{
       if (petStoreBasic != null) 'petStoreBasic': petStoreBasic,
@@ -279,10 +277,7 @@ class Client implements ClientInterface {
     if (host == null) {
       throw ArgumentError('At least one credential is required');
     }
-    final apiClient = DefaultApiClient(
-      transportOptions: transportOptions,
-      clock: clock ?? const SystemClock(),
-    );
+    final apiClient = DefaultApiClient(transportOptions: transportOptions);
     for (final credential in [
       if (authenticator != null) authenticator,
       ...schemes.values,
@@ -556,7 +551,6 @@ class Client implements ClientInterface {
     TransportOptions? transportOptions,
     CallHook? callHook,
     Map<String, Object?> defaultQueryParams = const {},
-    Clock? clock,
   }) {
     return Client(
       authenticator: BearerAuthenticator(
@@ -567,7 +561,6 @@ class Client implements ClientInterface {
       transportOptions: transportOptions,
       callHook: callHook,
       defaultQueryParams: defaultQueryParams,
-      clock: clock,
     );
   }
 

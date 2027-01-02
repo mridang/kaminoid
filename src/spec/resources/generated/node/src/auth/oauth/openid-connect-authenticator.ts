@@ -15,6 +15,7 @@ import {
   SerializationException,
 } from "../../errors/index.js";
 import { BaseAuthenticator } from "../base-authenticator.js";
+import type { AccessTokenInvalidating } from "../authenticator.js";
 import type { HttpAwareAuthenticator } from "../http-aware-authenticator.js";
 import type { ResponseHeaders } from "../../response-headers.js";
 import {
@@ -44,7 +45,7 @@ import { base64UrlDecode, base64UrlEncode } from "../../bytes.js";
  */
 export class OpenIdConnectAuthenticator
   extends BaseAuthenticator
-  implements HttpAwareAuthenticator
+  implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
   private readonly host: string;
   private readonly openIdConnectUrl: string;

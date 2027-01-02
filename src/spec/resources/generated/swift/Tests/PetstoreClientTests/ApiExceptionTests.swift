@@ -572,6 +572,9 @@ import Testing
     #expect(ConflictException(message: "x").statusCode == 409)
     #expect(UnprocessableEntityException(message: "x").statusCode == 422)
     #expect(TooManyRequestsException(message: "x").statusCode == 429)
+    #expect(TooManyRequestsException(message: "x").retryAfter == nil)
+    #expect(
+      TooManyRequestsException(message: "x", retryAfter: .seconds(3)).retryAfter == .seconds(3))
     #expect(PaymentRequiredException(message: "x").statusCode == 402)
     #expect(MethodNotAllowedException(message: "x").statusCode == 405)
     #expect(RequestTimeoutException(message: "x").statusCode == 408)

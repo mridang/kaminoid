@@ -846,7 +846,7 @@ import Testing
   func testASuppliedTransportThatDoesNotFollowRedirectsOnItsOwnIsAccepted() throws {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
-    let options = try TransportOptionsBuilder().session(session).followRedirects(false).build()
+    let options = try TransportOptionsBuilder().httpClient(session).followRedirects(false).build()
     #expect(throws: Never.self) { _ = try DefaultApiClient(transportOptions: options) }
   }
 
@@ -862,7 +862,7 @@ import Testing
     let session = URLSession(
       configuration: .ephemeral, delegate: RedirectFollower(), delegateQueue: nil)
     defer { session.invalidateAndCancel() }
-    let options = try TransportOptionsBuilder().session(session).followRedirects(false).build()
+    let options = try TransportOptionsBuilder().httpClient(session).followRedirects(false).build()
 
     let response = try await DefaultApiClient(transportOptions: options).sendRequest(
       method: "GET", url: server.origin + "/start", headers: [:], body: nil)
@@ -992,7 +992,7 @@ import Testing
     configuration.httpAdditionalHeaders = ["x-supplied-client": "yes"]
     let session = URLSession(configuration: configuration)
     defer { session.invalidateAndCancel() }
-    let transport = try TransportOptionsBuilder().session(session).userAgent("sdk-agent/1.0")
+    let transport = try TransportOptionsBuilder().httpClient(session).userAgent("sdk-agent/1.0")
       .build()
     let (client, origin) = try makeClient(transport: transport) { request in
       sent = request
@@ -1544,7 +1544,7 @@ import Testing
       _ = try await iterator.next()
     }
     #expect(error?.statusCode == 0)
-    #expect(clock.uptime() >= .milliseconds(300))
+    #expect(clock.monotonic() >= .milliseconds(300))
     #expect(server.hits == 1, "a stalled body is not retried")
   }
 
@@ -1563,7 +1563,7 @@ import Testing
     let stream = ByteStream(response: try await open(server, client: client))
     var iterator = stream.makeAsyncIterator()
     #expect(text(try await take(2, from: &iterator)) == "ab")
-    #expect(clock.uptime() == .zero, "a chunk that is ready must not move the clock")
+    #expect(clock.monotonic() == .zero, "a chunk that is ready must not move the clock")
   }
 
   /* The call timeout is waited on the client's clock: a server that holds the headers for a 60 second budget fails the call at once when the injected clock is moved past the budget. */
@@ -1633,8 +1633,8 @@ import Testing
     let response = try await client.sendRequest(
       method: "GET", url: origin + "/quick", headers: [:], body: nil)
     #expect(response.statusCode == 200)
-    #expect(clock.uptime() == .seconds(1), "the clock moved during the call")
-    #expect(clock.uptime() < .seconds(5), "the fake clock never passed the timeout")
+    #expect(clock.monotonic() == .seconds(1), "the clock moved during the call")
+    #expect(clock.monotonic() < .seconds(5), "the fake clock never passed the timeout")
   }
 
   /* A first attempt that uses up the whole timeout budget is not retried, even with retries left. */
@@ -1652,7 +1652,7 @@ import Testing
       method: "GET", url: origin + "/flaky", headers: [:], body: nil)
     #expect(response.statusCode == 503)
     #expect(sent == 1)
-    #expect(clock.uptime() == .seconds(2), "no pause was taken for a retry")
+    #expect(clock.monotonic() == .seconds(2), "no pause was taken for a retry")
 
     let server = try LoopbackServer.mount { _, _ in
       LoopbackResponse(status: 503, headers: ["Retry-After": "1"], body: Data(), delay: 1.5)
@@ -2822,7 +2822,7 @@ import Testing
       Date(timeIntervalSince1970: 1_700_000_000 + lock.withLock { elapsed })
     }
 
-    func uptime() -> Duration {
+    func monotonic() -> Duration {
       .seconds(lock.withLock { elapsed })
     }
 
@@ -4390,7 +4390,7 @@ import Testing
     defer { server.stop() }
     let probe = SessionInvalidationProbe()
     let session = URLSession(configuration: .ephemeral, delegate: probe, delegateQueue: nil)
-    let supplied = try TransportOptionsBuilder().session(session).build()
+    let supplied = try TransportOptionsBuilder().httpClient(session).build()
     let client = try DefaultApiClient(transportOptions: supplied)
     _ = try await client.sendRequest(
       method: "GET", url: server.origin + "/mine", headers: [:], body: nil)

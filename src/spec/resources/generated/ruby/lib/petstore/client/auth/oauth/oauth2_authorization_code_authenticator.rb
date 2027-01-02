@@ -30,6 +30,7 @@ module Petstore::Client
       # 4. Use the authenticator normally -- tokens are managed automatically
       class OAuth2AuthorizationCodeAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
 
         # @return [String]
         attr_reader :host

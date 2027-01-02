@@ -1912,7 +1912,7 @@ public class BaseApiTest
         Assert.StartsWith(text, called.Message, StringComparison.Ordinal);
     }
 
-    private sealed class RefreshableAuthenticator : IInvalidatableAuthenticator
+    private sealed class RefreshableAuthenticator : IAccessTokenInvalidating
     {
         public int Invalidations { get; private set; }
 
@@ -1941,7 +1941,7 @@ public class BaseApiTest
     }
 
     /// <summary>Yields before it answers, so the headers are finished on another continuation than the one that asked.</summary>
-    private sealed class HoppingAuthenticator : IInvalidatableAuthenticator
+    private sealed class HoppingAuthenticator : IAccessTokenInvalidating
     {
         public string GetHost() => "";
 
@@ -2644,7 +2644,7 @@ public class BaseApiTest
         );
     }
 
-    private sealed class FailingRefreshAuthenticator : IInvalidatableAuthenticator
+    private sealed class FailingRefreshAuthenticator : IAccessTokenInvalidating
     {
         private int _fetches;
 
@@ -3706,7 +3706,7 @@ public class BaseApiTest
     }
 
     /// <summary>A token authenticator whose cached token another call renews once t1 has been sent.</summary>
-    private sealed class RenewedElsewhereAuthenticator : IInvalidatableAuthenticator
+    private sealed class RenewedElsewhereAuthenticator : IAccessTokenInvalidating
     {
         private string _token = "t1";
 
@@ -8453,7 +8453,7 @@ public class BaseApiTest
     }
 
     /// <summary>Refreshable, and it hands out the same headers before and after its token is dropped.</summary>
-    private sealed class SameHeadersRefreshableAuthenticator : IInvalidatableAuthenticator
+    private sealed class SameHeadersRefreshableAuthenticator : IAccessTokenInvalidating
     {
         public int Invalidations { get; private set; }
 
@@ -8473,7 +8473,7 @@ public class BaseApiTest
 
     /// <summary>Refreshable token authenticator that cancels the call while it renews the token.</summary>
     private sealed class CancelDuringRenewalAuthenticator(CancellationTokenSource cancellation)
-        : IInvalidatableAuthenticator
+        : IAccessTokenInvalidating
     {
         private int _issued;
 

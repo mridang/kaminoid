@@ -573,7 +573,7 @@ class TestRedirectSecurityGuards:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _FakePool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         headers = {"Authorization": "Bearer secret", "Cookie": "sid=abc"}
         client.send_request("GET", "https://example.com/start", headers, None)
         assert len(pool.calls) == 2
@@ -612,7 +612,7 @@ class TestRedirectSecurityGuards:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _FakePool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         headers = {
             "Authorization": "Bearer secret",
             "Cookie": "sid=abc",
@@ -674,7 +674,7 @@ class TestRedirectSecurityGuards:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _FakePool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             "GET",
             "https://example.com/start",
@@ -745,7 +745,7 @@ class TestN1RedirectBodyReplayMatrix:
         # that would carry the body is refused, and the call fails.
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = self._pool(302)
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         with pytest.raises(
             ApiException,
             match="Refusing to replay request body across HTTPS->HTTP redirect",
@@ -779,7 +779,7 @@ class TestN1RedirectBodyReplayMatrix:
         for status, method, expected in cases:
             transport = TransportOptions.builder().follow_redirects(True).build()
             pool = self._pool(status)
-            client = DefaultApiClient(transport, pool_manager=pool)
+            client = DefaultApiClient(transport, http_client=pool)
             body = None if method == "HEAD" else '{"a":1}'
             client.send_request(method, "http://example.com/start", {}, body)
             assert pool.calls[1][0] == expected, f"{status} {method}"
@@ -793,7 +793,7 @@ class TestN1RedirectBodyReplayMatrix:
             for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD", "GET"):
                 transport = TransportOptions.builder().follow_redirects(True).build()
                 pool = self._pool(status)
-                client = DefaultApiClient(transport, pool_manager=pool)
+                client = DefaultApiClient(transport, http_client=pool)
                 client.send_request(method, "http://example.com/start", {}, '{"a":1}')
                 expected = "GET" if method == "POST" else method
                 assert pool.calls[1][0] == expected, f"{status} after {method}"
@@ -808,7 +808,7 @@ class TestN1RedirectBodyReplayMatrix:
         for status in (307, 308):
             transport = TransportOptions.builder().build()
             pool = self._pool(status)
-            client = DefaultApiClient(transport, pool_manager=pool)
+            client = DefaultApiClient(transport, http_client=pool)
             client.send_request("POST", "http://example.com/start", {}, '{"a":1}')
             assert pool.calls[1][0] == "POST"
             assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
@@ -826,7 +826,7 @@ class TestN1RedirectBodyReplayMatrix:
         for status, method, body in rows:
             transport = TransportOptions.builder().follow_redirects(True).build()
             pool = self._pool(status)
-            client = DefaultApiClient(transport, pool_manager=pool)
+            client = DefaultApiClient(transport, http_client=pool)
             client.send_request("POST", "http://example.com/start", {}, '{"a":1}')
             assert pool.calls[1][0] == method
             if body is None:
@@ -853,7 +853,7 @@ class TestN1RedirectBodyReplayMatrix:
 
         pool = _Pool()
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         with pytest.raises(ApiException):
             client.send_request("GET", "https://example.com/start", {}, None)
@@ -864,7 +864,7 @@ class TestN1RedirectBodyReplayMatrix:
     ) -> None:
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = self._pool(307)
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request("POST", "http://example.com/start", {}, '{"a":1}')
         assert pool.calls[1][0] == "POST"
         assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
@@ -874,7 +874,7 @@ class TestN1RedirectBodyReplayMatrix:
     ) -> None:
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = self._pool(307)
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             "POST",
             "http://example.com/form",
@@ -890,7 +890,7 @@ class TestN1RedirectBodyReplayMatrix:
         for method in ("POST", "PUT", "PATCH", "DELETE"):
             transport = TransportOptions.builder().follow_redirects(True).build()
             pool = self._pool(303)
-            client = DefaultApiClient(transport, pool_manager=pool)
+            client = DefaultApiClient(transport, http_client=pool)
             client.send_request(method, "http://example.com/start", {}, '{"a":1}')
             assert pool.calls[1][0] == "GET"
             assert pool.calls[1][2] is None
@@ -902,7 +902,7 @@ class TestN1RedirectBodyReplayMatrix:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = self._pool(307)
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         with pytest.raises(ApiException):
             client.send_request(
                 "PUT",
@@ -920,7 +920,7 @@ class TestN1RedirectBodyReplayMatrix:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = self._pool(308)
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         with pytest.raises(ApiException):
             client.send_request(
                 "PUT",
@@ -1053,7 +1053,7 @@ class TestConcurrentRedirects:
             TransportOptions.builder().follow_redirects(True).max_redirects(5).build()
         )
         pool = self._SharedChainPool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
 
         def hit_loop() -> str:
             try:
@@ -1165,7 +1165,7 @@ class TestConcurrentRedirects:
         import urllib3
 
         pool = urllib3.PoolManager(headers={"X-Pool-Default": "yes"})
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=pool)
         response = client.send_request("GET", chasm_http_url + "/test/echo", {}, None)
         assert json.loads(response.body)["headers"]["x-pool-default"] == "yes"
 
@@ -1341,7 +1341,7 @@ class TestCallerClientAndTransport:
     ) -> None:
         transport = TransportOptions.builder().proxy("http://127.0.0.1:3128").build()
         with pytest.raises(ValueError):
-            DefaultApiClient(transport, pool_manager=urllib3.PoolManager())
+            DefaultApiClient(transport, http_client=urllib3.PoolManager())
 
 
 class TestCancellation:
@@ -1468,7 +1468,7 @@ class TestSuppliedPoolManager:
 
         pool = urllib3.PoolManager()
         assert DefaultApiClient()._pool_manager is not pool
-        assert DefaultApiClient(pool_manager=pool)._pool_manager is pool
+        assert DefaultApiClient(http_client=pool)._pool_manager is pool
 
 
 class TestDefaultConfigurationRequests:
@@ -1660,7 +1660,7 @@ class TestHttp2:
     ) -> None:
         refused = "A supplied PoolManager owns its protocol settings; do not combine it with http1_only"
         with pytest.raises(ValueError) as built:
-            TransportOptions.builder().pool_manager(urllib3.PoolManager()).http1_only(
+            TransportOptions.builder().http_client(urllib3.PoolManager()).http1_only(
                 True
             ).build()
         assert str(built.value) == refused

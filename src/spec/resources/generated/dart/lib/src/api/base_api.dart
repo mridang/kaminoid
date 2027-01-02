@@ -22,7 +22,6 @@ import '../auth/auth_server_client.dart';
 import '../auth/authenticator.dart';
 import '../auth/base_authenticator.dart';
 import '../auth/challenge_responder.dart';
-import '../auth/digest_authenticator.dart';
 import '../auth/http_aware_authenticator.dart';
 import '../body_source.dart';
 import '../built_request.dart';
@@ -587,7 +586,7 @@ class BaseApi {
       /* A Digest authenticator the callback gave has not seen this challenge yet:
        * it takes the challenge, so the replay carries its answer (D192). */
       final current = prepared.credentials;
-      if (current is DigestAuthenticator) {
+      if (current is ChallengeAuthenticator) {
         current.acceptChallenge(
           response.headers.values('www-authenticate').join(', '),
         );
@@ -674,7 +673,7 @@ class BaseApi {
       authNames.addAll(authHeaders.keys.map((name) => name.toLowerCase()));
       /* HTTP Digest (D192): the answer to the remembered challenge, for
        * this method and request target, once the authenticator has one. */
-      if (credentials is DigestAuthenticator) {
+      if (credentials is ChallengeAuthenticator) {
         final answer = credentials.authorization(
           call.method.toUpperCase(),
           _requestTargetOf(requestUrl),
@@ -1074,7 +1073,7 @@ class BaseApi {
               !reauthenticated &&
               replayable &&
               !prepared.ownAuthorization &&
-              effectiveAuth is DigestAuthenticator) {
+              effectiveAuth is ChallengeAuthenticator) {
             /* HTTP Digest (D192): the first request goes without credentials.
              * A Digest challenge the authenticator accepts is answered and the
              * request replayed once; anything else leaves the 401 as it is. */
