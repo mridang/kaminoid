@@ -364,14 +364,7 @@ defmodule {{moduleName}}.ObjectSerializer do
       else: Enum.sort(members)
   end
 
-  @doc """
-  Whether two values are equal by value, the equality of the models of every SDK.
-
-  A decimal compares by its number, so `1.5` equals `1.50`, which `==` does not say of two
-  `Decimal` structs (it compares the coefficient and the exponent). Structs, maps and lists compare
-  member by member, so two models whose decimal fields differ only in trailing zeros are equal. An anyOf
-  value that holds several variants compares by the JSON it is written as.
-  """
+  @doc false
   @spec equal?(term(), term()) :: boolean()
   def equal?(%Decimal{} = left, %Decimal{} = right) do
     left == right or Decimal.compare(left, right) == :eq
@@ -614,21 +607,7 @@ defmodule {{moduleName}}.ObjectSerializer do
               __STACKTRACE__
   end
 
-  @doc """
-  Base64-encode a `format: byte` parameter value.
-
-  A byte parameter travels as standard-alphabet RFC 4648 base64 with padding
-  (`"hi"` becomes `"aGk="`). A list (an array of bytes) is encoded element by
-  element, and `nil` stays `nil` so an omitted parameter is still omitted.
-
-  ## Parameters
-
-    * `value` - The raw bytes, a list of raw bytes, a set of raw bytes or `nil`.
-
-  ## Returns
-
-    The base64 text, the list of base64 texts, or `nil`.
-  """
+  @doc false
   @spec encode_base64_param(term()) :: term()
   def encode_base64_param(nil), do: nil
   def encode_base64_param(value) when is_binary(value), do: Base.encode64(value)
@@ -655,11 +634,7 @@ defmodule {{moduleName}}.ObjectSerializer do
   def formatted_body(bytes, :byte, _content_type) when is_binary(bytes), do: Base.encode64(bytes)
   def formatted_body(body, _format, _content_type), do: body
 
-  @doc """
-  Canonicalise a `format: uuid` parameter for the wire: validated, then
-  written lowercase and hyphenated. A malformed value raises
-  `SerializationException` before the request is dispatched.
-  """
+  @doc false
   @spec encode_uuid_param(term()) :: term()
   def encode_uuid_param(nil), do: nil
   def encode_uuid_param(value) when is_binary(value), do: convert_to_type(value, "UUID")
@@ -939,9 +914,7 @@ defmodule {{moduleName}}.ObjectSerializer do
          end))
   end
 
-  @doc """
-  Sanitize an object for JSON serialization.
-  """
+  @doc false
   @spec sanitize_for_serialization(term()) :: term()
   def sanitize_for_serialization(nil), do: nil
   def sanitize_for_serialization(value) when is_binary(value), do: value
@@ -1281,9 +1254,7 @@ defmodule {{moduleName}}.ObjectSerializer do
   # Time/Duration clauses below. A value that does not parse is a
   # SerializationException, like every other wire-shape failure; it is never
   # passed through as the raw string.
-  @doc """
-  Convert data to the specified type.
-  """
+  @doc false
   @spec convert_to_type(term(), String.t()) :: term()
   def convert_to_type(nil, _return_type), do: nil
 
@@ -1957,10 +1928,7 @@ defmodule {{moduleName}}.ObjectSerializer do
     end)
   end
 
-  @doc """
-  Attempt to deserialize data as the given type for oneOf/anyOf resolution.
-  Uses the try-deserialize-and-catch pattern by delegating to `convert_to_type/2`.
-  """
+  @doc false
   def find_and_cast_into_type(_type_name, data) when is_nil(data), do: nil
 
   def find_and_cast_into_type(type_name, data) do
@@ -2264,17 +2232,7 @@ defmodule {{moduleName}}.ObjectSerializer do
   defp floats(map) when is_map(map) and not is_struct(map), do: Map.new(map, fn {key, value} -> {key, floats(value)} end)
   defp floats(other), do: other
 
-  @doc """
-  Format a `Duration.t()` as a `google.protobuf.Duration` protobuf-JSON
-  string.
-
-  Emits a decimal second count suffixed with `s`. Fractional seconds, when
-  present, use 3, 6, or 9 digits — the smallest grouping that preserves every
-  non-zero microsecond digit (e.g. `"3600s"`, `"1.500s"`,
-  `"-1.500000s"`). The duration is reduced to a signed total of microseconds
-  so the sign stays coherent across mixed-sign components; `Duration`'s
-  resolution caps fractional precision at microseconds.
-  """
+  @doc false
   @spec format_protobuf_duration(Duration.t()) :: String.t()
   def format_protobuf_duration(%Duration{} = duration) do
     total_micros = duration_to_microseconds(duration)
@@ -2295,15 +2253,7 @@ defmodule {{moduleName}}.ObjectSerializer do
 
   @max_protobuf_duration_micros 315_576_000_000 * 1_000_000
 
-  @doc """
-  Parse a `google.protobuf.Duration` protobuf-JSON string into a
-  `Duration.t()`.
-
-  Accepts the grammar `-?\\d+(\\.\\d{1,9})?s` within +-315,576,000,000 seconds. The fractional part is
-  right-padded to nine digits to recover nanoseconds; sub-microsecond digits
-  are truncated to fit `Duration`'s microsecond resolution. Returns
-  `{:ok, Duration.t()}` on success or `:error` on malformed input.
-  """
+  @doc false
   @spec parse_protobuf_duration(String.t()) :: {:ok, Duration.t()} | :error
   def parse_protobuf_duration(text) do
     case Regex.run(~r/\A(-?)(\d+)(?:\.(\d{1,9}))?s\z/, text) do

@@ -1568,6 +1568,9 @@
         def initialize: (access_token: {{secretTypeName}}, ?refresh_token: {{secretTypeName}}?, ?expires_at: Time?, ?scopes: Array[String]) -> void
         def inspect: () -> String
         def to_s: () -> String
+        def ==: (untyped) -> bool
+        def eql?: (untyped) -> bool
+        def hash: () -> Integer
       end
 
       class OAuth2TokenManager

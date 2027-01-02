@@ -12,8 +12,8 @@ import { {{rootErrorClassName}} } from './{{errorPrefixKebab}}-exception{{import
  * `instanceof`.
  */
 export class OAuth2TokenException extends {{rootErrorClassName}} {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'OAuth2TokenException';
   }
 }

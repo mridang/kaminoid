@@ -811,8 +811,8 @@ class TransportOptionsTest {
     @DisplayName("the expiry clock never goes backwards between two reads")
     void theExpiryClockNeverGoesBackwardsBetweenTwoReads() {
         SystemClock clock = new SystemClock();
-        long first = clock.nanoTime();
-        long second = clock.nanoTime();
+        long first = clock.monotonic();
+        long second = clock.monotonic();
         assertTrue(second >= first, "the monotonic reading went backwards from " + first + " to " + second);
     }
 }

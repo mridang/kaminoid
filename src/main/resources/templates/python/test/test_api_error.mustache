@@ -732,7 +732,7 @@ class TestRequestContext:
 
     def test_the_error_factory_of_an_operation_is_chosen_by_exact_status_then_range_then_default(self) -> None:
         def factory(label: str) -> Any:
-            return lambda status, headers, body, method, path: ApiException(
+            return lambda method, path, status, headers, body: ApiException(
                 status_code=status, message=label, response_headers=headers, response_body=body
             )
 

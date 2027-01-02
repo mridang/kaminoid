@@ -45,7 +45,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// Names are compared case-insensitively (RFC 7230 §3.2 — HTTP header
     /// names are tokens, case-insensitive).
     /// </summary>
-    public static readonly IReadOnlySet<string> SensitiveHeaderNames =
+    internal static readonly IReadOnlySet<string> SensitiveHeaderNames =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             {{#sensitiveHeaderNames}}
@@ -255,7 +255,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// authenticators that need to verify userinfo is propagated and
     /// not silently dropped (Gap AK).
     /// </summary>
-    public string? ProxyAuthorizationHeader { get; }
+    internal string? ProxyAuthorizationHeader { get; }
 
     /// <summary>
     /// Builds a <c>Basic [base64]</c> Proxy-Authorization value from the
@@ -2916,7 +2916,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// when the filename contains CR, LF, or NUL characters.
     /// </summary>
     /// <param name="filename">The filename to validate.</param>
-    public static void ValidateMultipartFilename(string? filename)
+    internal static void ValidateMultipartFilename(string? filename)
     {
         if (filename is null)
         {
@@ -2953,7 +2953,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// when the name contains CR, LF, or NUL characters.
     /// </summary>
     /// <param name="name">The field name to validate.</param>
-    public static void ValidateMultipartFieldName(string? name)
+    internal static void ValidateMultipartFieldName(string? name)
     {
         if (name is null)
         {
@@ -2980,7 +2980,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// </summary>
     /// <param name="filename">The (validated) filename.</param>
     /// <returns>The directive string suitable for a Content-Disposition header.</returns>
-    public static string BuildFilenameDirective(string filename)
+    internal static string BuildFilenameDirective(string filename)
     {
         ArgumentNullException.ThrowIfNull(filename);
         string escaped = EscapeQuotedString(filename);
@@ -3021,7 +3021,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// Percent-encodes every byte that is not an RFC 3986 §2.3 unreserved
     /// character, producing the value-chars production of RFC 5987 §3.2.1.
     /// </summary>
-    public static string Rfc5987EncodeValue(string s)
+    internal static string Rfc5987EncodeValue(string s)
     {
         ArgumentNullException.ThrowIfNull(s);
         const string hex = "0123456789ABCDEF";

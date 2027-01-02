@@ -106,8 +106,6 @@ class ByteStream(
      * @return the redacted description
      */
     override fun toString(): String = "ByteStream(statusCode=$statusCode, bytesDelivered=${delivered.get()})"
-
-    private companion object {
-        const val CHUNK_SIZE = 8192
-    }
 }
+
+private const val CHUNK_SIZE = 8192

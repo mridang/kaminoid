@@ -5913,7 +5913,7 @@ Future<void> main(List<String> args) async {
       body.add([7]);
       await Future<void>.delayed(Duration.zero);
       expect(chunks, equals([[7]]));
-      expect(clock.elapsed(), equals(Duration.zero));
+      expect(clock.monotonic(), equals(Duration.zero));
     });
 
     test('a stalled streamed body fails once the injected clock passes its idle timeout', () async {
@@ -6069,7 +6069,7 @@ Future<void> main(List<String> args) async {
 
       final resp = await call;
       expect(resp.statusCode, equals(200));
-      expect(clock.elapsed(), equals(const Duration(milliseconds: 1500)));
+      expect(clock.monotonic(), equals(const Duration(milliseconds: 1500)));
     });
 
     test('a streamed call that times out as its connection closes always raises the timeout error', () async {
@@ -6176,7 +6176,7 @@ Future<void> main(List<String> args) async {
       );
 
       expect(sent, equals(2));
-      expect(clock.elapsed(), equals(const Duration(milliseconds: 1000)));
+      expect(clock.monotonic(), equals(const Duration(milliseconds: 1000)));
     });
 
     test('a call whose credential fetch moves the injected clock past its timeout fails before it is sent', () async {

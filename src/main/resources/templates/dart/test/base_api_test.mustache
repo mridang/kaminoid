@@ -5160,7 +5160,7 @@ void main() {
       );
 
       expect(client.requests, equals(2));
-      expect(client.clock.elapsed(), equals(const Duration(seconds: 1)));
+      expect(client.clock.monotonic(), equals(const Duration(seconds: 1)));
     });
 
     test('a retry that never answers ends in a timeout once the injected clock passes it', () async {
@@ -9091,7 +9091,7 @@ void main() {
           '&client_secret=my-secret&auth_req_id=req-1';
       expect(server.forms('/token'), equals([poll, poll, poll]));
       expect(server.sent('/items/7'), equals(['Bearer old', 'Bearer approved']));
-      expect(clock.elapsed(), equals(const Duration(seconds: 2 + 2 + 7)));
+      expect(clock.monotonic(), equals(const Duration(seconds: 2 + 2 + 7)));
     });
 
     test('the CIBA recipe of the README leaves the error of the API when the user does not answer in time', () async {

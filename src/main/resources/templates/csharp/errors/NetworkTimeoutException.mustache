@@ -16,4 +16,12 @@ public class NetworkTimeoutException : NetworkException
 
     public NetworkTimeoutException(string message, Exception innerException)
         : base(message, innerException) { }
+
+    public NetworkTimeoutException(
+        string message,
+        Exception innerException,
+        string? requestMethod,
+        string? requestPath
+    )
+        : base(message, innerException, requestMethod, requestPath) { }
 }

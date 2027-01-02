@@ -284,6 +284,8 @@ class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator implements 
      * Takes over the PKCE verifier of an authorization URL that the previous delegate built
      * but that has not been exchanged yet, so a rediscovery between the URL and the exchange
      * keeps the verifier that the challenge in the URL was made from.
+     *
+     * @internal Not part of the public API; called by the OpenID Connect authenticator.
      */
     public function adoptPkceVerifier(self $previous): void
     {
