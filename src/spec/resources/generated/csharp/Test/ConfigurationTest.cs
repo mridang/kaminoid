@@ -348,6 +348,7 @@ public class ConfigurationTest
         var second = Configuration.DefaultConfiguration();
 
         Assert.NotSame(first, second);
+        Assert.Equal("/api/v3", first.BaseUrl);
         Assert.Equal(first.BaseUrl, second.BaseUrl);
     }
 

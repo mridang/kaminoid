@@ -29,5 +29,5 @@ open class LockedException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null,
+    requestPath: String? = null
 ) : ClientException(423, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

@@ -128,11 +128,22 @@ void main() {
     );
 
     test('an API error carries its status in its string form', () {
-      const err = ApiException(statusCode: 500, message: 'boom');
+      final err = ApiException(
+        statusCode: 500,
+        message: 'boom',
+        responseHeaders: ResponseHeaders.fromMap({'x-request-id': 'abc'}),
+        responseBody: 'the body',
+      );
 
       expect(err, isA<Exception>());
       expect(err, isA<OpenAPIException>());
-      expect(err.toString(), contains('500'));
+      expect(err.message, equals('boom'));
+      expect(
+        err.toString(),
+        equals(
+          'boom\nHTTP status code: 500\nResponse headers: {"x-request-id":"abc"}\nResponse body: the body',
+        ),
+      );
     });
 
     test('get typed error body deserializes the body into the given class', () {
@@ -208,13 +219,15 @@ void main() {
     test(
       'from response leaves the error body null when the body is not json',
       () {
-        const err = ApiException(
-          statusCode: 500,
-          message: 'oops',
-          responseBody: 'null',
+        final err = ApiException.fromResponse(
+          500,
+          ResponseHeaders.empty,
+          '<html>oops</html>',
         );
 
-        expect(err.getTypedErrorBody(Category.fromJson), isNull);
+        expect(err, isA<InternalServerErrorException>());
+        expect(err.responseBody, equals('<html>oops</html>'));
+        expect(err.errorBody, isNull);
       },
     );
 
@@ -962,20 +975,19 @@ void main() {
       );
     });
 
-    test(
-      'response headers render in the error text as compact sorted JSON',
-      () {
-        final err = ApiException(
-          statusCode: 500,
-          message: 'boom',
-          responseHeaders: ResponseHeaders.fromMap({'b': '2', 'a': 'x/y'}),
-        );
-        expect(
-          err.toString(),
-          contains('Response headers: {"a":"x/y","b":"2"}'),
-        );
-      },
-    );
+    test('response headers render in the error text as compact sorted JSON', () {
+      final err = ApiException(
+        statusCode: 500,
+        message: 'boom',
+        responseHeaders: ResponseHeaders.fromMap({'b': '2', 'a': 'x/y'}),
+      );
+      expect(
+        err.toString(),
+        equals(
+          'boom\nHTTP status code: 500\nResponse headers: {"a":"x/y","b":"2"}',
+        ),
+      );
+    });
 
     test(
       'the error text cuts a long response body at 1 KiB and counts the bytes left out',
@@ -1245,6 +1257,27 @@ void main() {
             .toList();
         expect(strays, isEmpty);
 
+        final parents = <String, String>{
+          for (final file in errorFiles)
+            for (final match in RegExp(
+              r'class (\w+) extends (\w+)',
+            ).allMatches(file.readAsStringSync()))
+              match.group(1)!: match.group(2)!,
+        };
+        bool isOpenApiException(String name) {
+          var current = name;
+          while (parents.containsKey(current)) {
+            current = parents[current]!;
+            if (current == 'OpenAPIException') return true;
+          }
+          return false;
+        }
+
+        expect(parents, isNotEmpty);
+        for (final name in parents.keys) {
+          expect(isOpenApiException(name), isTrue, reason: name);
+        }
+
         final types = <Type>[
           ApiException,
           ClientException,
@@ -1264,7 +1297,9 @@ void main() {
           InternalServerErrorException,
           BadGatewayException,
         ];
-        expect(types, hasLength(17));
+        for (final type in types) {
+          expect(isOpenApiException('$type'), isTrue, reason: '$type');
+        }
       },
     );
 
@@ -1442,6 +1477,7 @@ void main() {
         final text = err.toString();
         expect(text, isNot(contains('s1')));
         expect(text, isNot(contains('s2')));
+        expect(text, contains('"set-cookie":["***","***"]'));
         expect(
           err.responseHeaders!.values('set-cookie'),
           equals(['session=s1; Path=/', 'refresh=s2; HttpOnly']),
@@ -1526,6 +1562,17 @@ void main() {
 
         expect(err, isA<ClientException>());
         expect(err, isA<NotFoundException>());
+        expect(err, isNot(isA<ServerException>()));
+
+        final internal = ApiException.fromResponse(
+          500,
+          ResponseHeaders.empty,
+          null,
+        );
+
+        expect(internal, isA<InternalServerErrorException>());
+        expect(internal, isA<ServerException>());
+        expect(internal, isA<ApiException>());
       },
     );
 

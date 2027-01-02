@@ -698,6 +698,10 @@ class PaginatorTest {
       reader.join(5000);
       assertFalse(reader.isAlive(), "the cancelled iteration stops promptly");
       assertNotNull(failure.get(), "the cancellation surfaced as an error");
+      assertInstanceOf(
+          java.util.concurrent.CancellationException.class,
+          failure.get(),
+          "the error is a cancellation");
       assertFalse(
           failure.get() instanceof com.example.petstore.errors.NetworkTimeoutException,
           "a cancellation is not a timeout");
@@ -927,6 +931,7 @@ class PaginatorTest {
                                   .cursor("c1"))));
       assertInstanceOf(com.example.petstore.errors.PaginationException.class, failure);
       assertFalse(failure instanceof ApiException);
+      assertFalse(failure instanceof com.example.petstore.errors.NetworkException);
     }
   }
 
@@ -1073,7 +1078,7 @@ class PaginatorTest {
         PaginatorFactory.ofNextUrl(
             "http://localhost/items",
             url -> {
-              asked.add(String.valueOf(url));
+              asked.add(url);
               return new ApiResult<>(
                   200, List.of("i" + asked.size()), "", ApiHttpResponse.ResponseHeaders.empty());
             },
@@ -1081,8 +1086,7 @@ class PaginatorTest {
             body -> asked.size() == 1 ? " \r\n/items?page=2\n " : "",
             "/items");
     assertEquals(List.of("i1", "i2"), pages.stream().toList());
-    assertEquals(2, asked.size());
-    assertTrue(asked.get(1).endsWith("/items?page=2"), asked.get(1));
+    assertEquals(java.util.Arrays.asList(null, "http://localhost/items?page=2"), asked);
   }
 
   @Test

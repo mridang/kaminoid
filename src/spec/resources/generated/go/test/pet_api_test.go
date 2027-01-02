@@ -176,6 +176,9 @@ func TestPetApi_GetPetByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode(t *t
 	if result.StatusCode != 200 {
 		t.Errorf("expected status 200, got %d", result.StatusCode)
 	}
+	if result.Data == nil {
+		t.Error("expected the deserialized pet in Data")
+	}
 	if result.RawBody == "" {
 		t.Error("expected non-empty RawBody")
 	}
@@ -737,6 +740,9 @@ func TestPetApi_GetPetPassportWithHttpInfoReturnsTheFullResultWithItsStatusCode(
 	if result.StatusCode != 200 {
 		t.Errorf("expected status 200, got %d", result.StatusCode)
 	}
+	if result.Data == nil {
+		t.Error("expected the deserialized PetPassport in Data, got nil")
+	}
 }
 
 func TestPetApi_SettingAPetAvatarUploadsTheAvatarBytes(t *testing.T) {
@@ -943,6 +949,9 @@ func TestPetApi_ACallerStreamSentAsAMultipartPartIsNeverClosedByTheSDK(t *testin
 	}
 	if !bytes.Contains(received, []byte("data")) {
 		t.Errorf("expected the stream read into the body, got %q", received)
+	}
+	if !bytes.Contains(received, []byte(`name="file"`)) {
+		t.Errorf("expected the multipart part named file, got %q", received)
 	}
 	if stream.closed {
 		t.Error("the caller owns the stream; the SDK must not close it")
@@ -1352,8 +1361,8 @@ func TestPetApi_AnEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue(t *t
 
 	criteria := models.PetCriteria{}
 	_, _ = api.GetPetTag(context.Background(), int64(5), "cute", &options.GetPetTagOptions{CriteriaCsv: &criteria})
-	if !strings.Contains(query, "criteriaCsv=") || strings.Contains(query, "criteriaCsv=b") {
-		t.Errorf("expected an empty criteriaCsv value, got %q", query)
+	if !slices.Contains(strings.Split(query, "&"), "criteriaCsv=") {
+		t.Errorf("expected exactly an empty criteriaCsv value, got %q", query)
 	}
 }
 
@@ -1429,11 +1438,15 @@ func TestPetApi_ACallSendsTheMatrixDateSegmentTheSessionCookieAndTheDateArray(t 
 	api := newPetApiForMock(t, server.URL)
 
 	days := []civil.Date{{Year: 2024, Month: 1, Day: 15}, {Year: 2024, Month: 2, Day: 1}}
-	if _, err := api.GetPetSummary(context.Background(), int64(7), civil.Date{Year: 2024, Month: 1, Day: 15}, &options.GetPetSummaryOptions{
+	summary, err := api.GetPetSummary(context.Background(), int64(7), civil.Date{Year: 2024, Month: 1, Day: 15}, &options.GetPetSummaryOptions{
 		Session: "abc",
 		Days:    &days,
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("GetPetSummary failed: %v", err)
+	}
+	if summary != "summary" {
+		t.Errorf("expected the summary 'summary', got %q", summary)
 	}
 	if rawPath != "/pet/7/summary/;asOf=2024-01-15" {
 		t.Errorf("expected the matrix date segment, got %q", rawPath)
@@ -2095,8 +2108,12 @@ func TestPetApi_ANullRequiredQueryParameterRaisesTheLanguagesArgumentErrorNaming
 	api := newPetApiForMock(t, server.URL)
 
 	for _, opts := range []*options.GetPetByNameOptions{nil, {XCorrelationId: "c-1"}} {
-		if _, err := api.GetPetByName(context.Background(), "rex", opts); !errors.Is(err, petstore.ErrMissingRequiredParameter) {
+		_, err := api.GetPetByName(context.Background(), "rex", opts)
+		if !errors.Is(err, petstore.ErrMissingRequiredParameter) {
 			t.Fatalf("expected ErrMissingRequiredParameter for the missing category, got %v", err)
+		}
+		if opts != nil && !strings.HasSuffix(err.Error(), "'category' when calling PetApi.GetPetByName") {
+			t.Errorf("expected the error to name the required parameter 'category', got %q", err.Error())
 		}
 	}
 	if requests != 0 {
@@ -2148,6 +2165,9 @@ func TestPetApi_GetPetSummaryRefusesAnEmptyRequiredCookieBeforeSending(t *testin
 	_, err := api.GetPetSummary(context.Background(), int64(1), civil.Date{Year: 2024, Month: 1, Day: 15}, &options.GetPetSummaryOptions{Session: ""})
 	if !errors.Is(err, petstore.ErrMissingRequiredParameter) {
 		t.Fatalf("expected ErrMissingRequiredParameter, got %v", err)
+	}
+	if !strings.HasSuffix(err.Error(), "'session' when calling PetApi.GetPetSummary") {
+		t.Errorf("unexpected message %q", err.Error())
 	}
 	if requests != 0 {
 		t.Errorf("expected no request to be sent, got %d", requests)
@@ -2500,6 +2520,17 @@ func TestPetApi_ApiGroupsHoldTheDefaultAndSchemeCredentialsTheyWereBuiltWith(t *
 	if petKey != "header-key" || storeAuth != "Bearer bearer-token" || storeKey != "header-key" {
 		t.Errorf("expected both groups to carry their credentials, got pet key %q, store authorization %q and store key %q", petKey, storeAuth, storeKey)
 	}
+
+	fallback, _ := auth.NewApiKeyHeaderAuthenticator(server.URL, "default-key")
+	config := petstore.NewConfigurationBuilder().BaseURL(server.URL).Build()
+	defaultPet := petstore.NewPetApi(petstore.NewDefaultApiClient(nil), config, fallback, petstore.Credentials{})
+	petKey = ""
+	if _, err := defaultPet.AddPet(context.Background(), *models.NewPet("Dog", models.Set[string]{"http://example.com/a.jpg"}), nil); err != nil {
+		t.Fatalf("AddPet with the default authenticator failed: %v", err)
+	}
+	if petKey != "default-key" {
+		t.Errorf("expected a group with no scheme credential to send its default credential, got %q", petKey)
+	}
 }
 
 // An alternative whose requirement names two schemes sends the credentials of both.
@@ -2555,9 +2586,18 @@ func TestPetApi_AnOperationThatDeclaresNoSecurityRequirementSendsNoCredentialOnT
 // argument, then the environment variable, then ErrMissingCredential.
 func TestPetApi_AClientWithNoHostOrAnEmptyTokenIsRefusedAtConstruction(t *testing.T) {
 	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "")
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "")
 	client, err := petstore.NewClientWithCredentials("", petstore.Credentials{}, nil)
 	if !errors.Is(err, petstore.ErrMissingCredential) || client != nil {
 		t.Errorf("expected ErrMissingCredential and no client, got %v %v", client, err)
+	}
+	client, err = petstore.NewClientWithToken("https://api.example.com", "", nil)
+	if !errors.Is(err, petstore.ErrMissingCredential) || client != nil {
+		t.Errorf("expected ErrMissingCredential for an empty token and no client, got %v %v", client, err)
+	}
+	client, err = petstore.NewClientWithToken("https://api.example.com", "valid-token", nil)
+	if err != nil || client == nil {
+		t.Errorf("expected a client for a valid host and token, got %v %v", client, err)
 	}
 }
 
@@ -2946,16 +2986,41 @@ func TestPetApi_DeprecatedOperationsParametersAndModelsCarryTheDeprecationMarker
 	if !found {
 		t.Fatalf("field Status not found in %s", path)
 	}
+	if doc := declDoc(t, "../pkg/pet_api.go", "FindPetsByStatus"); !hasDeprecatedParagraph(doc) {
+		t.Errorf("expected the FindPetsByStatus operation to carry a Deprecated: paragraph, got %q", doc)
+	}
+	tagPath := "../pkg/models/tag.go"
+	tagFile, err := parser.ParseFile(token.NewFileSet(), tagPath, nil, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("failed to parse %s: %v", tagPath, err)
+	}
+	tagDeprecated := false
+	for _, decl := range tagFile.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Doc == nil {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			if ts, ok := spec.(*ast.TypeSpec); ok && ts.Name.Name == "Tag" {
+				tagDeprecated = hasDeprecatedParagraph(gen.Doc.Text())
+			}
+		}
+	}
+	if !tagDeprecated {
+		t.Errorf("expected the Tag model to carry a Deprecated: paragraph in %s", tagPath)
+	}
 }
 
 // A oneOf request body goes on the wire as the variant that was decoded, with
 // its own fields and no wrapper around them.
 func TestPetApi_AddPetTreatmentSendsTheChosenAnyOfVariantAsTheBody(t *testing.T) {
 	t.Parallel()
-	var body string
+	var body, method, path string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		body = string(raw)
+		method = r.Method
+		path = r.URL.Path
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(200)
 		_, _ = w.Write([]byte(`{"drugName":"Amoxicillin","dosage":"250mg"}`))
@@ -2970,8 +3035,14 @@ func TestPetApi_AddPetTreatmentSendsTheChosenAnyOfVariantAsTheBody(t *testing.T)
 	if err != nil {
 		t.Fatalf("AddPetTreatment failed: %v", err)
 	}
+	if method != "POST" || path != "/pet/7/treatment" {
+		t.Errorf("expected POST /pet/7/treatment, got %s %s", method, path)
+	}
 	if result == nil {
 		t.Fatal("expected a decoded treatment")
+	}
+	if _, ok := result.ActualInstance().(models.Medication); !ok {
+		t.Errorf("expected the decoded treatment to be the Medication variant, got %T", result.ActualInstance())
 	}
 	var sent map[string]any
 	if err := json.Unmarshal([]byte(body), &sent); err != nil {
@@ -3085,7 +3156,7 @@ func (f *recordingPetApi) GetPetById(ctx context.Context, petId int64, server pe
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &models.Pet{}, nil
+	return &models.Pet{Name: "fake"}, nil
 }
 
 // lookupPet is code under test that takes the group interface.
@@ -3114,6 +3185,9 @@ func TestPetApi_AHandWrittenFakeOfAGroupIsAcceptedWhereverTheGroupInterfaceIs(t 
 
 	if err != nil || pet == nil {
 		t.Fatalf("expected the fake's result, got %v, %v", pet, err)
+	}
+	if pet.Name != "fake" {
+		t.Errorf("expected the fake's pet named fake, got %q", pet.Name)
 	}
 	if fake.calls != 1 || fake.gotId != 42 {
 		t.Errorf("expected one call with id 42, got %d calls with id %d", fake.calls, fake.gotId)
@@ -3172,6 +3246,12 @@ func TestPetApi_CallingAnOperationWithoutPerCallOptionsReachesTheFakeWithTheOpti
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if fake.calls != 1 {
+		t.Errorf("expected one call to the fake, got %d", fake.calls)
+	}
+	if fake.gotId != 7 {
+		t.Errorf("expected the fake to receive id 7, got %d", fake.gotId)
 	}
 	if fake.gotSrv != nil {
 		t.Errorf("expected the fake to see no per-call options, got %v", fake.gotSrv)
@@ -3533,8 +3613,18 @@ func TestStore_ASuccessStatusNoDeclaredResponseNamesDecodesAsTheOperationsUnionR
 	defer func() { _ = client.Close() }()
 
 	result, err := client.Store.ReserveStock(context.Background())
-	if err != nil || result == nil {
-		t.Errorf("expected the undeclared success decoded as the union, got %v %v", result, err)
+	if err != nil {
+		t.Fatalf("expected the undeclared success decoded as the union, got %v", err)
+	}
+	if result == nil {
+		t.Fatal("expected the undeclared success decoded as the union, got nil")
+	}
+	reservation, ok := result.AsReservation()
+	if !ok {
+		t.Fatalf("expected the Reservation variant, got %#v", result.ActualInstance())
+	}
+	if reservation.ReservationId != 7 {
+		t.Errorf("expected reservationId 7, got %d", reservation.ReservationId)
 	}
 }
 
@@ -3871,6 +3961,12 @@ func TestPetApi_ACallWithARequestURLOnAnotherOriginGoesOutWithoutTheCredential(t
 	if len(other.requests()) != 1 || len(other.values("Authorization")) != 0 {
 		t.Errorf("expected one request without the credential, got %v", other.requests())
 	}
+	if _, err := controlledPetApi(t, home, nil, nil).GetPetById(context.Background(), 7, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := home.values("Authorization"); len(got) != 1 || got[0] != "Bearer t0" {
+		t.Errorf("expected the base origin to keep its credential, got %v", got)
+	}
 	server := recordPets(t)
 	withUser := strings.Replace(server.URL, "http://", "http://user:pass@", 1) + "/pet/7"
 	if _, err := controlledPetApi(t, server, nil, nil).GetPetById(context.Background(), 7, nil, petstore.WithRequestURL(withUser)); err != nil {
@@ -4066,7 +4162,9 @@ func TestPetApi_TheWithStreamingResponseMethodReturnsWhenTheHeadersArriveWithThe
 
 func TestPetApi_TheWithStreamingResponseMethodRaisesTheTypedErrorOfAStatusOutside2xx(t *testing.T) {
 	t.Parallel()
+	requests := 0
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"code":404,"type":"error","message":"rex"}`))
@@ -4078,6 +4176,9 @@ func TestPetApi_TheWithStreamingResponseMethodRaisesTheTypedErrorOfAStatusOutsid
 	}
 	if !strings.Contains(notFound.ResponseBody(), "rex") {
 		t.Errorf("expected the error to carry the response body, got %q", notFound.ResponseBody())
+	}
+	if requests != 1 {
+		t.Errorf("expected one request to be sent, got %d", requests)
 	}
 }
 
@@ -4340,6 +4441,16 @@ func TestPetApi_AJSONResponseBodyIsDeserializedIntoTheDeclaredReturnType(t *test
 	}
 	if len(pets) != 1 || pets[0].Name != "Rex" {
 		t.Errorf("expected one Pet decoded from the JSON array, got %+v", pets)
+	}
+	echo, echoErr := petstore.NewDefaultApiClient(noRetryTransport(t)).SendRequest("GET", chasmURL+"/test/echo", map[string]string{}, nil)
+	if echoErr != nil {
+		t.Fatalf("echo call failed: %v", echoErr)
+	}
+	var envelope struct {
+		Method string `json:"method"`
+	}
+	if err := json.Unmarshal([]byte(echo.Body), &envelope); err != nil || envelope.Method != "GET" {
+		t.Errorf("expected the echo envelope to report method GET, got %q and %v", echo.Body, err)
 	}
 }
 

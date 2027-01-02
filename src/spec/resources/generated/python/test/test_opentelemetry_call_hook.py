@@ -494,10 +494,12 @@ class TestMetrics:
 
         (span,) = recorded.finished()
         scope, _ = recorded.metric("http.client.request.count")
+        duration_scope, _ = recorded.metric("http.client.request.duration")
         assert span.instrumentation_scope is not None
         for name, version in (
             (span.instrumentation_scope.name, span.instrumentation_scope.version),
             (scope.scope.name, scope.scope.version),
+            (duration_scope.scope.name, duration_scope.scope.version),
         ):
             assert name == "petstore-client"
             assert version == "2.4.1"
@@ -544,8 +546,16 @@ class TestSharedMetricInstruments:
     async def test_metric_instruments_carry_a_name_and_a_unit_but_no_description(
         self, recorded: _Recorded
     ) -> None:
-        await recorded.api(_Transport(_OK)).get()
+        reply = ApiHttpResponse(
+            status_code=503, body="{}", headers=ResponseHeaders(_JSON)
+        )
 
+        with pytest.raises(Exception):
+            await recorded.api(_Transport(reply)).get()
+
+        (span,) = recorded.finished()
+        assert span.status.status_code == StatusCode.ERROR
+        assert not span.status.description
         for name in ("http.client.request.count", "http.client.request.duration"):
             _, metric = recorded.metric(name)
             assert metric.name == name

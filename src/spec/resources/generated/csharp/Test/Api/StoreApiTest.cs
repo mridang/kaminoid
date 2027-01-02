@@ -391,9 +391,11 @@ public class StoreApiTest
             Complete = false,
         };
 
-        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(async () =>
-            await mockApi.PlaceOrderAsync(order)
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(
+            async () =>
+                await mockApi.PlaceOrderAsync(order)
         );
+        Assert.Equal(500, ex.StatusCode);
     }
 
     [Fact(DisplayName = "deleting an order that is not found raises the not found error")]

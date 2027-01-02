@@ -397,14 +397,18 @@ defmodule PetstoreClient.CallHookRecipeTest do
     assert {:error, %PetstoreClient.Errors.NetworkTimeoutException{}} =
              call(timeout, template("t004"))
 
-    assert next_span().attributes["error.type"] == "timeout"
+    span = next_span()
+    assert span.attributes["error.type"] == "timeout"
+    assert {:status, :error, ""} = span.status
 
     refused = transport_state_client([fn -> %Req.TransportError{reason: :econnrefused} end])
 
     assert {:error, %PetstoreClient.Errors.NetworkException{}} =
              call(refused, template("t004"), max_retries: 0)
 
-    assert next_span().attributes["error.type"] == "network_error"
+    span = next_span()
+    assert span.attributes["error.type"] == "network_error"
+    assert {:status, :error, ""} = span.status
 
     text =
       AnsweringApiClient.new(fn ->
@@ -438,21 +442,29 @@ defmodule PetstoreClient.CallHookRecipeTest do
       )
     end
 
-    assert next_span().attributes["error.type"] == "serialization_error"
+    span = next_span()
+    assert span.attributes["error.type"] == "serialization_error"
+    assert {:status, :error, ""} = span.status
 
     cancelled = AnsweringApiClient.new(fn -> raise PetstoreClient.Errors.CancelledException end)
 
     assert {:error, %PetstoreClient.Errors.CancelledException{}} =
              call(cancelled, template("t004"), max_retries: 0)
 
-    assert next_span().attributes["error.type"] == "cancelled"
+    span = next_span()
+    assert span.attributes["error.type"] == "cancelled"
+    assert {:status, :error, ""} = span.status
 
     assert catch_exit(call(ExitingApiClient, template("t004"))) == :shutdown
-    assert next_span().attributes["error.type"] == "cancelled"
+    span = next_span()
+    assert span.attributes["error.type"] == "cancelled"
+    assert {:status, :error, ""} = span.status
 
     broken = AnsweringApiClient.new(fn -> raise "the transport broke" end)
     assert {:error, %RuntimeError{}} = call(broken, template("t004"))
-    assert next_span().attributes["error.type"] == "_OTHER"
+    span = next_span()
+    assert span.attributes["error.type"] == "_OTHER"
+    assert {:status, :error, ""} = span.status
   end
 
   test "a call with no response sets no status code on the span" do
@@ -487,15 +499,37 @@ defmodule PetstoreClient.CallHookRecipeTest do
     do: span_id |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(16, "0")
 
   test "a call retried by the transport records one span and one count" do
+    {:ok, state} =
+      Agent.start_link(fn ->
+        %{
+          sends: 0,
+          steps: [
+            response(503, [{"retry-after", "0"}]),
+            response(503, [{"retry-after", "0"}]),
+            response(200)
+          ]
+        }
+      end)
+
+    adapter = fn request ->
+      step =
+        Agent.get_and_update(state, fn %{steps: [first | rest]} = current ->
+          {first,
+           %{current | sends: current.sends + 1, steps: if(rest == [], do: [first], else: rest)}}
+        end)
+
+      {request, step.()}
+    end
+
     client =
-      transport_state_client([
-        response(503, [{"retry-after", "0"}]),
-        response(503, [{"retry-after", "0"}]),
-        response(200)
-      ])
+      PetstoreClient.DefaultApiClient.new(
+        PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
+      )
 
     assert {:ok, _} = call(client, template("t007"))
 
+    # The transport sent the request three times: two retried 503s and the 200.
+    assert Agent.get(state, & &1.sends) == 3
     next_span()
     refute_receive {:span, _another}, 100
     assert point_for(:"http.client.request.count", template("t007")).value == 1
@@ -591,6 +625,9 @@ defmodule PetstoreClient.CallHookRecipeTest do
 
     refute_receive {:span, _span}, 100
     assert metrics_named(:"http.client.request.count", template("t011b")) == []
+
+    assert {:ok, _} = call(ok_client(), template("t011c"), [])
+    assert {:instrumentation_scope, @scope_name, @scope_version, _schema} = next_span().scope
   end
 
   test "the duration histogram records the outcome duration in seconds" do
@@ -688,8 +725,10 @@ defmodule PetstoreClient.CallHookRecipeTest do
 
   test "metric instruments carry a name and a unit but no description" do
     url = template("instruments")
-    assert {:ok, _} = call(ok_client(), url)
-    next_span()
+    assert {:error, _} = call(ok_client(503), url, max_retries: 0)
+
+    span = next_span()
+    assert {:status, :error, ""} = span.status
 
     for {name, unit} <- [
           {:"http.client.request.count", :"{request}"},

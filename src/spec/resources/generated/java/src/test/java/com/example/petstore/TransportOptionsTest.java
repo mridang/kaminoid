@@ -181,6 +181,7 @@ class TransportOptionsTest {
     assertEquals(
         "custom-agent/1.0",
         TransportOptions.builder().userAgent("custom-agent/1.0").build().getUserAgent());
+    assertNull(TransportOptions.builder().userAgent(null).build().getUserAgent());
   }
 
   @Test
@@ -514,15 +515,25 @@ class TransportOptionsTest {
   @Test
   @DisplayName("a proxy URL error never carries the user info")
   void proxyUrlErrorNeverCarriesTheUserInfo() {
-    IllegalArgumentException ex =
-        assertThrowsExactly(
-            IllegalArgumentException.class,
-            () ->
-                TransportOptions.builder()
-                    .proxy("socks5://svc:s3cret@proxy.example.com:1080")
-                    .build());
-    assertFalse(String.valueOf(ex.getMessage()).contains("s3cret"));
-    assertTrue(String.valueOf(ex.getMessage()).contains("***@proxy.example.com:1080"));
+    String[][] cases = {
+      {
+        "socks5://svc:s3cret@proxy.example.com:1080",
+        "Invalid proxy URL (must use http or https scheme): socks5://***@proxy.example.com:1080"
+      },
+      {
+        "svc:s3cret@proxy.example.com:3128",
+        "Invalid proxy URL (must use http or https scheme): ***@proxy.example.com:3128"
+      },
+      {"http://svc:s3cret@:3128", "Invalid proxy URL (missing host): http://***@:3128"},
+    };
+    for (String[] row : cases) {
+      IllegalArgumentException ex =
+          assertThrowsExactly(
+              IllegalArgumentException.class,
+              () -> TransportOptions.builder().proxy(row[0]).build());
+      assertEquals(row[1], ex.getMessage());
+      assertFalse(String.valueOf(ex.getMessage()).contains("s3cret"));
+    }
   }
 
   @Test
@@ -769,14 +780,14 @@ class TransportOptionsTest {
                 + "do not combine it with proxy, caCertPath or verifySsl(false)",
             ex.getMessage());
       }
-      assertSame(
-          supplied,
+      TransportOptions redirects =
           TransportOptions.builder()
               .httpClient(supplied)
               .followRedirects(false)
               .maxRedirects(3)
-              .build()
-              .getHttpClient());
+              .build();
+      assertSame(supplied, redirects.getHttpClient());
+      assertEquals(Integer.valueOf(3), redirects.getMaxRedirects());
     } finally {
       supplied.close();
     }
@@ -909,6 +920,18 @@ class TransportOptionsTest {
     }
 
     assertEquals(java.util.Set.of("cancel", "isCancelled"), publicMethods);
+
+    CancellationToken token = new CancellationToken();
+    assertFalse(token.isCancelled(), "a new token is not cancelled");
+    token.cancel();
+    assertTrue(token.isCancelled(), "cancel flips the flag");
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().cancellationToken(token).build());
+    java.util.concurrent.CancellationException refused =
+        assertThrows(
+            java.util.concurrent.CancellationException.class,
+            () -> client.sendRequest("GET", "http://localhost/v1/things", new HashMap<>(), null));
+    assertEquals("The call was cancelled", refused.getMessage());
   }
 
   @Test

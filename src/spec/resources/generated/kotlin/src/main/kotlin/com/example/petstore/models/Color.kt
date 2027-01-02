@@ -13,31 +13,30 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /** A standalone, reusable colour enumeration */
 @Serializable
-enum class Color(
-    val value: String,
-) {
-    @SerialName("red")
-    RED("red"),
+enum class Color(val value: String) {
+  @SerialName("red")
+  RED("red"),
+  @SerialName("green")
+  GREEN("green"),
+  @SerialName("blue")
+  BLUE("blue");
 
-    @SerialName("green")
-    GREEN("green"),
+  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+  override fun toString(): String = value.toString()
 
-    @SerialName("blue")
-    BLUE("blue"),
-    ;
-
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-        fun fromValue(value: String): Color =
-            entries.firstOrNull { it.value == value }
-                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Color")
-    }
+  companion object {
+    fun fromValue(value: String): Color =
+      entries.firstOrNull { it.value == value }
+        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Color")
+  }
 }

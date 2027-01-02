@@ -13,20 +13,25 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class PetCatalogPage(
-    /**
-     * The `items` property.
-     */
-    @SerialName("items")
-    val items: List<Pet>? = null,
-    /**
-     * The cursor of the next page, absent on the last page
-     */
-    @SerialName("next_cursor")
-    val nextCursor: String? = null,
-)
+  /**
+   * The `items` property.
+   */
+  @SerialName("items")
+  val items: List<Pet>? = null,
+  /**
+   * The cursor of the next page, absent on the last page
+   */
+  @SerialName("next_cursor")
+  val nextCursor: String? = null,
+) {
+}

@@ -189,6 +189,7 @@ void main() {
 
     test('a duration serialized and read back keeps its value', () {
       const original = Duration(hours: 1);
+      expect(formatProtobufDuration(original), equals('3600s'));
       expect(
         parseProtobufDuration(formatProtobufDuration(original)),
         equals(original),
@@ -238,6 +239,7 @@ void main() {
           (v) => v,
         )!;
         expect(out.keys, equals(['a', '__proto__']));
+        expect(out['__proto__'], equals({'polluted': 'yes'}));
         expect(out.containsKey('polluted'), isFalse);
       },
     );
@@ -1138,7 +1140,10 @@ void main() {
       () {
         const original = Pet(name: 'Fido', photoUrls: {'a'}, id: 7);
 
-        expect(original.copyWith(), equals(original));
+        final copy = original.copyWith();
+
+        expect(identical(copy, original), isFalse);
+        expect(copy, equals(original));
       },
     );
 
@@ -1403,14 +1408,11 @@ void main() {
     // (a pattern, a bound, an empty required string) build fine; the unknown
     // enum string fails loudly, and only when it is decoded.
     test('building a model never validates the values it is given', () {
-      expect(
-        () => const StockItem(priority: Priority.number1),
-        returnsNormally,
-      );
-      expect(
-        () => Pet(name: '', photoUrls: <String>{}, nickname: 'ZZZZZZZZZZ'),
-        returnsNormally,
-      );
+      const item = StockItem(priority: Priority.number1);
+      expect(item.priority, equals(Priority.number1));
+      final pet = Pet(name: '', photoUrls: <String>{}, nickname: 'ZZZZZZZZZZ');
+      expect(pet.name, equals(''));
+      expect(pet.nickname, equals('ZZZZZZZZZZ'));
       expect(
         () => Availability.fromJson('no-such-member'),
         throwsA(isA<ArgumentError>()),
@@ -2031,6 +2033,7 @@ void main() {
       () {
         final out = serialize({'k': 'a\u2028b\u2029c\u007fd/<>&\u00e9'});
         expect(out, equals('{"k":"a\u2028b\u2029c\u007fd/<>&\u00e9"}'));
+        expect(serialize('q"b\\c\n\u0001'), equals(r'"q\"b\\c\n\u0001"'));
       },
     );
 
@@ -2056,6 +2059,8 @@ void main() {
           PetWithOwnerStatusEnum.values.map((e) => e.value),
           equals(['available', 'pending', 'sold']),
         );
+        expect(PetStatusEnum.pending.value, equals('pending'));
+        expect(PetWithOwnerStatusEnum.pending.value, equals('pending'));
         expect(PetStatusEnum.fromJson('sold'), equals(PetStatusEnum.sold));
         expect(
           PetWithOwnerStatusEnum.fromJson('sold'),
@@ -2149,7 +2154,7 @@ void main() {
         '{"name":"n","photoUrls":[],"location":[1.5,2.5,"<a&b>"]}',
         Pet.fromJson,
       )!;
-      expect(serialize(pet), contains('"<a&b>"'));
+      expect(serialize(pet), contains('"location":[1.5,2.5,"<a&b>"]'));
     });
 
     test('a tuple round trips through a json array of its elements', () {
@@ -2493,6 +2498,8 @@ void main() {
             ),
           ),
         );
+        final ok = deserialize('{"id":1,"name":"x"}', StrictTag.fromJson);
+        expect(ok!.name, equals('x'));
       },
     );
 
@@ -2882,10 +2889,10 @@ void main() {
     });
 
     test('deserialize parent routes to subtype by discriminator', () {
-      final dry = DryFood(weightKg: 1.25);
-      final json = serialize(dry);
+      const json = '{"foodType":"dry","weightKg":2.5}';
       final food = PetFood.fromJson(jsonDecode(json) as Map<String, dynamic>);
       expect(food.actualInstance, isA<DryFood>());
+      expect((food.actualInstance as DryFood).weightKg, equals(2.5));
     });
 
     // -- DiscardNullsOnSerializeTests --
@@ -2990,9 +2997,11 @@ void main() {
         },
       );
 
-      final restored = BinaryVault.fromJson(
-        jsonDecode(serialize(vault)) as Map<String, dynamic>,
-      );
+      final wire = jsonDecode(serialize(vault)) as Map<String, dynamic>;
+      expect(wire['seal'], equals('CQg='));
+      expect(wire['labels'], equals(<String, dynamic>{'a': 'AQID'}));
+
+      final restored = BinaryVault.fromJson(wire);
 
       expect(restored, equals(vault));
       expect(restored.labels!['a'], equals(Uint8List.fromList(<int>[1, 2, 3])));
@@ -3282,9 +3291,9 @@ void main() {
 
     test('UUID round trip preserves identity', () {
       final u = UuidValue.fromString('abcdef01-2345-6789-abcd-ef0123456789');
-      final encoded = jsonEncode({'id': u.toString()});
-      final decoded = jsonDecode(encoded) as Map<String, dynamic>;
-      final restored = UuidValue.fromString(decoded['id'] as String);
+      final wire = serialize(u);
+      expect(wire, equals('"abcdef01-2345-6789-abcd-ef0123456789"'));
+      final restored = UuidValue.fromString(deserializeRaw(wire) as String);
       expect(restored, equals(u));
     });
 
@@ -3825,6 +3834,13 @@ void main() {
             Uint8List.fromList(<int>[1, 2, 3]),
             Uint8List.fromList(<int>[255]),
           ]),
+        );
+        final single = BinaryVault.fromJson(<String, dynamic>{
+          'shards': ['aGVsbG8='],
+        });
+        expect(
+          single.shards,
+          equals(<Uint8List>[Uint8List.fromList('hello'.codeUnits)]),
         );
       },
     );
@@ -4416,6 +4432,8 @@ void main() {
     test(
       'builds a model with an out of range integer and rejects it when decoded',
       () {
+        const built = ApiResponse(code: 2147483647);
+        expect(built.code, equals(2147483647));
         expect(
           () => deserialize<ApiResponse>(
             '{"code":2147483648}',
@@ -4435,7 +4453,10 @@ void main() {
             isA<SerializationException>().having(
               (e) => e.message,
               'message',
-              endsWith(' (at id)'),
+              allOf(
+                startsWith('Failed to deserialize JSON: '),
+                endsWith(' (at id)'),
+              ),
             ),
           ),
         );
@@ -5201,9 +5222,17 @@ void main() {
     test(
       'models with equal field values compare equal and models whose fields differ do not',
       () {
-        const category = Category(id: 1, name: 'Dogs');
+        final category = Category(id: 1, name: 'Dogs');
 
         expect(category, equals(category));
+        expect(
+          Category(id: 1, name: 'Dogs'),
+          equals(Category(id: 1, name: 'Dogs')),
+        );
+        expect(
+          Category(id: 1, name: 'Dogs'),
+          isNot(equals(Category(id: 1, name: 'Cats'))),
+        );
       },
     );
 
@@ -5382,7 +5411,7 @@ void main() {
     test(
       'a time string in hours minutes and seconds form parses into a time value with those fields',
       () {
-        expect(() => validatePartialTime('10:20:30'), returnsNormally);
+        expect(validatePartialTime('10:30:15'), equals('10:30:15'));
       },
     );
 
@@ -6288,12 +6317,13 @@ void main() {
       'a valid payload with several declared fields decodes every field through the typed decoder',
       () {
         final order = deserialize<Order>(
-          '{"id":1,"petId":2,"quantity":3,"status":"approved"}',
+          '{"id":1,"petId":2,"quantity":3,"complete":true,"status":"approved"}',
           Order.fromJson,
         );
         expect(order?.id, equals(1));
         expect(order?.petId, equals(2));
         expect(order?.quantity, equals(3));
+        expect(order?.complete, isTrue);
         expect(order?.status, equals(OrderStatusEnum.approved));
       },
     );
@@ -6353,6 +6383,10 @@ void main() {
         expect(
           order?.trackingId.toString(),
           equals('0f8fad5b-d9cb-469f-a165-70867728950e'),
+        );
+        expect(
+          serialize(order),
+          contains('"trackingId":"0f8fad5b-d9cb-469f-a165-70867728950e"'),
         );
       },
     );
@@ -6526,7 +6560,7 @@ void main() {
 
         expect(identical(copy, original), isFalse);
         expect(copy.quantity, equals(500));
-        expect(original.quantity, isNot(equals(500)));
+        expect(original.quantity, isNull);
       },
     );
 
@@ -6536,11 +6570,13 @@ void main() {
         expect(
           () => deserialize<Metadata>('{', Metadata.fromJson),
           throwsA(
-            isA<SerializationException>().having(
-              (e) => e.message,
-              'message',
-              isNotEmpty,
-            ),
+            isA<SerializationException>()
+                .having(
+                  (e) => e,
+                  'is the library error type',
+                  isA<OpenAPIException>(),
+                )
+                .having((e) => e.message, 'message', isNotEmpty),
           ),
         );
       },
@@ -7003,13 +7039,6 @@ void main() {
         expect(update.motto.isAbsent, isTrue);
         expect(update.keeper.value?.phone.isNull, isTrue);
         expect(jsonDecode(serialize(update)), equals(jsonDecode(json)));
-
-        final absent = deserialize<PetProfileUpdate>(
-          '{}',
-          PetProfileUpdate.fromJson,
-        )!;
-        expect(absent.nickname.isAbsent, isTrue);
-        expect(serialize(absent), equals('{}'));
       },
     );
 

@@ -922,9 +922,13 @@ describe Petstore::Client::Api::BaseApi do
   end
 
   it 'a per call timeout longer than the client timeout lets a slow response complete' do
-    response = Petstore::Client::ApiHttpResponse.new(status_code: 200, body: '{}', headers: { 'content-type' => 'application/json' })
-    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
-    test_api = TestableApi.new(FixedResponseApiClient.new(response), config)
+    slow_url = mount do |socket, head|
+      sleep 0.5
+      RawHttp.reply(socket, 200, 'application/json', '{}')
+    end
+    transport = Petstore::Client::TransportOptions.builder.timeout(200).max_retries(0).build
+    config = Petstore::Client::Configuration.builder.base_url(slow_url).build
+    test_api = TestableApi.new(Petstore::Client::DefaultApiClient.new(transport), config)
     result = test_api.call_for_result('GET', '/test/echo', {}, {}, nil, ['application/json'], 'application/json', nil,
                                       request_options: CallOptions.new(5000, nil, nil))
 
@@ -1172,6 +1176,14 @@ describe Petstore::Client::Api::BaseApi do
       add_pet(api)
 
       _(client.captured_headers['X-Credential']).must_equal 'key'
+
+      begin
+        api.add_pet_treatment(1, Petstore::Client::Models::Medication.new(drug_name: 'm'))
+      rescue StandardError
+        # The reply is not the model; only the request matters here.
+      end
+
+      _(client.captured_headers['X-Credential']).must_equal 'default'
     end
 
     it 'a scheme credential wins over the client authenticator which is the fallback' do
@@ -1191,6 +1203,7 @@ describe Petstore::Client::Api::BaseApi do
         # The capturing client answers '{}', which is not a Pet; the request was sent and not refused.
       end
 
+      _(client.captured_url).must_equal 'http://localhost/pet'
       refute client.captured_headers.key?('Authorization')
     end
 
@@ -1229,7 +1242,7 @@ describe Petstore::Client::Api::BaseApi do
     end
 
     it 'each operation sends only the credential of the scheme it names' do
-      api, client = api_with({ 'petStoreBearer' => credential('bearer') })
+      api, client = api_with({ 'adminBasic' => credential('admin'), 'petStoreBearer' => credential('bearer') })
 
       begin
         api.delete_pet(1)
@@ -1237,7 +1250,8 @@ describe Petstore::Client::Api::BaseApi do
         # Response handling is irrelevant; the assertions read the captured request.
       end
 
-      refute client.captured_headers.key?('X-Credential')
+      _(client.captured_headers['X-Credential']).must_equal 'admin'
+      _(client.captured_headers.values).wont_include 'bearer'
     end
 
     it 'an operation that declares no security requirement sends no credential on the wire' do
@@ -1808,12 +1822,11 @@ describe Petstore::Client::Api::BaseApi do
     client = CapturingApiClient.new
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(client, config)
-    # Mirrors what the operation builds when `note` is nil: the key is
-    # simply never added to request_body.
-    test_api.call('POST', '/test', {}, {}, { 'nickname' => 'Rex' },
+    # A nil field is dropped by the form encoder, never written as `nickname=`.
+    test_api.call('POST', '/test', {}, {}, { 'name' => 'alice', 'nickname' => nil },
                   ['application/json'], 'application/x-www-form-urlencoded', nil)
-    _(client.captured_body.to_s).must_equal 'nickname=Rex'
-    _(client.captured_body.to_s).wont_include 'note'
+    _(client.captured_body.to_s).must_equal 'name=alice'
+    _(client.captured_body.to_s).wont_include 'nickname'
   end
 
   it 'form urlencoded body keeps a well formed surrogate pair' do
@@ -1823,6 +1836,12 @@ describe Petstore::Client::Api::BaseApi do
     test_api.call('POST', '/test', {}, {}, { 'tags' => ['a', nil, 'b'] },
                   ['application/json'], 'application/x-www-form-urlencoded', nil)
     _(client.captured_body.to_s).must_equal 'tags=a&tags=b'
+
+    # A well formed surrogate pair (U+1F600) is written as its four UTF-8 bytes, percent-encoded.
+    emoji_client = CapturingApiClient.new
+    TestableApi.new(emoji_client, config).call('POST', '/test/echo', {}, {}, { 'emoji' => "\u{1F600}" },
+                                               ['application/json'], 'application/x-www-form-urlencoded', nil)
+    _(emoji_client.captured_body.to_s).must_equal 'emoji=%F0%9F%98%80'
   end
 
   # A Ruby string is bytes, so the lone surrogate is written as its three bytes, which are not UTF-8.
@@ -2025,12 +2044,12 @@ describe Petstore::Client::Api::BaseApi do
     client = CapturingApiClient.new
     config = Petstore::Client::Configuration.builder
       .base_url('http://localhost')
-      .default_header('X-Custom', 'v')
+      .default_header('Accept', 'application/xml')
       .build
     test_api = TestableApi.new(client, config)
-    test_api.call('GET', '/test', {}, {}, nil,
+    test_api.call('GET', '/test/echo', {}, {}, nil,
                   ['application/json'], 'application/json', nil)
-    _(client.captured_headers['X-Custom']).must_equal 'v'
+    _(client.captured_headers['Accept']).must_equal 'application/xml'
   end
 
   it 'an explicit Accept header parameter beats the config default and the negotiated Accept' do
@@ -2048,16 +2067,16 @@ describe Petstore::Client::Api::BaseApi do
   # ── BinaryResponseTests ──
 
   it 'a binary response is returned as decoded bytes while the raw body keeps the encoded text' do
-    original_bytes = "\x00\xFF\x42".b
-    encoded = [original_bytes].pack('m0')
+    encoded = ['hello'].pack('m0')
     client = FixedResponseApiClient.new(
       Petstore::Client::ApiHttpResponse.new(status_code: 200, body: encoded, headers: { 'Content-Type' => 'application/octet-stream' })
     )
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(client, config)
-    result = test_api.call('GET', '/test/echo', {}, {}, nil,
-                           ['application/octet-stream'], 'application/octet-stream', 'String')
-    assert_equal original_bytes, result.b, 'binary roundtrip must preserve bytes exactly'
+    result = test_api.call_for_result('GET', '/test/echo', {}, {}, nil,
+                                      ['application/octet-stream'], 'application/octet-stream', 'String')
+    _(result.data.b).must_equal 'hello'.b
+    _(result.raw_body).must_equal 'aGVsbG8='
   end
 
   it 'a string result under a binary content type is the decoded body never base64 text' do
@@ -2401,6 +2420,7 @@ describe Petstore::Client::Api::BaseApi do
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(client, config)
 
+    _(client.send_request('GET', 'http://localhost/test/empty', {}, nil).body).must_equal ''
     _(test_api.call('GET', '/test/empty', {}, {}, nil, ['application/octet-stream'], 'application/json', nil)).must_be_nil
   end
 
@@ -2458,11 +2478,13 @@ describe Petstore::Client::Api::BaseApi do
 
   it 'a 401 drops the token and replays the request once with fresh headers' do
     client = ReplayApiClient.new([401, 200])
-    api = replay_api(client, client_credentials_auth)
+    auth = RenewedElsewhereAuthenticator.new
+    api = replay_api(client, auth)
 
     replay_call(api, body: 'payload')
-    _(client.api_requests.map { |r| r[:headers]['Authorization'] }).must_equal ['Bearer tok1', 'Bearer tok2']
+    _(client.api_requests.map { |r| r[:headers]['Authorization'] }).must_equal ['Bearer t1', 'Bearer t2']
     _(client.api_requests.map { |r| r[:body] }).must_equal ['"payload"', '"payload"']
+    _(auth.refused).must_equal ['t1']
   end
 
   it 'a request that needs a new token uses the refresh grant first when a refresh token is held' do
@@ -2509,7 +2531,8 @@ describe Petstore::Client::Api::BaseApi do
 
   it 'a per call authorization header replaces authenticators and a 401 renews nothing' do
     client = ReplayApiClient.new([401, 401])
-    api = replay_api(client, client_credentials_auth)
+    auth = InvalidatingAuthenticator.new(headers: { 'Authorization' => 'Bearer fixed' })
+    api = replay_api(client, auth)
     options = CallOptions.new(nil, { 'authorization' => 'Bearer mine' }, nil)
 
     assert_raises(Petstore::Client::Errors::UnauthorizedException) do
@@ -2519,6 +2542,7 @@ describe Petstore::Client::Api::BaseApi do
     _(client.api_requests.length).must_equal 1
     sent = client.api_requests[0][:headers].select { |name, _| name.casecmp?('Authorization') }
     _(sent.values).must_equal ['Bearer mine']
+    _(auth.dropped.to_i).must_equal 0
   end
 
   it 'a streamed request body is sent once so after a 401 that invalidates the token it is not replayed' do
@@ -2545,7 +2569,8 @@ describe Petstore::Client::Api::BaseApi do
 
   it 'a multipart body with a single use file part is not replayed' do
     client = ReplayApiClient.new([401, 200])
-    api = replay_api(client, client_credentials_auth)
+    auth = client_credentials_auth
+    api = replay_api(client, auth)
     body = { 'a' => 'b', 'file' => Petstore::Client::BodySource.once(StringIO.new('file-bytes')) }
 
     assert_raises(Petstore::Client::Errors::UnauthorizedException) do
@@ -3262,6 +3287,7 @@ describe Petstore::Client::Api::BaseApi do
         _(Zlib.gunzip(first.body)).must_equal plain.b
         _(second.body).must_equal first.body
         _(first.headers['content-length']).must_equal first.body.bytesize.to_s
+        _(first.body.bytesize).must_be :<, plain.bytesize if plain.bytesize > 100
         # The gzip header holds no time (bytes 4 to 7, RFC 1952), so the same body gives the same bytes later too.
         _(first.body.byteslice(4, 4)).must_equal "\0\0\0\0".b
       end
@@ -3291,6 +3317,8 @@ describe Petstore::Client::Api::BaseApi do
     with_replies([303, 'Location: /other']) do |server|
       send_things(controlled_api(server, compressing_options), method: :post, body: body)
       _(server.requests.map(&:line)).must_equal ['POST /things', 'GET /other']
+      _(Zlib.gunzip(server.requests.first.body)).must_equal Petstore::Client::ObjectSerializer.serialize(body)
+      _(server.values('Content-Encoding')).must_equal %w[gzip]
       _(server.requests.last.headers).wont_include 'content-encoding'
     end
   end
@@ -3402,6 +3430,7 @@ describe Petstore::Client::Api::BaseApi do
     _(info.http_method).must_equal 'GET'
     _(info.url_template).must_equal '/items/{id}'
     _(info.url).must_equal 'https://api.example.com/items/7'
+    _(info.server_address).must_equal 'api.example.com'
     _(info.clock).must_be_same_as clock
   end
 
@@ -3644,13 +3673,21 @@ describe Petstore::Client::Api::BaseApi do
   end
 
   it 'an error thrown by finish is swallowed and the caller still gets its own result or error' do
-    hook = FailingFinishCallHook.new
+    finishes = []
+    observer = Class.new(FailingCallObserver) do
+      define_method(:finish) do |outcome|
+        finishes << outcome
+        super(outcome)
+      end
+    end
+    hook = Class.new { define_method(:start) { |_info, _headers| observer.new } }.new
 
     result = hooked_call(hooked_api(hook))
     _(result.status_code).must_equal 200
 
     client = FixedResponseApiClient.new(json_response(404))
     assert_raises(Petstore::Client::Errors::NotFoundException) { hooked_call(hooked_api(hook, client)) }
+    _(finishes.length).must_equal 2
   end
 
   it 'the observer is told of each retry before its wait with the attempt the wait the status and the error' do
@@ -3834,7 +3871,8 @@ describe Petstore::Client::Api::BaseApi do
 
   it 'a streaming 401 refreshes the OAuth2 token and replays once before the stream returns' do
     client = ReplayApiClient.new([401, 200])
-    stream = replay_api(client, client_credentials_auth).stream('GET', '/items/blob').data
+    auth = client_credentials_auth
+    stream = replay_api(client, auth).stream('GET', '/items/blob').data
     _(client.api_requests.map { |r| r[:headers]['Authorization'] }).must_equal ['Bearer tok1', 'Bearer tok2']
     _(client.opened.first.closed?).must_equal true
     _(stream.read_all).must_equal 'ok'
@@ -4695,6 +4733,7 @@ data: b
   it 'text xml and javascript content types are text while pdf and png are not' do
     client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.build)
     _(client.send(:text_content_type?, 'text/xml')).must_equal true
+    _(client.send(:text_content_type?, 'application/xml')).must_equal true
     _(client.send(:text_content_type?, 'application/javascript')).must_equal true
     _(client.send(:text_content_type?, 'application/pdf')).must_equal false
     _(client.send(:text_content_type?, 'image/png')).must_equal false

@@ -580,6 +580,7 @@ test('treatment Record tries variants in declaration order', function (): void {
     $result = TreatmentRecord::build(['drugName' => 'Amoxicillin', 'procedureName' => 'Spay']);
 
     $instances = $result->getMatchedInstances();
+    expect($instances)->toHaveCount(2);
     expect($instances[0])->toBeInstanceOf(Surgery::class);
     expect($instances[1])->toBeInstanceOf(Medication::class);
 });
@@ -1082,7 +1083,7 @@ test('a missing or null discriminator property makes decoding fail naming the mi
     // Gap AU: missing discriminator field must throw, not silently wrap.
     $data = ['weightKg' => 2.5];
     expect(fn () => PetFood::build($data))
-        ->toThrow(\InvalidArgumentException::class, 'Missing discriminator');
+        ->toThrow(\InvalidArgumentException::class, "Missing discriminator property 'foodType' in PetFood");
 });
 
 test('two union values built from the same data compare equal decoded or built by a factory', function (): void {

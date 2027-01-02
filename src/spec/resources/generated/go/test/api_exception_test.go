@@ -33,9 +33,9 @@ func TestApiException_ResponseHeadersRenderInTheErrorTextAsCompactSortedJSON(t *
 		"location": {"https://example.com/a"},
 		"x-a":      {"1"},
 	}), nil, nil)
-	want := "\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}"
-	if !strings.Contains(err.Error(), want) {
-		t.Errorf("expected %q in %q", want, err.Error())
+	want := "moved\nHTTP status code: 302\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}"
+	if err.Error() != want {
+		t.Errorf("expected error text %q, got %q", want, err.Error())
 	}
 }
 
@@ -77,6 +77,9 @@ func TestApiException_StatusErrorConstructorsDefaultTheResponseContextToNull(t *
 	var api *apierrors.ApiException
 	if !errors.As(err, &api) {
 		t.Fatalf("expected %T to match *ApiException", err)
+	}
+	if api.StatusCode() != 400 {
+		t.Errorf("expected status 400, got %d", api.StatusCode())
 	}
 	if api.ResponseHeaders().Get("content-type") != "" {
 		t.Errorf("expected nil response headers, got %v", api.ResponseHeaders())
@@ -1325,9 +1328,11 @@ func TestApiException_AnErrorWithNoWordsFromTheServerTakesTheDescriptionOfItsRes
 			t.Errorf("body %q: got %q, want %q", body, got, want)
 		}
 	}
-	failure := apierrors.FromResponseWith("GET", "/x", 404, apierrors.NewResponseHeaders(nil), "", factories)
-	if _, ok := failure.(*apierrors.NotFoundException); !ok {
-		t.Errorf("expected the status error, got %T", failure)
+	for _, body := range []string{"", "{}", "<html></html>"} {
+		failure := apierrors.FromResponseWith("GET", "/x", 404, apierrors.NewResponseHeaders(nil), body, factories)
+		if _, ok := failure.(*apierrors.NotFoundException); !ok {
+			t.Errorf("body %q: expected the status error, got %T", body, failure)
+		}
 	}
 }
 
@@ -1368,11 +1373,9 @@ func TestApiException_ABodyThatDoesNotMatchItsDeclaredErrorSchemaKeepsTheRawBody
 func TestApiException_AControlCharacterInAnErrorBodyAppearsEscapedInTheRenderedMessage(t *testing.T) {
 	t.Parallel()
 	err := apierrors.NewApiException(500, "boom", "a\r\nb", petstore.NewResponseHeaders(nil), nil, nil)
-	if strings.Contains(err.Error(), "a\r\nb") {
-		t.Errorf("expected no raw line break in the body, got %q", err.Error())
-	}
-	if !strings.Contains(err.Error(), `\x0D\x0A`) {
-		t.Errorf("expected the control characters escaped, got %q", err.Error())
+	want := "boom\nHTTP status code: 500\nResponse body: a" + `\x0D\x0A` + "b"
+	if err.Error() != want {
+		t.Errorf("expected %q, got %q", want, err.Error())
 	}
 }
 
@@ -1404,6 +1407,9 @@ func TestApiException_EverySetCookieLineIsMaskedInTheRenderedMessageAndBothLines
 			t.Errorf("expected %q masked in the message, got %q", secret, err.Error())
 		}
 	}
+	if !strings.Contains(err.Error(), "***") {
+		t.Errorf("expected the masked *** marker in the message, got %q", err.Error())
+	}
 	if lines := err.ResponseHeaders().Values("set-cookie"); len(lines) != 2 || lines[0] != "sid=first-cookie; Path=/" || lines[1] != "theme=second-cookie" {
 		t.Errorf("expected both Set-Cookie lines kept in order, got %q", lines)
 	}
@@ -1421,8 +1427,14 @@ func TestApiException_AnErrorWithNoMessageWhetherNullOrEmptyRendersADefaultMessa
 func TestNetworkError_AnErrorWithNoResponseDataKeepsItsBodyAndHeadersAsNullRatherThanEmptyValues(t *testing.T) {
 	t.Parallel()
 	err := apierrors.NewNetworkException("connection refused", nil)
-	if err.ResponseHeaders().Get("content-type") != "" {
-		t.Errorf("expected nil headers when no response arrived, got %v", err.ResponseHeaders())
+	if !err.ResponseHeaders().IsEmpty() {
+		t.Errorf("expected no headers when no response arrived, got %v", err.ResponseHeaders().Names())
+	}
+	if body := err.ResponseBody(); body != "" {
+		t.Errorf("expected no body when no response arrived, got %q", body)
+	}
+	if err.ErrorBody() != nil {
+		t.Errorf("expected no error body when no response arrived, got %v", err.ErrorBody())
 	}
 }
 
@@ -1435,6 +1447,9 @@ func TestFromResponse_AStatusOutsideAClassRangeIsNotClassifiedIntoThatClass(t *t
 		var server *apierrors.ServerException
 		if errors.As(err, &client) || errors.As(err, &server) {
 			t.Errorf("status %d: expected no client or server class, got %T", status, err)
+		}
+		if _, ok := err.(*apierrors.ApiException); !ok {
+			t.Errorf("status %d: expected the base *ApiException, got %T", status, err)
 		}
 	}
 }
@@ -1648,12 +1663,18 @@ func TestApiException_ADirectlyBuiltAPIErrorKeepsItsOwnTypeName(t *testing.T) {
 // A declared error schema exception holds no typed body until a body is decoded.
 func TestApiException_ADeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded(t *testing.T) {
 	t.Parallel()
+	var typed struct {
+		Code string `json:"code"`
+	}
 	var apiErr *apierrors.ApiException
 	if !errors.As(apierrors.FromResponse(422, apierrors.NewResponseHeaders(nil), `{"code":"E1"}`), &apiErr) {
 		t.Fatal("expected an *ApiException")
 	}
-	var typed struct {
-		Code string `json:"code"`
+	if apiErr.StatusCode() != 422 {
+		t.Errorf("expected status 422, got %d", apiErr.StatusCode())
+	}
+	if apiErr.ResponseBody() != `{"code":"E1"}` {
+		t.Errorf("expected the raw body to be kept, got %q", apiErr.ResponseBody())
 	}
 	if typed.Code != "" {
 		t.Fatalf("expected no typed value before a decode, got %q", typed.Code)
@@ -1684,7 +1705,7 @@ func TestApiException_ATypedErrorBodyWithAFieldOfTheWrongTypeRaisesASerializatio
 
 func TestApiException_ATypedErrorGivesAccessToItsStatusAndMessageThroughEachLevelOfItsFamily(t *testing.T) {
 	t.Parallel()
-	err := apierrors.FromResponse(400, petstore.NewResponseHeaders(nil), "")
+	err := apierrors.FromResponse(400, petstore.NewResponseHeaders(nil), "bad request")
 
 	var badRequest *apierrors.BadRequestException
 	if !errors.As(err, &badRequest) {
@@ -1707,7 +1728,7 @@ func TestApiException_ATypedErrorGivesAccessToItsStatusAndMessageThroughEachLeve
 	if got := base.StatusCode(); got != 400 {
 		t.Errorf("expected the base level to report status 400, got %d", got)
 	}
-	if badRequest.Msg() == "" || badRequest.Msg() != base.Msg() || client.Msg() != base.Msg() {
-		t.Errorf("expected every level to report the same non-empty message, got %q, %q and %q", badRequest.Msg(), client.Msg(), base.Msg())
+	if badRequest.Msg() != "bad request" || client.Msg() != "bad request" || base.Msg() != "bad request" {
+		t.Errorf("expected every level to report bad request, got %q, %q and %q", badRequest.Msg(), client.Msg(), base.Msg())
 	}
 }

@@ -13,32 +13,37 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class Photo(
-    /**
-     * The `id` property.
-     */
-    @SerialName("id")
-    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-    val id: Long? = null,
-    /**
-     * The `caption` property.
-     */
-    @SerialName("caption")
-    val caption: String? = null,
-    /**
-     * The `isPrimary` property.
-     */
-    @SerialName("isPrimary")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val isPrimary: Boolean? = null,
-    /**
-     * The `url` property.
-     */
-    @SerialName("url")
-    val url: String? = null,
-)
+  /**
+   * The `id` property.
+   */
+  @SerialName("id")
+  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+  val id: Long? = null,
+  /**
+   * The `caption` property.
+   */
+  @SerialName("caption")
+  val caption: String? = null,
+  /**
+   * The `isPrimary` property.
+   */
+  @SerialName("isPrimary")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val isPrimary: Boolean? = null,
+  /**
+   * The `url` property.
+   */
+  @SerialName("url")
+  val url: String? = null,
+) {
+}

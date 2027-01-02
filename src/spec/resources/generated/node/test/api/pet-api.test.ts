@@ -202,6 +202,7 @@ describe("PetApi", () => {
 
     expect(Array.isArray(result)).toBe(true);
     expect(result.length).toBeGreaterThan(0);
+    expect(result[0]).toBeInstanceOf(Pet);
   });
 
   test("getting a pet by id returns that pet", async () => {
@@ -599,13 +600,21 @@ describe("PetApi", () => {
   });
 
   test("get pet tag uses the matrix and label path styles", async () => {
-    const result = await api.getPetTag(5n, "cute", {
-      colors: ["blue", "black"],
-      sizes: ["S", "M"],
+    let capturedPath: string | undefined;
+    const serverUrl = mount((req, res) => {
+      capturedPath = req.url;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end('{"id":5,"name":"cute","photoUrls":[]}');
     });
+    const tagApi = new PetApi(
+      undefined,
+      Configuration.builder().baseUrl(serverUrl).build(),
+    );
 
-    expect(result).toBeDefined();
-    expect(result.id).toBeDefined();
+    const result = await tagApi.getPetTag(5n, "cute");
+
+    expect(capturedPath).toBe("/pet/;petId=5/tag/.cute");
+    expect(result.name).toBe("cute");
   });
 
   test("an optional array query parameter is serialized in its declared style with no bracket or comma joined rendering", async () => {
@@ -701,16 +710,36 @@ describe("PetApi", () => {
   });
 
   test("an operation accepts per call request options alongside its other arguments", async () => {
-    class MockServer extends GetExternalPetInfoServer {
-      getUrl(): string {
-        return baseUrl;
-      }
-    }
-    const result = await api.getExternalPetInfo(1n, new MockServer(), {
+    const sent: Array<Record<string, string>> = [];
+    const capturingClient: ApiClient = {
+      async sendRequest(
+        _method: string,
+        _url: string,
+        headers: Record<string, string>,
+      ): Promise<ApiHttpResponse> {
+        sent.push({ ...headers });
+        return {
+          statusCode: 200,
+          body: '{"id":7,"name":"recorded","photoUrls":[]}',
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        };
+      },
+    };
+    const capturingApi = new PetApi(
+      capturingClient,
+      Configuration.builder()
+        .baseUrl("https://client-base.example.com")
+        .build(),
+    );
+
+    const result = await capturingApi.getExternalPetInfo(1n, undefined, {
       signal: new AbortController().signal,
+      headers: { "X-Trace": "trace-1" },
     });
 
     expect(result).toBeDefined();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!["X-Trace"]).toBe("trace-1");
   });
 
   test("a call whose signal is already aborted is rejected with an abort error not a timeout", async () => {
@@ -728,6 +757,7 @@ describe("PetApi", () => {
     expect(result.pet).toBeDefined();
     expect(result.thumbnail).toBeDefined();
     expect(result.scans).toBeDefined();
+    expect(result.issuedAt).toBeDefined();
   });
 
   test("a passport in a second media type with the same schema decodes to the same model", async () => {
@@ -957,6 +987,9 @@ describe("PetApi", () => {
     await expect(noContentApi.getPetById(1n)).rejects.toBeInstanceOf(
       ApiException,
     );
+    await expect(noContentApi.getPetById(1n)).rejects.toThrow(
+      "Expected a response body for getPetById but received none",
+    );
   });
 
   test("a bare JSON null body from a model operation raises an API error naming the operation", async () => {
@@ -972,6 +1005,9 @@ describe("PetApi", () => {
     await expect(
       mockApi.findPetsByStatus({ status: PetStatusEnum.Available }),
     ).rejects.toBeInstanceOf(ApiException);
+    await expect(
+      mockApi.findPetsByStatus({ status: PetStatusEnum.Available }),
+    ).rejects.toMatchObject({ statusCode: 200 });
     await expect(
       mockApi.findPetsByStatus({ status: PetStatusEnum.Available }),
     ).rejects.toThrow(
@@ -1050,14 +1086,25 @@ describe("PetApi", () => {
   });
 
   test("an empty required path parameter is refused", async () => {
+    let requests = 0;
+    const serverUrl = mount((_req, res) => {
+      requests++;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end("[]");
+    });
+    const guardedApi = new PetApi(
+      undefined,
+      Configuration.builder().baseUrl(serverUrl).build(),
+    );
     await expect(
-      api.getPetByName("", {
+      guardedApi.getPetByName("", {
         category: "dog",
         xCorrelationId: "sample-correlation",
       }),
     ).rejects.toThrow(
       "Missing the required parameter 'name' when calling PetApi.getPetByName",
     );
+    expect(requests).toBe(0);
   });
 
   // options-are-readonly: the generated per-operation Options interfaces expose
@@ -1138,8 +1185,10 @@ describe("PetApi form-urlencoded body serialization", () => {
     const { body } = getCapture();
     expect(body).toContain("tags=fast");
     expect(body).toContain("tags=loyal");
+    expect(body).toContain("nickname=Rex");
     expect(body).not.toContain("tags=fast%2Cloyal");
     expect(body).not.toContain("tags=fast,loyal");
+    expect(body).not.toContain("tags%5B%5D");
   });
 
   // #2 — an optional field that is absent (or null) is omitted from the
@@ -1162,9 +1211,9 @@ describe("PetApi form-urlencoded body serialization", () => {
       nickname: "good boy",
       reminder: new Date("2024-01-01T13:45:30+02:00"),
     });
-    expect(getCapture().body).toContain(
-      "reminder=2024-01-01T11%3A45%3A30.000%2B00%3A00",
-    );
+    const { body } = getCapture();
+    expect(body).toContain("reminder=2024-01-01T11%3A45%3A30.000%2B00%3A00");
+    expect(body).not.toContain("%20");
   });
   // #3 — spaces in a form-body value are encoded as '+', not %20, the
   // canonical application/x-www-form-urlencoded encoding.
@@ -1301,9 +1350,9 @@ describe("PetApi multipart model-part serialization", () => {
       .split(/--[^\r\n]+\r\n/)
       .find((part) => part.includes('name="metadata"'));
     expect(metadataPart).toBeDefined();
-    const jsonText = (metadataPart as string)
-      .split("\r\n\r\n")[1]
-      .replace(/\r\n[\s\S]*$/, "");
+    const [partHeaders, partBody] = (metadataPart as string).split("\r\n\r\n");
+    expect(partHeaders).toContain("Content-Type: application/json");
+    const jsonText = (partBody as string).replace(/\r\n[\s\S]*$/, "");
     const modelPart = JSON.parse(jsonText) as Record<string, unknown>;
 
     // Wire keys, not snake_case.
@@ -1637,12 +1686,19 @@ describe("PetApi doc comments", () => {
       expect(source).toMatch(
         new RegExp(`${name}\\([^]*?\\):\\s*Promise<ByteStream>`),
       );
+      expect(source).toMatch(
+        new RegExp(
+          `${name}WithHttpInfo\\([^]*?\\):\\s*Promise<ApiResult<ByteStream>>`,
+        ),
+      );
     }
     expect(source).not.toMatch(/Promise<(File|Blob)>/);
   });
 
   test("a required path parameter is marked as required in the operation's documentation", () => {
-    expect(source).toContain(String.raw`* @param petId  (required)`);
+    expect(source).toContain(
+      "* @param asOf Summary date, sent as a matrix-style path segment (required)",
+    );
   });
 
   test("an operation takes no base URL argument of its own", () => {
@@ -1743,6 +1799,11 @@ describe("PetApi doc comments", () => {
       "utf8",
     );
     expect(options).toMatch(/@deprecated[\s\S]*?readonly status\b/);
+    const tag = fs.readFileSync(
+      path.join(process.cwd(), "src/models/tag.ts"),
+      "utf8",
+    );
+    expect(tag).toContain("@deprecated");
   });
 
   test("the deprecation marker carries the reason the replacement and the removal date", () => {
@@ -1763,7 +1824,12 @@ describe("PetApi doc comments", () => {
   });
 
   test("deprecation markers sit on every variant of a deprecated operation", () => {
-    for (const name of ["findPetsByStatus", "findPetsByStatusWithHttpInfo"]) {
+    for (const name of [
+      "findPetsByStatus",
+      "findPetsByStatusWithHttpInfo",
+      "getPetById",
+      "getPetByIdWithHttpInfo",
+    ]) {
       const start = source.lastIndexOf(
         "/**",
         source.indexOf(`  async ${name}(`),

@@ -173,7 +173,15 @@ void main() {
     test(
       'the skills guide types multipart file parameters as the body source',
       () {
-        expect(skillsGuide(), contains('BodySource'));
+        final guide = skillsGuide();
+        final start = guide.indexOf('\n## Binary / File Uploads\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final next = guide.indexOf('\n## ', start + 1);
+        final section = guide.substring(start, next < 0 ? guide.length : next);
+        expect(
+          section,
+          contains('Multipart file parameters are typed as `BodySource`'),
+        );
       },
     );
 
@@ -254,11 +262,19 @@ void main() {
           r'^description:\s*(.+)$',
           multiLine: true,
         ).firstMatch(contents);
+        final description = match!.group(1)!.trim();
         expect(
-          match!.group(1)!.trim(),
+          description,
           matches(r'^".*"$'),
           reason: 'an unquoted scalar breaks on `: `, `#` and a leading `&`',
         );
+        expect(
+          description,
+          contains(r'pets & owners, <admin> notes, \"quoted\" text'),
+          reason: 'quotes are escaped and ampersands kept as written',
+        );
+        expect(description, contains('# A line that starts with a hash mark'));
+        expect(description, isNot(contains('&amp;')));
       },
     );
 
@@ -473,7 +489,7 @@ void main() {
         );
         expect(
           io.File('$root/README.md').readAsStringSync(),
-          contains(RegExp(r'^- \*\*Contact:\*\* \S', multiLine: true)),
+          contains('- **Contact:** Petstore API support\n'),
         );
       },
     );
@@ -830,6 +846,14 @@ void main() {
           barrel,
           contains("export 'src/body_source.dart' hide multipartBody;"),
         );
+        final source = io.File(
+          '${Directory.current.path}/lib/src/body_source.dart',
+        ).readAsStringSync();
+        expect(source, contains('factory BodySource.of(List<int> bytes)'));
+        expect(
+          source,
+          contains('BodySource multipartBody(List<Object> parts)'),
+        );
       },
     );
   });
@@ -1005,8 +1029,8 @@ void main() {
     test('a model deserializes from its json form', () {
       final jsonData = '{"createdAt":"2024-01-15T10:30:00+00:00"}';
 
-      final parsed = jsonDecode(jsonData) as Map<String, dynamic>;
-      expect(parsed['createdAt'], isNotNull);
+      final metadata = deserialize<Metadata>(jsonData, Metadata.fromJson);
+      expect(metadata!.createdAt, equals(DateTime.utc(2024, 1, 15, 10, 30)));
     });
 
     test('an empty JSON object decodes to an empty model', () {
@@ -1328,6 +1352,22 @@ void main() {
 
       expect(first, equals(second));
       expect(first.hashCode, equals(second.hashCode));
+
+      final differentValue = Freeform(
+        additionalProperties: {
+          'tags': ['a', 'b'],
+          'region': 'us',
+        },
+      );
+      final differentKey = Freeform(
+        additionalProperties: {
+          'tags': ['a', 'b'],
+          'zone': 'eu',
+        },
+      );
+      expect(first, isNot(equals(differentValue)));
+      expect(first, isNot(equals(differentKey)));
+      expect(first, isNot(equals(Freeform(additionalProperties: {}))));
     });
 
     test(
@@ -1564,6 +1604,7 @@ void main() {
         '${Directory.current.path}/Makefile',
       ).readAsStringSync();
       expect(makefile, contains('\naudit:'));
+      expect(makefile, contains('\tdart pub outdated --no-dev-dependencies'));
     });
 
     test(

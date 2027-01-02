@@ -27,6 +27,7 @@ describe Petstore::Client::SecretString do
     _(secret.new('a')).must_equal secret.new('a')
     _(secret.new('a').hash).must_equal secret.new('a').hash
     _(secret.new('a')).wont_equal secret.new('b')
+    _(secret.new('a').expose).must_equal 'a'
   end
 
   it 'two secrets with the same value are equal' do

@@ -514,6 +514,7 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
 
   it 'a user agent set on transport options is kept as given and none sends no User-Agent header' do
     _(Petstore::Client::TransportOptions.builder.user_agent('acme-client/1.0').build.user_agent).must_equal 'acme-client/1.0'
+    _(Petstore::Client::TransportOptions.builder.user_agent(nil).build.user_agent).must_be_nil
   end
 
   it 'an options object reports the values it was built with and unset fields read back as absent' do
@@ -614,7 +615,7 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
   it 'a proxy user name that stands alone is masked in the printable transport options' do
     options = Petstore::Client::TransportOptions.builder.proxy('http://alice@proxy.example.com:8080').build
     _(options.inspect).wont_include 'alice'
-    _(options.inspect).must_include 'proxy.example.com'
+    _(options.inspect).must_include '***@proxy.example.com'
   end
 
   it 'the cancellation handle is unset when none is supplied' do

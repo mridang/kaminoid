@@ -105,6 +105,11 @@ describe("Metadata", () => {
       expect(pkg.author).toBe(
         "Petstore API support <support@example.com> (https://example.com/support)",
       );
+      const readme = fs.readFileSync(
+        path.resolve(__dirname, "..", "README.md"),
+        "utf-8",
+      );
+      expect(readme).toContain("\n- **Contact:** Petstore API support\n");
     });
 
     test("the version constant is the version the default user agent names", () => {
@@ -146,7 +151,8 @@ describe("Metadata", () => {
         path.resolve(__dirname, "..", "Makefile"),
         "utf-8",
       );
-      expect(makefile).toMatch(/^audit:/m);
+      expect(makefile).toContain("\naudit: install\n");
+      expect(makefile).toContain("npm audit --omit=dev");
     });
 
     test("the dependency audit section of the readme agrees with the makefile", () => {
@@ -288,12 +294,11 @@ describe("Metadata", () => {
     });
 
     test("the string form shows the fields and the additional properties map", () => {
-      const metadata = new Metadata({
-        createdAt: new Date("2024-01-15T10:30:00Z"),
-        customField: "hello",
-      });
+      const metadata = new Metadata({ customField: "hello" });
       const text = util.inspect(metadata);
-      expect(text).toContain("createdAt");
+      expect(metadata.createdAt).toBeUndefined();
+      expect(metadata.additionalProperties).toEqual({ customField: "hello" });
+      expect(text).toContain("Metadata");
       expect(text).toContain("customField: 'hello'");
     });
 
@@ -778,6 +783,10 @@ describe("Metadata shared statements", () => {
         "additionalProperties",
       )?.set,
     ).toBeUndefined();
+    const built = new Metadata({ a: "1", b: "2" });
+    expect(built.additionalProperties).toEqual({ a: "1", b: "2" });
+    expect(Reflect.set(built, "additionalProperties", { c: "3" })).toBe(false);
+    expect(built.additionalProperties).toEqual({ a: "1", b: "2" });
   });
 
   test("additional properties are added bulk added removed and replaced in a new model", () => {
@@ -908,6 +917,9 @@ describe("Metadata shared manifest and decoding checks", () => {
     );
     const metadata = ObjectSerializer.deserialize(json, Metadata);
     expect(metadata).toBeInstanceOf(Metadata);
+    expect((metadata as Metadata).createdAt).toEqual(
+      new Date("2024-01-01T00:00:00Z"),
+    );
     expect((metadata as Metadata).additionalProperties).toEqual({
       customField: "hello",
     });

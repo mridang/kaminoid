@@ -758,10 +758,12 @@ import Testing
   @Test(
     "an empty or blank next URL in the body ends the list after one request", arguments: ["", "  "])
   func testAnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(next: String) async throws {
+    let asked = LockedValue(0)
     let pages: Paginator<String, Void> = Paginator<String, Void>.ofNextUrl(
       baseURL: "http://localhost/items", requestPath: "/items",
       fetch: { (url: String?) async throws -> ApiResult<[String]> in
-        ApiResult(statusCode: 200, data: [url ?? "first"], rawBody: "", headers: [:])
+        asked.update { $0 += 1 }
+        return ApiResult(statusCode: 200, data: [url ?? "first"], rawBody: "", headers: [:])
       },
       items: { $0 }, next: { (_: [String]) -> String? in next })
     var items: [String] = []
@@ -769,6 +771,7 @@ import Testing
       items.append(item)
     }
     #expect(items == ["first"])
+    #expect(asked.get() == 1, "an empty next URL must end the list after one request")
   }
 
   @Test("white space around a next link is trimmed, line breaks included")
@@ -903,6 +906,8 @@ import Testing
       links.requests.map { "\($0.method) \($0.target)".hasPrefix("GET /saved/feed?") } == [
         true, false,
       ])
+    #expect(
+      links.requests.last?.target.hasPrefix("/pet/next?") == true, "the next link is followed")
 
     /* The credential follows the URL of each page: a next page at home has it again. */
     let elsewhere = try pagedServer(ownOrigin: true) { _, _ in

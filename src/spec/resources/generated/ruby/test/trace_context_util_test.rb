@@ -173,7 +173,11 @@ describe Petstore::Client::TraceContextUtil, 'caller-registered propagator' do
         end
         injectors = Array.new(2) do
           Thread.new do
-            200.times { Petstore::Client::TraceContextUtil.inject_trace_context({}) }
+            200.times do
+              headers = { 'Authorization' => 'Bearer racing' }
+              Petstore::Client::TraceContextUtil.inject_trace_context(headers)
+              _(headers['Authorization']).must_equal('Bearer racing')
+            end
             :injected
           end
         end

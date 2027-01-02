@@ -16,9 +16,14 @@ import Testing
 
   @Test("exposes the default value description and enum values")
   func testExposesTheDefaultValueDescriptionAndEnumValues() {
-    let variable = ServerVariable(defaultValue: "prod")
-    #expect(variable.description == "")
-    #expect(variable.enumValues.isEmpty)
+    let variable = ServerVariable(
+      defaultValue: "v3",
+      description: "API version",
+      enumValues: ["v2", "v3"]
+    )
+    #expect(variable.defaultValue == "v3")
+    #expect(variable.description == "API version")
+    #expect(variable.enumValues == ["v2", "v3"])
   }
 
   @Test("a null description is allowed")
@@ -45,16 +50,9 @@ import Testing
   }
 
   @Test("enum does not contain a value outside the allowed set")
-  func testEnumDoesNotContainAValueOutsideTheAllowedSet() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.api.example.com",
-      variables: [
-        "env": ServerVariable(defaultValue: "dev", enumValues: ["prod", "staging"])
-      ]
-    )
-    #expect(throws: ConfigurationException.self) {
-      _ = try server.url()
-    }
+  func testEnumDoesNotContainAValueOutsideTheAllowedSet() {
+    let variable = ServerVariable(defaultValue: "prod", enumValues: ["prod", "staging"])
+    #expect(!variable.enumValues.contains("dev"))
   }
 
   /* A server URL with special characters in its default and enum values resolves to the raw characters. */

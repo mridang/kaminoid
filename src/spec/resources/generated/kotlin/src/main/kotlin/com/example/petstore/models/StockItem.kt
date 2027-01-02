@@ -13,25 +13,30 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class StockItem(
-    /**
-     * The `priority` property.
-     */
-    @SerialName("priority")
-    val priority: Priority,
-    /**
-     * The `availability` property.
-     */
-    @SerialName("availability")
-    val availability: Availability? = Availability.ON_HOLD,
-    /**
-     * Quantity grid as an array of integer arrays
-     */
-    @SerialName("matrix")
-    val matrix: List<List<Int>>? = null,
-)
+  /**
+   * The `priority` property.
+   */
+  @SerialName("priority")
+  val priority: Priority,
+  /**
+   * The `availability` property.
+   */
+  @SerialName("availability")
+  val availability: Availability? = Availability.ON_HOLD,
+  /**
+   * Quantity grid as an array of integer arrays
+   */
+  @SerialName("matrix")
+  val matrix: List<List<Int>>? = null,
+) {
+}

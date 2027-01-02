@@ -29,6 +29,10 @@ func TestTraceContextUtil_EmptyHeadersDoNotCauseException(t *testing.T) {
 
 	// Should not panic with empty headers map
 	InjectTraceContext(context.Background(), headers)
+
+	if len(headers) != 0 {
+		t.Errorf("expected the empty headers map to stay empty, got %v", headers)
+	}
 }
 
 func TestTraceContextUtil_DoesNotInjectTraceparentWithoutOTel(t *testing.T) {
@@ -89,6 +93,9 @@ func TestTraceContextUtil_AddingTraceContextPreservesAllExistingHeaders(t *testi
 
 	InjectTraceContext(context.Background(), headers)
 
+	if len(headers) != 3 {
+		t.Errorf("expected the three existing headers to be kept, got %d headers", len(headers))
+	}
 	if headers["Authorization"] != "Bearer token" {
 		t.Error("Authorization header was modified")
 	}
@@ -120,7 +127,11 @@ func TestTraceContextUtil_ReplacingTheTracePropagatorWhileOtherCallsInjectTraceC
 		go func() {
 			defer wg.Done()
 			for j := 0; j < 200; j++ {
-				InjectTraceContext(context.Background(), map[string]string{})
+				headers := map[string]string{}
+				InjectTraceContext(context.Background(), headers)
+				if len(headers) != 0 && (len(headers) != 1 || headers["traceparent"] != "x") {
+					t.Errorf("expected no headers or only the installed traceparent, got %v", headers)
+				}
 			}
 		}()
 	}
@@ -243,7 +254,7 @@ func TestTraceContextUtil_ATracePropagatorTheCallerRegistersInjectsTraceContextA
 	if headers["X-Keep"] != "1" {
 		t.Errorf("expected the existing header kept, got %v", headers)
 	}
-	if headers["traceparent"] == "" {
-		t.Errorf("expected the caller's propagator to inject traceparent, got %v", headers)
+	if want := "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"; headers["traceparent"] != want {
+		t.Errorf("expected the caller's propagator to inject traceparent %s, got %q", want, headers["traceparent"])
 	}
 }

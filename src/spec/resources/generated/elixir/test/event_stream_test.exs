@@ -622,6 +622,7 @@ defmodule PetstoreClient.EventStreamTest do
     assert failure.status_code == 200
     assert failure.response_body == ~s({"why":"bad"})
     assert_received {:event, "update"}
+    refute_received {:event, _}
     assert length(ids(agent)) == 1, "an error event is not reconnected"
   end
 

@@ -353,6 +353,7 @@ test('a line or event longer than the limit raises a serialization error and end
         SerializationException::class,
         'An event of the stream is too long: A line is longer than 10 bytes'
     );
+    expect(eventData($events))->toBe([]);
 });
 
 test('an SSE stream yields the id event data and retry of each event with message as default', function (): void {

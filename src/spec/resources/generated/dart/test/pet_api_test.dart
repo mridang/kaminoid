@@ -75,6 +75,7 @@ class _PerCallAuth implements Authenticator {
 class _HandWrittenPetClient implements ApiClient {
   _HandWrittenPetClient(this.sent);
   final Map<String, String> sent;
+  Object? lastBody;
   @override
   Future<ApiHttpResponse> sendRequest(
     String method,
@@ -87,6 +88,7 @@ class _HandWrittenPetClient implements ApiClient {
     CancellationToken? cancellationToken,
   }) async {
     sent.addAll(headers);
+    lastBody = body;
     return ApiHttpResponse(
       statusCode: 200,
       body: '{"name":"rex","photoUrls":[]}',
@@ -315,14 +317,11 @@ void main() {
             .defaultHeader('X-Config', 'c')
             .defaultHeader('X-Kept', 'k')
             .build();
-        final pet =
-            await PetApi(
-              apiClient: _HandWrittenPetClient(sent),
-              config: config,
-            ).addPet(
-              Pet(name: 'Tom', photoUrls: <String>{}),
-              AddPetOptions(omitHeaders: ['x-config']),
-            );
+        final transport = _HandWrittenPetClient(sent);
+        final pet = await PetApi(apiClient: transport, config: config).addPet(
+          Pet(name: 'Tom', photoUrls: <String>{}),
+          AddPetOptions(omitHeaders: ['x-config']),
+        );
         expect(pet.name, equals('rex'));
         expect(
           sent.keys.map((k) => k.toLowerCase()),
@@ -333,6 +332,7 @@ void main() {
           sent.keys.map((k) => k.toLowerCase()),
           isNot(contains('content-encoding')),
         );
+        expect(transport.lastBody, isA<List<int>>());
       },
     );
 
@@ -566,6 +566,7 @@ void main() {
 
         final result = await api.getPetByIdWithHttpInfo(1, null, null);
         expect(result.statusCode, equals(200));
+        expect(result.data, isNotNull);
         expect(result.rawBody, isNotEmpty);
         expect(result.headers, isNotNull);
       },
@@ -665,6 +666,7 @@ void main() {
 
         final result = await api.getPetPassportWithHttpInfo(1, null);
         expect(result.statusCode, equals(200));
+        expect(result.data, isNotNull);
       },
     );
 
@@ -1418,29 +1420,25 @@ void main() {
     test(
       'an operation with several servers sends its request to the server chosen for it',
       () async {
-        var received = false;
-        final serverUrl = await mount((request) {
-          received = true;
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"x","photoUrls":[]}')
-            ..close();
-        });
+        final recording = _RequestUrlRecordingClient();
 
         final config = ConfigurationBuilder()
             .baseUrl('http://api.invalid')
             .defaultHeader('Authorization', 'Bearer test-token')
             .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
+        final api = PetApi(apiClient: recording, config: config);
 
         await api.getStagingPetInfo(
           1,
-          _LocalStagingPetInfoServer(serverUrl),
+          _LocalStagingPetInfoServer('https://sandbox.example.com/api/v3'),
           null,
         );
 
-        expect(received, isTrue);
+        expect(recording.requestedUrls, hasLength(1));
+        expect(
+          recording.requestedUrls.single,
+          startsWith('https://sandbox.example.com/api/v3/'),
+        );
       },
     );
 
@@ -2578,17 +2576,24 @@ void main() {
             name,
             GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
           ),
-          throwsA(isA<ArgumentError>()),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              "Path parameter 'name' must not be '.' or '..'",
+            ),
+          ),
           reason: name,
         );
       }
     });
 
     test('an empty required path parameter is refused', () async {
+      final client = _RequestUrlRecordingClient();
       final config = ConfigurationBuilder()
           .baseUrl('http://api.invalid')
           .build();
-      final api = PetApi(apiClient: DefaultApiClient(), config: config);
+      final api = PetApi(apiClient: client, config: config);
 
       await expectLater(
         api.getPetByName(
@@ -2603,6 +2608,7 @@ void main() {
           ),
         ),
       );
+      expect(client.requestedUrls, isEmpty);
     });
 
     test('get pet by name keeps a name that only contains dots', () async {
@@ -2704,9 +2710,16 @@ void main() {
     test(
       'get pet summary refuses an empty required cookie before sending',
       () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('http://api.invalid')
-            .build();
+        var requests = 0;
+        final serverUrl = await mount((request) {
+          requests++;
+          request.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"id":1,"name":"sample"}')
+            ..close();
+        });
+        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
         final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
         await expectLater(
@@ -2723,6 +2736,7 @@ void main() {
             ),
           ),
         );
+        expect(requests, equals(0));
       },
     );
 
@@ -2961,6 +2975,14 @@ void main() {
       'deprecation markers sit on every variant of a deprecated operation',
       () {
         expect(
+          source,
+          contains(
+            "  @Deprecated('This operation is deprecated.')\n"
+            '  @override\n'
+            '  Future<ApiResult<Pet>> getPetByIdWithHttpInfo(',
+          ),
+        );
+        expect(
           markers,
           contains(
             "$message')\n"
@@ -3010,6 +3032,12 @@ void main() {
     test(
       'deprecated operations parameters and models carry the deprecation marker',
       () {
+        expect(
+          markers,
+          contains(
+            "$message')\n  @override\n  Future<List<Pet>> findPetsByStatus(",
+          ),
+        );
         final tag = io.File(
           '${Directory.current.path}/lib/src/models/tag.dart',
         ).readAsStringSync();
@@ -3127,6 +3155,13 @@ void main() {
           '  Future<String> getPetSummary(',
         ),
       );
+      for (final file in ['add_pet_options.dart', 'delete_pet_options.dart']) {
+        final options = io.File(
+          '${Directory.current.path}/lib/src/api/options/$file',
+        ).readAsStringSync();
+        expect(options, isNot(contains('Authenticator')), reason: file);
+        expect(RegExp(r'\bauth\b').hasMatch(options), isFalse, reason: file);
+      }
     });
 
     /* Spec prose reaches the doc comment as written: no HTML entity and no
@@ -3458,7 +3493,7 @@ void main() {
 
     test(
       'the multi server operation offers a fixed and a templated server',
-      () {
+      () async {
         expect(
           GetMultiServerPetInfoServerPrimary().getUrl(),
           equals('https://primary.example.com/v1'),
@@ -3468,6 +3503,31 @@ void main() {
             GetMultiServerPetInfoServerRegionalRegion.EU,
           ).getUrl(),
           equals('https://eu.example.com/v1'),
+        );
+
+        final client = _RequestUrlRecordingClient();
+        final api = PetApi(
+          apiClient: client,
+          config: ConfigurationBuilder().baseUrl('http://api.invalid').build(),
+        );
+        await api.getMultiServerPetInfo(
+          1,
+          GetMultiServerPetInfoServerPrimary(),
+          null,
+        );
+        await api.getMultiServerPetInfo(
+          2,
+          GetMultiServerPetInfoServerRegional(
+            GetMultiServerPetInfoServerRegionalRegion.EU,
+          ),
+          null,
+        );
+        expect(
+          client.requestedUrls,
+          equals([
+            'https://primary.example.com/v1/pet/1/multi',
+            'https://eu.example.com/v1/pet/2/multi',
+          ]),
         );
       },
     );

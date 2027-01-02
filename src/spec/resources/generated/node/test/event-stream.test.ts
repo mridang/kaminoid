@@ -15,6 +15,7 @@ import {
   LineReader,
   SseParser,
   reconnectWaitMillis,
+  withEventText,
 } from "../src/event-stream.js";
 import type { RawEvent } from "../src/event-stream.js";
 import { JsonLinesStream } from "../src/json-lines-stream.js";
@@ -531,6 +532,12 @@ describe("the server-sent events parser and stream", () => {
     await reader.cancel();
     expect(await parser.next()).toBeNull();
     expect(await new LineReader(reader, 1024).readLine()).toBeNull();
+
+    const script = new Script("data: a\n\ndata: b\n\n");
+    const stream = await sse(script, fast);
+    await stream.close();
+    expect(await dataOf(stream)).toEqual([]);
+    expect(script.lastIds).toHaveLength(1);
   });
 
   test("an SSE event with an empty data buffer is not delivered but its id is kept", async () => {
@@ -826,18 +833,18 @@ describe("the server-sent events parser and stream", () => {
   });
 
   test("the text form of an event shows its name and id and never its data", async () => {
-    const stream = await sse(
-      new Script("id: 7\nevent: tick\nretry: 250\ndata: secret-payload\n\n"),
-      fast,
-    );
-    const event = (await stream.next()).value!;
-    await stream.close();
+    const event = withEventText({
+      id: "7",
+      event: "tick",
+      data: "secret-payload",
+      retry: 250,
+      raw: "secret-payload",
+    });
 
-    for (const text of [String(event), inspect(event)]) {
-      expect(text).toContain("tick");
-      expect(text).toContain("7");
-      expect(text).not.toContain("secret-payload");
-    }
+    expect(String(event)).toBe("ServerSentEvent{event=tick, id=7}");
+    expect(inspect(event)).toBe("ServerSentEvent{event=tick, id=7}");
+    expect(String(event)).not.toContain("secret-payload");
+    expect(inspect(event)).not.toContain("secret-payload");
   });
 
   test("the text form of a stream counts the items it has delivered", async () => {

@@ -80,6 +80,7 @@ class TestIsJsonMime:
             header_selector.is_json_mime("APPLICATION/vnd.API+JSON; charset=utf-8")
             is True
         )
+        assert header_selector.is_json_mime("Text/Plain ; charset=utf-8") is False
 
 
 class TestSelectAcceptHeader:
@@ -92,6 +93,8 @@ class TestSelectAcceptHeader:
     def test_does_not_set_accept_header_for_null_accepts(
         self, header_selector: Any
     ) -> None:
+        headers = header_selector.select_headers(None, "application/json", False)
+        assert "Accept" not in headers
         assert header_selector._select_accept_header(None) == ""
 
     def test_returns_empty_string_for_empty_accept_array(
@@ -124,11 +127,12 @@ class TestSelectAcceptHeader:
     def test_does_not_reorder_or_prioritize_json_types(
         self, header_selector: Any
     ) -> None:
-        result = header_selector._select_accept_header(
-            ["text/html", "application/json"]
+        headers = header_selector.select_headers(
+            ["text/html", "application/json"], "application/json", False
         )
         # No JSON-first reordering, no quality weights.
-        assert result == "text/html, application/json"
+        assert headers["Accept"] == "text/html, application/json"
+        assert "q=" not in headers["Accept"]
 
     def test_filters_out_empty_entries(self, header_selector: Any) -> None:
         result = header_selector._select_accept_header(["", "application/json", None])

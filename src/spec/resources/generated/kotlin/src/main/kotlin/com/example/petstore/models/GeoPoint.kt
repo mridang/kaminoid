@@ -13,101 +13,90 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 @Serializable(with = GeoPoint.Serializer::class)
 data class GeoPoint(
-    /**
-     * The `item0` property.
-     */
-    @SerialName("item0")
-    @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
-    val item0: Double,
-    /**
-     * The `item1` property.
-     */
-    @SerialName("item1")
-    @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
-    val item1: Double,
-    /**
-     * The `item2` property.
-     */
-    @SerialName("item2")
-    val item2: String,
+  /**
+   * The `item0` property.
+   */
+  @SerialName("item0")
+  @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
+  val item0: Double,
+  /**
+   * The `item1` property.
+   */
+  @SerialName("item1")
+  @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
+  val item1: Double,
+  /**
+   * The `item2` property.
+   */
+  @SerialName("item2")
+  val item2: String,
 ) {
-    /*
-     * A prefixItems tuple is a JSON array of exactly 3 elements, read and written in
-     * index order. Each element goes through the serializer of its declared type, looked up in the
-     * Json's own module so contextual types (dates, UUIDs, URIs, decimals) resolve as they do for a
-     * property. A short or long array is a SerializationException, never a silent truncation.
-     */
-    internal object Serializer : kotlinx.serialization.KSerializer<GeoPoint> {
-        override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
-            kotlinx.serialization.descriptors.buildClassSerialDescriptor("GeoPoint") {
-                annotations = listOf(com.example.petstore.ArrayForm())
-            }
 
-        override fun serialize(
-            encoder: kotlinx.serialization.encoding.Encoder,
-            value: GeoPoint,
-        ) {
-            val jsonEncoder =
-                encoder as? kotlinx.serialization.json.JsonEncoder
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "GeoPoint can only be serialized to JSON",
-                    )
-            jsonEncoder.encodeJsonElement(
-                kotlinx.serialization.json.JsonArray(
-                    listOf(
-                        encodeItem<Double>(jsonEncoder.json, value.item0),
-                        encodeItem<Double>(jsonEncoder.json, value.item1),
-                        encodeItem<String>(jsonEncoder.json, value.item2),
-                    ),
-                ),
-            )
-        }
+  /*
+   * A prefixItems tuple is a JSON array of exactly 3 elements, read and written in
+   * index order. Each element goes through the serializer of its declared type, looked up in the
+   * Json's own module so contextual types (dates, UUIDs, URIs, decimals) resolve as they do for a
+   * property. A short or long array is a SerializationException, never a silent truncation.
+   */
+  internal object Serializer : kotlinx.serialization.KSerializer<GeoPoint> {
+    override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
+      kotlinx.serialization.descriptors.buildClassSerialDescriptor("GeoPoint") {
+        annotations = listOf(com.example.petstore.ArrayForm())
+      }
 
-        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): GeoPoint {
-            val jsonDecoder =
-                decoder as? kotlinx.serialization.json.JsonDecoder
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "GeoPoint can only be deserialized from JSON",
-                    )
-            val array =
-                jsonDecoder.decodeJsonElement() as? kotlinx.serialization.json.JsonArray
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "GeoPoint expects a JSON array of 3 elements",
-                    )
-            if (array.size != 3) {
-                throw kotlinx.serialization.SerializationException(
-                    "GeoPoint expects exactly 3 elements but received ${array.size}",
-                )
-            }
-            return GeoPoint(
-                decodeItem<Double>(jsonDecoder, array[0], 0),
-                decodeItem<Double>(jsonDecoder, array[1], 1),
-                decodeItem<String>(jsonDecoder, array[2], 2),
-            )
-        }
-
-        private inline fun <reified T> encodeItem(
-            json: kotlinx.serialization.json.Json,
-            value: T,
-        ): kotlinx.serialization.json.JsonElement = json.encodeToJsonElement(json.serializersModule.serializer(kotlin.reflect.typeOf<T>()), value)
-
-        private inline fun <reified T> decodeItem(
-            decoder: kotlinx.serialization.json.JsonDecoder,
-            element: kotlinx.serialization.json.JsonElement,
-            index: Int,
-        ): T =
-            com.example.petstore.ObjectSerializer.decodeItem(
-                decoder,
-                decoder.serializersModule.serializer(kotlin.reflect.typeOf<T>()),
-                element,
-                index,
-            ) as T
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: GeoPoint) {
+      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+        ?: throw kotlinx.serialization.SerializationException(
+          "GeoPoint can only be serialized to JSON")
+      jsonEncoder.encodeJsonElement(
+        kotlinx.serialization.json.JsonArray(
+          listOf(
+            encodeItem<Double>(jsonEncoder.json, value.item0),
+            encodeItem<Double>(jsonEncoder.json, value.item1),
+            encodeItem<String>(jsonEncoder.json, value.item2),
+          )))
     }
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): GeoPoint {
+      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
+        ?: throw kotlinx.serialization.SerializationException(
+          "GeoPoint can only be deserialized from JSON")
+      val array = jsonDecoder.decodeJsonElement() as? kotlinx.serialization.json.JsonArray
+        ?: throw kotlinx.serialization.SerializationException(
+          "GeoPoint expects a JSON array of 3 elements")
+      if (array.size != 3) {
+        throw kotlinx.serialization.SerializationException(
+          "GeoPoint expects exactly 3 elements but received ${array.size}")
+      }
+      return GeoPoint(
+        decodeItem<Double>(jsonDecoder, array[0], 0),
+        decodeItem<Double>(jsonDecoder, array[1], 1),
+        decodeItem<String>(jsonDecoder, array[2], 2),
+      )
+    }
+
+    private inline fun <reified T> encodeItem(
+      json: kotlinx.serialization.json.Json,
+      value: T,
+    ): kotlinx.serialization.json.JsonElement =
+      json.encodeToJsonElement(json.serializersModule.serializer(kotlin.reflect.typeOf<T>()), value)
+
+    private inline fun <reified T> decodeItem(
+      decoder: kotlinx.serialization.json.JsonDecoder,
+      element: kotlinx.serialization.json.JsonElement,
+      index: Int,
+    ): T =
+      com.example.petstore.ObjectSerializer.decodeItem(
+        decoder, decoder.serializersModule.serializer(kotlin.reflect.typeOf<T>()), element, index) as T
+  }
 }

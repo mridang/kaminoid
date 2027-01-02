@@ -258,6 +258,9 @@ import Testing
     auth.setApiClient(client)
 
     #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-old")
+    #expect(client.responses.count == 1)
+    #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-old")
+    #expect(client.responses.count == 1)
     auth.invalidateAccessToken()
     #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-new")
     #expect(client.responses.isEmpty)
@@ -458,7 +461,7 @@ import Testing
   /* The client-credentials securityScheme's wrapper carries the declared
    * token URL and scopes and masks the client secret. */
   @Test("the scheme wrapper sends the declared scopes to the declared token url")
-  func testTheSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl() throws {
+  func testTheSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl() async throws {
     let auth = try MachineAuthClientCredentialsAuthenticator(
       host: "https://api.example.com", clientId: "cid", clientSecret: "csecret")
     #expect(
@@ -471,6 +474,18 @@ import Testing
       String(describing: named)
         == "MachineAuthClientCredentialsAuthenticator(host: https://api.example.com, clientID: my-client-id, clientSecret: ***, tokenURL: https://auth.example.com/oauth/token, scopes: [\"pets:read\", \"pets:write\"], clientAuthMethod: \(ClientAuthMethod.body))"
     )
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"wrapped\",\"expires_in\":3600}"))
+    let wrapper = try MachineAuthClientCredentialsAuthenticator(
+      host: "https://api.example.com", clientId: "cid", clientSecret: "csecret")
+    wrapper.setApiClient(client)
+    #expect(try await wrapper.authHeaders()["Authorization"] == "Bearer wrapped")
+    #expect(client.lastMethod == "POST")
+    #expect(client.lastURL == "https://auth.example.com/oauth/token")
+    let sent = String(decoding: client.lastBody ?? Data(), as: UTF8.self).split(separator: "&")
+    #expect(sent.contains("scope=pets%3Aread+pets%3Awrite"))
+    #expect(client.responses.isEmpty)
   }
 
   @Test("a client credentials wrapper reads both credentials from its own environment variables")

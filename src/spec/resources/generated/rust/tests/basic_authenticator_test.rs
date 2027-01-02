@@ -168,6 +168,11 @@ fn a_basic_authenticator_masks_the_password_in_its_debug_output() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     for text in [format!("{:?}", auth), format!("{:#?}", auth)] {
         assert!(!text.contains("s3cret"), "{}", text);
+        assert!(
+            text.contains(r#"password: "***""#),
+            "the masked placeholder must be shown: {}",
+            text
+        );
     }
 }
 
@@ -184,6 +189,8 @@ async fn generated_scheme_wrapper_emits_a_basic_header_and_masks_the_password() 
             Some("Basic YWxpY2U6czNjcmV0")
         );
     }
+    assert!(!format!("{:?}", admin).contains("s3cret"));
+    assert!(!format!("{:?}", store).contains("s3cret"));
     assert!(matches!(
         AdminBasicAuthenticator::new(host, Some("ali:ce"), Some("s3cret")),
         Err(ConfigurationException::InvalidArgument(_))
@@ -381,12 +388,12 @@ fn a_challenge_without_qop_is_answered_in_the_rfc_2069_form() {
         plain
     );
     let named = digest_answer(&format!(
-        "digest realm=\"http-auth@example.org\", nonce=\"{}\", algorithm=md5, opaque=\"{}\"",
+        "digest realm=\"http-auth@example.org\", nonce=\"{}\", opaque=\"{}\"",
         DIGEST_NONCE, DIGEST_OPAQUE
     ));
     assert_eq!(
         format!(
-            "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"{}\", uri=\"/dir/index.html\", algorithm=md5, response=\"7b2cc3b30e75b4777ea31027084363fd\", opaque=\"{}\"",
+            "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"{}\", uri=\"/dir/index.html\", response=\"7b2cc3b30e75b4777ea31027084363fd\", opaque=\"{}\"",
             DIGEST_NONCE, DIGEST_OPAQUE
         ),
         named

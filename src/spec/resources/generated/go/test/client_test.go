@@ -1040,7 +1040,9 @@ func TestClient_ARequestWhoseDeadlineHasAlreadyPassedRaisesATimeoutErrorAndSends
 // A call whose context is already cancelled before it starts is rejected with a cancellation error, not a timeout error.
 func TestClient_ACallWhoseSignalIsAlreadyAbortedIsRejectedWithAnAbortErrorNotATimeout(t *testing.T) {
 	t.Parallel()
+	var hits atomic.Int32
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
 		w.WriteHeader(200)
 	}))
 	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
@@ -1055,6 +1057,9 @@ func TestClient_ACallWhoseSignalIsAlreadyAbortedIsRejectedWithAnAbortErrorNotATi
 	var timeoutErr *apierrors.NetworkTimeoutException
 	if !errors.Is(err, context.Canceled) || errors.As(err, &timeoutErr) {
 		t.Errorf("expected a cancellation error, got %T: %v", err, err)
+	}
+	if got := hits.Load(); got != 0 {
+		t.Errorf("expected no request to be sent, got %d", got)
 	}
 }
 

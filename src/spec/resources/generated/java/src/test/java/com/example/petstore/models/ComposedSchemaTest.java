@@ -253,6 +253,13 @@ class ComposedSchemaTest {
         assertThrows(
             SerializationException.class, () -> serializer.deserialize(json, PET_FOOD_TYPE));
       }
+      // A variant without a discriminator is validated too, not matched by its keys alone.
+      assertThrows(
+          SerializationException.class,
+          () ->
+              serializer.deserialize(
+                  "{\"procedureName\":\"Spay\",\"durationMinutes\":\"forty-five\"}",
+                  PET_TREATMENT_TYPE));
     }
 
     @Test
@@ -305,6 +312,13 @@ class ComposedSchemaTest {
       assertThat(result).isInstanceOf(Car.class);
       assertThat(result.plate).isEqualTo("AB-12");
       assertThat(((Car) result).doorCount).isEqualTo(4);
+
+      Vehicle truck =
+          Objects.requireNonNull(
+              serializer.deserialize(
+                  "{\"vehicleType\":\"truck\",\"plate\":\"T-1\"}", VEHICLE_TYPE));
+      assertThat(truck).isInstanceOf(Truck.class);
+      assertThat(truck.plate).isEqualTo("T-1");
     }
 
     @Test
@@ -404,7 +418,8 @@ class ComposedSchemaTest {
       // rejected (FAIL_ON_INVALID_SUBTYPE), matching the other 11 SDKs.
       String json = "{\"foodType\":\"raw\",\"calories\":300}";
       assertThatThrownBy(() -> serializer.deserialize(json, PET_FOOD_TYPE))
-          .isExactlyInstanceOf(SerializationException.class);
+          .isExactlyInstanceOf(SerializationException.class)
+          .hasMessageContaining("Unknown discriminator value 'raw' for PetFood");
     }
 
     @Test
@@ -463,17 +478,34 @@ class ComposedSchemaTest {
     @DisplayName(
         "a missing or unknown discriminator value is refused with an error naming the model")
     void missingOrUnknownDiscriminatorValueIsRefusedWithAnErrorNamingTheModel() {
-      java.util.Set<String> messages = new java.util.HashSet<>();
-      for (String json :
-          new String[] {"{\"weightKg\":2.5}", "{\"foodType\":\"raw\",\"weightKg\":2.5}"}) {
-        SerializationException thrown =
-            assertThrowsExactly(
-                SerializationException.class, () -> serializer.deserialize(json, PET_FOOD_TYPE));
-        String message = java.util.Objects.requireNonNull(thrown.getCause()).getMessage();
-        assertTrue(message.contains("PetFood"), message);
-        messages.add(message);
-      }
-      assertEquals(2, messages.size(), "each failure has a message of its own");
+      assertThatThrownBy(() -> serializer.deserialize("{\"weightKg\":2.5}", PET_FOOD_TYPE))
+          .isExactlyInstanceOf(SerializationException.class)
+          .satisfies(
+              thrown -> {
+                Throwable root = thrown;
+                while (root.getCause() != null) {
+                  root = root.getCause();
+                }
+                assertThat(
+                        ((com.fasterxml.jackson.core.JsonProcessingException) root)
+                            .getOriginalMessage())
+                    .isEqualTo("Missing discriminator property 'foodType' in PetFood");
+              });
+      assertThatThrownBy(
+              () ->
+                  serializer.deserialize("{\"foodType\":\"raw\",\"weightKg\":2.5}", PET_FOOD_TYPE))
+          .isExactlyInstanceOf(SerializationException.class)
+          .satisfies(
+              thrown -> {
+                Throwable root = thrown;
+                while (root.getCause() != null) {
+                  root = root.getCause();
+                }
+                assertThat(
+                        ((com.fasterxml.jackson.core.JsonProcessingException) root)
+                            .getOriginalMessage())
+                    .isEqualTo("Unknown discriminator value 'raw' for PetFood");
+              });
     }
 
     @Test
@@ -562,10 +594,12 @@ class ComposedSchemaTest {
     @DisplayName(
         "a one Of wrapper built from a variant holds it and serializes it with its discriminator")
     void oneOfWrapperBuiltFromAVariantHoldsItAndSerializesItWithItsDiscriminator() {
-      Object food = new DryFood(2.5);
+      PetFood food = new DryFood(2.5);
 
       assertThat(food).isInstanceOf(DryFood.class);
-      assertThat(serializer.serialize(food)).contains("\"foodType\":\"dry\"");
+      assertThat(((DryFood) food).weightKg).isEqualTo(2.5);
+      String json = serializer.serialize(food);
+      assertThat(json).contains("\"foodType\":\"dry\"").contains("\"weightKg\":2.5");
     }
 
     @Test
@@ -958,12 +992,19 @@ class ComposedSchemaTest {
     @DisplayName(
         "a one Of without a discriminator decodes each JSON shape to the variant that describes it")
     void oneOfWithoutADiscriminatorDecodesEachJsonShapeToTheVariantThatDescribesIt() {
-      SetPetAvatarThumbnailRequest list =
-          Objects.requireNonNull(serializer.deserialize("[]", ONE_OF_NO_DISCRIMINATOR_TYPE));
-      assertThat(list.getActualInstance()).isInstanceOf(List.class);
-      SetPetAvatarThumbnailRequest bytes =
-          Objects.requireNonNull(serializer.deserialize("\"AQID\"", ONE_OF_NO_DISCRIMINATOR_TYPE));
-      assertThat(bytes.getActualInstance()).isInstanceOf(byte[].class);
+      byte[] hi = "hi".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+      SetPetAvatarThumbnailRequest single =
+          Objects.requireNonNull(serializer.deserialize("\"aGk=\"", ONE_OF_NO_DISCRIMINATOR_TYPE));
+      assertThat(single.getActualInstance()).isInstanceOf(byte[].class);
+      assertThat((byte[]) single.getActualInstance()).isEqualTo(hi);
+      SetPetAvatarThumbnailRequest many =
+          Objects.requireNonNull(
+              serializer.deserialize("[\"aGk=\", \"aGk=\"]", ONE_OF_NO_DISCRIMINATOR_TYPE));
+      assertThat(many.getActualInstance()).isInstanceOf(List.class);
+      List<?> items = (List<?>) many.getActualInstance();
+      assertThat(items).hasSize(2);
+      assertThat((byte[]) items.get(0)).isEqualTo(hi);
+      assertThat((byte[]) items.get(1)).isEqualTo(hi);
     }
 
     @Test
@@ -1089,6 +1130,9 @@ class ComposedSchemaTest {
 
     assertTrue(req.getActualInstance() instanceof byte[]);
     assertEquals("\"aGk=\"", serializer.serialize(req));
+    assertThrows(
+        SerializationException.class,
+        () -> serializer.deserialize("42", ONE_OF_NO_DISCRIMINATOR_TYPE));
   }
 
   @Test
@@ -1125,13 +1169,10 @@ class ComposedSchemaTest {
     @Test
     @DisplayName("the accessor of a value type variant not held is empty rather than zero")
     void theAccessorOfAValueTypeVariantNotHeldIsEmptyRatherThanZero() {
-      com.example.petstore.models.Medication aspirin =
-          Objects.requireNonNull(
-              serializer.deserialize(
-                  "{\"drugName\":\"aspirin\"}", com.example.petstore.models.Medication.class));
-      com.example.petstore.models.PetTreatment treatment =
-          com.example.petstore.models.PetTreatment.ofMedication(aspirin);
-      assertThat(treatment.asSurgery()).isEmpty();
+      com.example.petstore.models.ReadingLevel held =
+          com.example.petstore.models.ReadingLevel.ofLong(45L);
+      assertThat(held.asLong()).contains(45L);
+      assertThat(held.asString()).isEmpty();
     }
 
     @Test
@@ -1187,6 +1228,10 @@ class ComposedSchemaTest {
       assertThat(treatment.isMedication()).isTrue();
       assertThat(treatment.isSurgery()).isTrue();
       assertThat(treatment.getMatchedInstances()).hasSize(2);
+      assertThat(treatment.asMedication()).isPresent();
+      assertThat(treatment.asMedication().get().drugName).isEqualTo("x");
+      assertThat(treatment.asSurgery()).isPresent();
+      assertThat(treatment.asSurgery().get().procedureName).isEqualTo("y");
     }
 
     @Test

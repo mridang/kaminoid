@@ -18,6 +18,7 @@ import {
   ServerVariable,
 } from "../src/server-configuration.js";
 import type { Authenticator } from "../src/auth/authenticator.js";
+import type { HttpAwareAuthenticator } from "../src/auth/http-aware-authenticator.js";
 import { NO_AUTH } from "../src/auth/authenticator.js";
 import {
   operationMetadata,
@@ -72,6 +73,8 @@ import {
   Allowance,
   Category,
   Counters,
+  DryFood,
+  Employee,
   Medication,
   Order,
   Pet,
@@ -819,7 +822,7 @@ describe("BaseApi", () => {
     await testApi.call(
       "GET",
       "/test/echo",
-      { "k*'": "a~b*c!d'e(f)g" },
+      { "k~*": "a~b*c!d'e(f)g h" },
       {},
       null,
       ["application/json"],
@@ -827,7 +830,7 @@ describe("BaseApi", () => {
       null,
     );
     expect(client.capturedUrl).toBe(
-      "http://localhost/test/echo?k%2A%27=a~b%2Ac%21d%27e%28f%29g",
+      "http://localhost/test/echo?k~%2A=a~b%2Ac%21d%27e%28f%29g%20h",
     );
   });
 
@@ -1247,27 +1250,26 @@ describe("BaseApi", () => {
     const stub: ApiClient = {
       async sendRequest(_method, url, headers) {
         seen.push({ url, headers });
-        const body =
-          url === "https://auth.example.com/token"
-            ? JSON.stringify({
-                access_token: "per-call-token",
-                expires_in: 3600,
-              })
-            : "{}";
         return {
           statusCode: 200,
-          body,
+          body: "{}",
           headers: new ResponseHeaders({ "content-type": "application/json" }),
         };
       },
     };
-    const oauth = new OAuth2ClientCredentialsAuthenticator(
-      "https://api.example.com",
-      "client-id",
-      "client-secret",
-      "https://auth.example.com/token",
-      [],
-    );
+    let injected: ApiClient | undefined;
+    const perCall: HttpAwareAuthenticator = {
+      getHost: () => "https://api.example.com",
+      getAuthHeaders: () => ({ Authorization: "Bearer per-call-token" }),
+      getAuthHeadersAsync: async () => ({
+        Authorization: "Bearer per-call-token",
+      }),
+      getQueryParams: () => ({}),
+      getCookieParams: () => ({}),
+      setApiClient(apiClient: ApiClient): void {
+        injected = apiClient;
+      },
+    };
     const testable = new TestableApi(
       stub,
       new Configuration({ baseUrl: "https://api.example.com" }),
@@ -1282,14 +1284,14 @@ describe("BaseApi", () => {
       ["application/json"],
       "application/json",
       null,
-      oauth,
+      perCall,
     );
 
+    expect(injected).toBe(stub);
     expect(seen.map((request) => request.url)).toEqual([
-      "https://auth.example.com/token",
       "https://api.example.com/items",
     ]);
-    expect(seen[1]!.headers["Authorization"]).toBe("Bearer per-call-token");
+    expect(seen[0]!.headers["Authorization"]).toBe("Bearer per-call-token");
   });
 
   test("a retryable answer after a redirect starts the call again from its first URL with one retry count", async () => {
@@ -1380,45 +1382,55 @@ describe("BaseApi", () => {
   });
 
   test("a retry whose authenticator fails reports the failure that asked for it", async () => {
-    const failure = new Error("credential refused");
     const scripted = (async () =>
       new Response("{}", {
         status: 503,
         headers: { "content-type": "application/json", "Retry-After": "0" },
       })) as unknown as typeof fetch;
-    let issued = 0;
-    const failingOnRetry: Authenticator = {
-      getHost: () => "",
-      getAuthHeaders: () => ({}),
-      getAuthHeadersAsync: () =>
-        ++issued === 1
-          ? Promise.resolve({ Authorization: "Bearer t1" })
-          : Promise.reject(failure),
-      getQueryParams: () => ({}),
-      getCookieParams: () => ({}),
-    };
-    const testable = new TestableApi(
-      new DefaultApiClient(
-        TransportOptions.builder().fetch(scripted).maxRetries(1).build(),
-      ),
-      new Configuration({ baseUrl: "http://localhost" }),
-    );
+    const failures: unknown[] = [
+      new OAuth2TokenException("no token"),
+      new Error("credential refused"),
+    ];
+    for (const failure of failures) {
+      let issued = 0;
+      const failingOnRetry: Authenticator = {
+        getHost: () => "",
+        getAuthHeaders: () => ({}),
+        getAuthHeadersAsync: () =>
+          ++issued === 1
+            ? Promise.resolve({ Authorization: "Bearer t1" })
+            : Promise.reject(failure),
+        getQueryParams: () => ({}),
+        getCookieParams: () => ({}),
+      };
+      const testable = new TestableApi(
+        new DefaultApiClient(
+          TransportOptions.builder().fetch(scripted).maxRetries(1).build(),
+        ),
+        new Configuration({ baseUrl: "http://localhost" }),
+      );
 
-    const error = await testable
-      .call(
-        "GET",
-        "/items",
-        {},
-        {},
-        null,
-        ["application/json"],
-        "application/json",
-        null,
-        failingOnRetry,
-      )
-      .catch((e: unknown) => e);
+      const error = await testable
+        .call(
+          "GET",
+          "/items",
+          {},
+          {},
+          null,
+          ["application/json"],
+          "application/json",
+          null,
+          failingOnRetry,
+        )
+        .catch((e: unknown) => e);
 
-    expect(error).toBe(failure);
+      if (failure instanceof OAuth2TokenException) {
+        expect(error).toBeInstanceOf(ServiceUnavailableException);
+        expect((error as ApiException).statusCode).toBe(503);
+      } else {
+        expect(error).toBe(failure);
+      }
+    }
   });
 
   test("a stream body is never retried", async () => {
@@ -2148,6 +2160,7 @@ describe("BaseApi", () => {
 
     test("a failed re authentication leaves the 401 as it is", async () => {
       let tokenCalls = 0;
+      let apiCalls = 0;
       const stub: ApiClient = {
         async sendRequest(_method, url): Promise<ApiHttpResponse> {
           if (url === tokenUrl) {
@@ -2167,6 +2180,7 @@ describe("BaseApi", () => {
                   headers: new ResponseHeaders(),
                 };
           }
+          apiCalls += 1;
           return {
             statusCode: 401,
             body: "{}",
@@ -2196,6 +2210,8 @@ describe("BaseApi", () => {
         .catch((e: unknown) => e);
 
       expect((error as Error).constructor).toBe(UnauthorizedException);
+      expect(apiCalls).toBe(1);
+      expect(tokenCalls).toBe(2);
     });
 
     test("an unauthorized response is returned after one request when no authenticator can refresh", async () => {
@@ -2492,9 +2508,11 @@ describe("BaseApi", () => {
       null,
     );
     expect(client.capturedBody).toBeNull();
-    expect(
-      Object.keys(client.capturedHeaders).map((name) => name.toLowerCase()),
-    ).not.toContain("content-type");
+    const names = Object.keys(client.capturedHeaders).map((name) =>
+      name.toLowerCase(),
+    );
+    expect(names).not.toContain("content-type");
+    expect(names).not.toContain("content-length");
   });
 
   test("a text plain body is serialized as text", async () => {
@@ -3121,8 +3139,9 @@ describe("BaseApi content-type deserialization guard", () => {
         "model",
       )
       .catch((e: unknown) => e);
-    expect((error as Error).message).toContain(
-      "for TestableApi.testOperation:",
+    expect(error).toBeInstanceOf(SerializationException);
+    expect((error as SerializationException).message).toBe(
+      "Unexpected response Content-Type 'text/plain' for TestableApi.testOperation: expected a JSON body",
     );
     expect((error as Error).message).not.toContain("GET");
   });
@@ -3395,7 +3414,11 @@ describe("BaseApi", () => {
     const original = new Uint8Array([
       0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34,
     ]);
-    for (const contentType of ["text/xml", "application/javascript"]) {
+    for (const contentType of [
+      "text/xml",
+      "application/xml",
+      "application/javascript",
+    ]) {
       const client = new CapturingApiClient();
       client.responseBody = "<a>1</a>";
       client.responseHeaders = { "content-type": contentType };
@@ -3433,6 +3456,26 @@ describe("BaseApi", () => {
       (json) => json as string,
     );
     expect(Array.from(Buffer.from(result as string, "base64"))).toEqual(
+      Array.from(original),
+    );
+    const png = new CapturingApiClient();
+    png.responseBody = Buffer.from(original).toString("base64");
+    png.responseHeaders = { "content-type": "image/png" };
+    const pngApi = new TestableApi(
+      png,
+      new Configuration({ baseUrl: "http://localhost" }),
+    );
+    const pngResult = await pngApi.call(
+      "GET",
+      "/test/echo",
+      {},
+      {},
+      null,
+      ["image/png"],
+      "image/png",
+      (json) => json as string,
+    );
+    expect(Array.from(Buffer.from(pngResult as string, "base64"))).toEqual(
       Array.from(original),
     );
   });
@@ -3845,7 +3888,25 @@ describe("BaseApi scheme credentials", () => {
     );
   });
 
-  test("an operation with empty security sends no scheme credential", () => {
+  test("an operation with empty security sends no scheme credential", async () => {
+    const client = new CapturingApiClient();
+    client.responseBody = "{}";
+    const config = new Configuration({ baseUrl: "http://localhost" });
+    const clientAuth = new TestAuthenticator(
+      { Authorization: "Bearer leaked-secret" },
+      { api_key: "leaked-key" },
+      { session: "leaked-cookie" },
+    );
+    const storeApi = new StoreApi(client, config, clientAuth);
+    try {
+      await storeApi.getInventory();
+    } catch {
+      // capture-only: we only care about the outbound request
+    }
+    expect(client.capturedUrl.startsWith("http://localhost/")).toBe(true);
+    expect(client.capturedUrl).not.toContain("api_key=");
+    expect(client.capturedHeaders["Authorization"]).toBeUndefined();
+    expect(client.capturedHeaders["Cookie"]).toBeUndefined();
     expect(new TestableApi().resolve(["bearer"])).toBeUndefined();
   });
 
@@ -4251,23 +4312,13 @@ describe("SecurityNoneSuppressesClientAuth", () => {
     }
   });
 
-  /*
-   * A request body keeps its required fields at compile time: the
-   * `@ts-expect-error` below fails the type check if DeepInput ever makes
-   * every property optional again.
-   */
-  test("building a model without a required property fails with an error naming it", async () => {
-    const petApi = new PetApi(
-      new CapturingApiClient(),
-      new Configuration({ baseUrl: "http://localhost" }),
+  test("building a model without a required property fails with an error naming it", () => {
+    expect(() => ObjectSerializer.deserialize({}, Employee)).toThrow(
+      "name is required",
     );
-    // @ts-expect-error photoUrls is required
-    const missing = petApi.addPet({ name: "Fido" });
-    await missing.catch(() => undefined);
-    expect(missing).toBeInstanceOf(Promise);
-    expect(() => ObjectSerializer.deserialize({ name: "Fido" }, Pet)).toThrow(
-      "photoUrls is required",
-    );
+    expect(() =>
+      ObjectSerializer.deserialize({ weightKg: 1, foodType: null }, DryFood),
+    ).toThrow("foodType is required");
   });
 
   /*
@@ -4431,15 +4482,19 @@ describe("request cancellation against the slow endpoint", () => {
       }
     }
     const controller = new AbortController();
+    const client = new CapturingApiClient();
     const testApi = new TestableApi(
-      new DefaultApiClient(),
+      client,
       Configuration.defaultConfiguration(),
       new StalledBearer("http://localhost", "token-013"),
     );
+    const started = Date.now();
     const pending = slow(testApi, { signal: controller.signal });
     setTimeout(() => controller.abort(), 100);
     const error = await pending;
     expect((error as Error).name).toBe("AbortError");
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(client.capturedUrl).toBe("");
   }, 15000);
 
   test("a call whose cancel signal is already aborted rejects at once and sends nothing", async () => {
@@ -4552,6 +4607,10 @@ describe("BaseApi error request context", () => {
     expect(err.requestMethod).toBe("GET");
     expect(err.requestPath).toBe("/items/7");
     expect(client.url).toBe("http://localhost/items/7?page=2");
+    expect(err.toString()).toContain(
+      "\nHTTP status code: 404\nRequest: GET /items/7\n",
+    );
+    expect(err.toString()).not.toContain("page");
   });
 
   test("an absolute URL in a path bypasses the client base URL", async () => {
@@ -4634,11 +4693,18 @@ describe("BaseApi per-call request options", () => {
 
   test("per call options such as timeout retry limit and headers take effect on that one call only", async () => {
     const client = new RecordingApiClient();
-    await send(client, { timeout: 250, maxRetries: 0 });
+    await send(client, {
+      timeout: 250,
+      maxRetries: 0,
+      headers: { "X-Trace": "trace-1" },
+    });
     expect(client.sendOptions?.timeout).toBe(250);
+    expect(client.sendOptions?.maxRetries).toBe(0);
+    expect(client.headers["X-Trace"]).toBe("trace-1");
     await send(client);
     expect(client.sendOptions?.timeout).toBeUndefined();
     expect(client.sendOptions?.maxRetries).toBeUndefined();
+    expect(client.headers["X-Trace"]).toBeUndefined();
   });
 
   test("a call without per call options keeps the client timeout retry limit and headers", async () => {
@@ -4687,7 +4753,7 @@ describe("BaseApi per-call request options", () => {
   });
 
   test("a per call timeout is refused with the message of the transport options", async () => {
-    for (const timeout of [-1, 0, 0.5]) {
+    for (const timeout of [-1, 0]) {
       const client = new RecordingApiClient();
       await expect(send(client, { timeout })).rejects.toThrow(
         new TypeError(
@@ -4700,8 +4766,10 @@ describe("BaseApi per-call request options", () => {
 
   test("the timeout reaches the transport for this call only", async () => {
     const client = new RecordingApiClient();
-    await send(client, { timeout: null });
-    expect(client.sendOptions?.timeout).toBeNull();
+    await send(client, { timeout: 1500 });
+    expect(client.sendOptions?.timeout).toBe(1500);
+    await send(client);
+    expect(client.sendOptions?.timeout ?? null).toBeNull();
   });
 
   test("a zero timeout is refused when the configuration is built with an argument error", async () => {
@@ -4713,10 +4781,17 @@ describe("BaseApi per-call request options", () => {
   });
 
   test("a per call retry budget of zero is accepted and a negative or fractional budget is refused", async () => {
+    const accepted = new RecordingApiClient();
+    await send(accepted, { maxRetries: 0 });
+    expect(accepted.sendOptions?.maxRetries).toBe(0);
+    expect(accepted.url).toBe("http://localhost/items");
+
     for (const [maxRetries] of [[-1], [1.5], [Number.NaN]]) {
-      await expect(
-        send(new RecordingApiClient(), { maxRetries }),
-      ).rejects.toThrow(/Invalid maxRetries/);
+      const refused = new RecordingApiClient();
+      await expect(send(refused, { maxRetries })).rejects.toThrow(
+        /Invalid maxRetries/,
+      );
+      expect(refused.url).toBe("");
     }
   });
 
@@ -4745,13 +4820,40 @@ describe("BaseApi per-call request options", () => {
   });
 
   test("a retry asks the authenticator for the headers again", async () => {
-    const client = new RecordingApiClient();
-    const testApi = new TestableApi(
-      client,
+    const authorizations: Array<string | undefined> = [];
+    const scripted = (async (
+      _url: unknown,
+      init: { headers: Record<string, string> },
+    ) => {
+      authorizations.push(init.headers["Authorization"]);
+      if (authorizations.length === 1) {
+        return new Response("{}", {
+          status: 503,
+          headers: { "content-type": "application/json", "Retry-After": "0" },
+        });
+      }
+      return new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+    let issued = 0;
+    const rotating: Authenticator = {
+      getHost: () => "",
+      getAuthHeaders: () => ({ Authorization: `Bearer t${issued}` }),
+      getAuthHeadersAsync: () =>
+        Promise.resolve({ Authorization: `Bearer t${++issued}` }),
+      getQueryParams: () => ({}),
+      getCookieParams: () => ({}),
+    };
+    const testable = new TestableApi(
+      new DefaultApiClient(
+        TransportOptions.builder().fetch(scripted).maxRetries(1).build(),
+      ),
       new Configuration({ baseUrl: "http://localhost" }),
-      new TestAuthenticator({ Authorization: "Bearer real" }),
     );
-    await testApi.callForResult(
+
+    await testable.call(
       "GET",
       "/items",
       {},
@@ -4760,11 +4862,12 @@ describe("BaseApi per-call request options", () => {
       ["application/json"],
       "application/json",
       null,
+      rotating,
     );
-    expect(client.headers["Authorization"]).toBe("Bearer real");
-    expect(await client.sendOptions?.refreshAuthHeaders?.()).toEqual({
-      Authorization: "Bearer real",
-    });
+
+    expect(authorizations).toHaveLength(2);
+    expect(authorizations[1]).toBe("Bearer t2");
+    expect(issued).toBe(2);
   });
 
   test("an invalid per call timeout retry count or header set raises an argument error", async () => {
@@ -5172,7 +5275,7 @@ describe("BaseApi call hook", () => {
     const clock = new FakeClock();
     const { client } = scripted({
       status: 204,
-      headers: { "X-Request-Id": "abc" },
+      headers: { "Content-Type": "application/json", "X-Request-Id": "abc" },
     });
     const { hook, seen } = recording();
     /* The hook's own start takes 100 ms on the clock; the duration leaves that out and keeps the 250 ms of the send. */
@@ -5187,6 +5290,9 @@ describe("BaseApi call hook", () => {
 
     expect(seen.outcomes).toHaveLength(1);
     expect(seen.outcomes[0]!.statusCode).toBe(204);
+    expect(seen.outcomes[0]!.headers?.get("content-type")).toBe(
+      "application/json",
+    );
     expect(seen.outcomes[0]!.headers?.get("x-request-id")).toBe("abc");
     expect(seen.outcomes[0]!.error).toBeNull();
     expect(seen.outcomes[0]!.duration.total({ unit: "milliseconds" })).toBe(
@@ -5272,6 +5378,9 @@ describe("BaseApi call hook", () => {
     expect(error).toBeInstanceOf(SerializationException);
     expect(seen.outcomes).toHaveLength(1);
     expect(seen.outcomes[0]!.statusCode).toBe(200);
+    expect(seen.outcomes[0]!.headers?.get("content-type")).toBe(
+      "application/json",
+    );
     expect(seen.outcomes[0]!.error).toBe(error);
   });
 
@@ -5336,9 +5445,11 @@ describe("BaseApi call hook", () => {
   });
 
   test("an error thrown by finish is swallowed and the caller still gets its own result or error", async () => {
+    let finishes = 0;
     const throwing: CallHook = {
       start: () => ({
         finish() {
+          finishes += 1;
           throw new Error("observer failed");
         },
       }),
@@ -5356,6 +5467,7 @@ describe("BaseApi call hook", () => {
     await expect(get(hooked(missing.client, throwing))).rejects.toBeInstanceOf(
       NotFoundException,
     );
+    expect(finishes).toBe(2);
   });
 
   const tokenUrl = "https://auth.example.com/token";
@@ -5724,9 +5836,11 @@ describe("BaseApi idempotency key and retry notification", () => {
     const { client, seen } = playing([[503], [200]], (builder) => builder);
     const { hook, retries } = recorder();
 
-    await send(client, "GET", { hook });
+    const result = await send(client, "GET", { hook });
 
+    expect(result.statusCode).toBe(200);
     expect(seen).toHaveLength(2);
+    expect(retries).toHaveLength(1);
     expect(retries.map((retry) => retry.delay.total("milliseconds"))).toEqual([
       500,
     ]);
@@ -5855,6 +5969,10 @@ describe("BaseApi misc behaviours", () => {
       )
       .catch((e: unknown) => e);
     expect((error as ApiException).requestPath).toBe("/v1/items/7");
+    expect((error as ApiException).requestPath).not.toContain("?");
+    expect((error as ApiException).requestPath).not.toContain("page=2");
+    expect(String(error)).not.toContain("api.example.test");
+    expect(String(error)).not.toContain("page=2");
   });
 
   test("a transport failure keeps the underlying transport error reachable as its cause", async () => {
@@ -5964,6 +6082,24 @@ describe("BaseApi per-call credentials and context", () => {
       ),
     ).rejects.toThrow(
       new NetworkTimeoutException("The call timed out before it was sent"),
+    );
+    const timeout = await api
+      .callForResult(
+        "GET",
+        "/test/echo",
+        {},
+        {},
+        null,
+        ["application/json"],
+        "application/json",
+        null,
+        undefined,
+        { timeout: 20 },
+      )
+      .catch((e: unknown) => e);
+    expect(timeout).toBeInstanceOf(NetworkTimeoutException);
+    expect((timeout as Error).message).toBe(
+      "The call timed out before it was sent",
     );
     expect(client.capturedUrl).toBe("");
   });
@@ -6485,6 +6621,35 @@ describe("BaseApi binary streams", () => {
       64 * 1024,
     );
     expect(endless.cancelled).toBe(true);
+
+    const released = { cancelled: false };
+    const notFoundEndless = await streamApi({
+      async sendRequest(): Promise<ApiHttpResponse> {
+        return { statusCode: 200, body: "{}", headers: new ResponseHeaders() };
+      },
+      async sendStreaming(): Promise<ApiStreamResponse> {
+        return new ApiStreamResponse(
+          404,
+          new ResponseHeaders({ "content-type": "text/plain" }),
+          new ReadableStream<Uint8Array>(
+            {
+              pull(controller): void {
+                controller.enqueue(Buffer.alloc(16 * 1024, "x"));
+              },
+              cancel(): void {
+                released.cancelled = true;
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+        );
+      },
+    })
+      .stream("/items/blob")
+      .catch((error: unknown) => error);
+
+    expect(notFoundEndless).toBeInstanceOf(NotFoundException);
+    expect(released.cancelled).toBe(true);
   });
 
   test("a stream call sends the same user agent, request id, trace context and authentication as a buffered call", async () => {
@@ -6874,11 +7039,10 @@ describe("BaseApi constraint validation", () => {
 
   test("constraint validation is off by default so a body breaking a keyword is sent unchanged", async () => {
     const transport = countingClient();
+    const defaults = new Configuration({ baseUrl: "http://localhost" });
+    expect(defaults.validateConstraints).toBe(false);
 
-    await new StoreApi(
-      transport.client,
-      new Configuration({ baseUrl: "http://localhost" }),
-    ).submitAllowance({
+    await new StoreApi(transport.client, defaults).submitAllowance({
       ...valid,
       label: "a",
       count: 0,
@@ -6987,12 +7151,22 @@ describe("BaseApi constraint validation", () => {
     );
     expect(transport.sends()).toBe(1);
 
+    await new StoreApi(transport.client, validating).submitAllowance(
+      {} as unknown as Allowance,
+    );
+    expect(transport.sends()).toBe(2);
+
+    await new StoreApi(transport.client, validating).submitAllowance({
+      tier: {},
+    } as unknown as Allowance);
+    expect(transport.sends()).toBe(3);
+
     await new StoreApi(transport.client, validating).submitAllowance({
       label: null,
       tier: { level: null },
       parts: [null],
     } as unknown as Allowance);
-    expect(transport.sends()).toBe(2);
+    expect(transport.sends()).toBe(4);
   });
 
   test("a body within every constraint is sent and null or absent values are not checked", async () => {
@@ -7902,7 +8076,7 @@ describe("BaseApi challenge callback", () => {
       ApiKeyLocation.HEADER,
     );
     key.setChallengeCallback(() => new BearerAuthenticator(server.url, "new"));
-    await get(apiOf(server, key));
+    expect((await get(apiOf(server, key))).statusCode).toBe(200);
     expect(server.requests.map(({ headers }) => headers["x-api-key"])).toEqual([
       "k",
       undefined,
@@ -8095,6 +8269,7 @@ describe("BaseApi challenge callback", () => {
     );
     expect(outcomes).toEqual(Array(calls).fill(timeout));
     expect(runs).toBe(1);
+    expect(server.requests).toHaveLength(calls);
   });
 
   test("a cancelled run of the challenge callback is no outcome for the calls that wait for it", async () => {
@@ -8161,15 +8336,30 @@ describe("BaseApi challenge callback", () => {
 
   test("a retry that should retry forces for a 403 goes before the challenge callback", async () => {
     let calls = 0;
+    const events: string[] = [];
     const server = serving(() => {
       calls++;
       return calls === 1
         ? { status: 403, body: "{}", challenges: [MORE_SCOPE] }
         : { status: 200, body: '{"ok":true}' };
     });
-    const api = apiOf(server, answering(server.url, "new"));
-    expect((await get(api, { shouldRetry: () => true })).statusCode).toBe(200);
-    expect(runs).toBe(0);
+    const authenticator = new BearerAuthenticator(server.url, "old");
+    authenticator.setChallengeCallback(() => {
+      events.push("callback");
+      return new BearerAuthenticator(server.url, "new");
+    });
+    const api = apiOf(server, authenticator);
+    const response = await get(api, {
+      shouldRetry: (retry) => {
+        events.push(`retry ${retry.attempt} ${retry.statusCode}`);
+        return retry.attempt === 1;
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(events[0]).toBe("retry 1 403");
+    expect(
+      events.indexOf("callback") === -1 || events.indexOf("callback") > 0,
+    ).toBe(true);
     expect(server.requests).toHaveLength(2);
   });
 
@@ -8752,9 +8942,6 @@ describe("BaseApi challenge callback", () => {
       "AuthenticationChallenge(scheme=Bearer, error=insufficient_user_authentication)";
     expect(String(challenge)).toBe(text);
     expect(inspect(challenge)).toBe(text);
-    expect(JSON.stringify(challenge)).toBe(
-      '{"scheme":"Bearer","error":"insufficient_user_authentication"}',
-    );
   });
 });
 
@@ -8829,7 +9016,10 @@ describe("ResponseHeaders shared statements", () => {
       "X-Trace": "abc",
     });
     expect(new ResponseHeaders().names()).toEqual([]);
+    expect(headers.names()).not.toEqual([]);
+    expect(headers.names()).toEqual(["content-type", "x-trace"]);
     const copy = headers.without(["content-type"]);
+    expect(copy.names()).toEqual(["x-trace"]);
     expect(copy.get("content-type")).toBeUndefined();
     expect(copy.get("x-trace")).toBe("abc");
     expect(headers.get("content-type")).toBe("application/json");

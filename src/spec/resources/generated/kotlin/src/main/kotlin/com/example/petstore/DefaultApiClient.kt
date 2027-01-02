@@ -10,34 +10,34 @@
 package com.example.petstore
 
 import com.example.petstore.errors.ApiException
-import com.example.petstore.errors.NetworkException
-import com.example.petstore.errors.NetworkTimeoutException
 import com.example.petstore.errors.OpenAPIException
-import com.example.petstore.errors.ResponseTooLargeException
-import com.example.petstore.errors.StreamException
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.plugins.timeout
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+import kotlin.time.TimeMark
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import com.example.petstore.errors.NetworkException
+import com.example.petstore.errors.NetworkTimeoutException
+import com.example.petstore.errors.ResponseTooLargeException
+import com.example.petstore.errors.StreamException
 import io.ktor.http.content.OutgoingContent
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
-import kotlin.time.TimeMark
 
 /**
  * Default implementation of [ApiClient] using Ktor.
@@ -58,6 +58,7 @@ class DefaultApiClient internal constructor(
     private val httpClient: HttpClient,
     private val transportOptions: TransportOptions,
 ) : ApiClient {
+
     internal companion object {
         /** What a read of a stream that [close] cancelled, and a new call after it, is told. */
         internal const val CANCELLED_MESSAGE = "The call was cancelled"
@@ -70,18 +71,18 @@ class DefaultApiClient internal constructor(
          * codegen time. Compared case-insensitively (entries are already
          * lowercased here).
          */
-        internal val SENSITIVE_HEADER_NAMES: Set<String> =
-            setOf(
-                "authorization",
-                "cookie",
-                "proxy-authenticate",
-                "proxy-authorization",
-                "set-cookie",
-                "www-authenticate",
-                "x-api-key",
-                "x-internal-key",
-                "x-legacy'n&key",
-            )
+        internal val SENSITIVE_HEADER_NAMES: Set<String> = setOf(
+            "authorization",
+            "cookie",
+            "proxy-authenticate",
+            "proxy-authorization",
+            "set-cookie",
+            "www-authenticate",
+
+            "x-api-key",
+            "x-internal-key",
+            "x-legacy'n&key",
+        )
 
         /**
          * Whether a header carries a credential and must not follow a cross-origin
@@ -92,9 +93,7 @@ class DefaultApiClient internal constructor(
         internal fun isSensitiveHeader(name: String): Boolean {
             val lower = name.lowercase()
             return lower in SENSITIVE_HEADER_NAMES ||
-                lower.contains("key") ||
-                lower.contains("secret") ||
-                lower.contains("token")
+                lower.contains("key") || lower.contains("secret") || lower.contains("token")
         }
     }
 
@@ -127,19 +126,13 @@ class DefaultApiClient internal constructor(
     private var closed: Boolean = false
 
     /** The requests that have been admitted and not yet finished; [close] waits for them. */
-    private val inFlight =
-        java.util.concurrent.atomic
-            .AtomicInteger(0)
+    private val inFlight = java.util.concurrent.atomic.AtomicInteger(0)
 
     /** Set once the transport has been released, so that it is released exactly once. */
-    private val released =
-        java.util.concurrent.atomic
-            .AtomicBoolean(false)
+    private val released = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** The streamed bodies that are open: [close] cancels each of them. */
-    private val openStreams =
-        java.util.concurrent.ConcurrentHashMap
-            .newKeySet<StreamBody>()
+    private val openStreams = java.util.concurrent.ConcurrentHashMap.newKeySet<StreamBody>()
 
     /** Holds the coroutines that keep a streamed response open after its call returned. */
     private val streamScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
@@ -157,14 +150,7 @@ class DefaultApiClient internal constructor(
      *
      * @param httpClient the Ktor client to use
      */
-    internal constructor(httpClient: HttpClient) : this(
-        httpClient,
-        TransportOptions
-            .builder()
-            .timeout(null)
-            .maxRetries(0)
-            .build(),
-    )
+    internal constructor(httpClient: HttpClient) : this(httpClient, TransportOptions.builder().timeout(null).maxRetries(0).build())
 
     /**
      * Create a client configured from the given [TransportOptions].
@@ -212,15 +198,19 @@ class DefaultApiClient internal constructor(
     override val idempotencyHeader: String?
         get() = idempotencyHeaderFor(emptyList())
 
-    override fun idempotencyHeaderFor(omitDefaultHeaders: List<String>): String? = transportOptions.idempotencyHeader?.takeUnless { hasHeader(defaultHeadersWithout(omitDefaultHeaders), it) }
+    override fun idempotencyHeaderFor(omitDefaultHeaders: List<String>): String? =
+        transportOptions.idempotencyHeader?.takeUnless { hasHeader(defaultHeadersWithout(omitDefaultHeaders), it) }
 
     /** [TransportOptions.attemptHeader], or null when a default header of that name is sent instead. */
-    override fun attemptHeaderFor(omitDefaultHeaders: List<String>): String? = transportOptions.attemptHeader?.takeUnless { hasHeader(defaultHeadersWithout(omitDefaultHeaders), it) }
+    override fun attemptHeaderFor(omitDefaultHeaders: List<String>): String? =
+        transportOptions.attemptHeader?.takeUnless { hasHeader(defaultHeadersWithout(omitDefaultHeaders), it) }
 
     /** [TransportOptions.compressRequests], unless a default header already names a `Content-Encoding`. */
-    override fun compressRequestsFor(omitDefaultHeaders: List<String>): Boolean = transportOptions.compressRequests && !hasHeader(defaultHeadersWithout(omitDefaultHeaders), "Content-Encoding")
+    override fun compressRequestsFor(omitDefaultHeaders: List<String>): Boolean =
+        transportOptions.compressRequests && !hasHeader(defaultHeadersWithout(omitDefaultHeaders), "Content-Encoding")
 
-    private fun defaultHeadersWithout(omitted: List<String>): Map<String, String> = withoutHeaders(transportOptions.defaultHeaders, omitted)
+    private fun defaultHeadersWithout(omitted: List<String>): Map<String, String> =
+        withoutHeaders(transportOptions.defaultHeaders, omitted)
 
     /**
      * Send an HTTP request and return the response, sending it again after a retryable failure.
@@ -296,10 +286,9 @@ class DefaultApiClient internal constructor(
         }
         var handedOver = false
         try {
-            val sent =
-                withClientCancellation {
-                    sendWithRetries(method, url, headers, body, noRedirect = false, noDefaultHeaders = false, stream = true)
-                }
+            val sent = withClientCancellation {
+                sendWithRetries(method, url, headers, body, noRedirect = false, noDefaultHeaders = false, stream = true)
+            }
             handedOver = true
             return sent.streamed!!
         } finally {
@@ -329,18 +318,14 @@ class DefaultApiClient internal constructor(
         }
     }
 
-    private suspend fun <T> runCancellable(
-        token: kotlinx.coroutines.Job,
-        block: suspend () -> T,
-    ): T =
+    private suspend fun <T> runCancellable(token: kotlinx.coroutines.Job, block: suspend () -> T): T =
         kotlinx.coroutines.coroutineScope {
             val call = coroutineContext[kotlinx.coroutines.Job]!!
-            val handle =
-                token.invokeOnCompletion {
-                    if (token.isCancelled) {
-                        call.cancel(kotlinx.coroutines.CancellationException(CANCELLED_MESSAGE))
-                    }
+            val handle = token.invokeOnCompletion {
+                if (token.isCancelled) {
+                    call.cancel(kotlinx.coroutines.CancellationException(CANCELLED_MESSAGE))
                 }
+            }
             try {
                 block()
             } finally {
@@ -488,12 +473,8 @@ class DefaultApiClient internal constructor(
     ): Map<String, String> = if (name == null) headers else withoutHeaders(headers, listOf(name)) + (name to number.toString())
 
     /** What an observer is told of the retry after attempt number [attempt], counted from 0 here and from 1 there. */
-    private fun retryInfo(
-        attempt: Int,
-        pause: Long,
-        statusCode: Int,
-        error: Throwable?,
-    ): RetryInfo = RetryInfo(attempt + 1, java.time.Duration.ofMillis(pause), statusCode, error)
+    private fun retryInfo(attempt: Int, pause: Long, statusCode: Int, error: Throwable?): RetryInfo =
+        RetryInfo(attempt + 1, java.time.Duration.ofMillis(pause), statusCode, error)
 
     /**
      * The Accept-Encoding value of a buffered call: the built-in codecs, then each registered
@@ -542,20 +523,13 @@ class DefaultApiClient internal constructor(
         if (attempt >= maxRetries) {
             return null
         }
-        val pause =
-            RetryPolicy.delayMillis(
-                attempt,
-                retryAfter,
-                if (jitter) {
-                    java.util.concurrent.ThreadLocalRandom
-                        .current()
-                        .nextDouble()
-                } else {
-                    0.0
-                },
-                clock.now(),
-                retryAfterMs,
-            )
+        val pause = RetryPolicy.delayMillis(
+            attempt,
+            retryAfter,
+            if (jitter) java.util.concurrent.ThreadLocalRandom.current().nextDouble() else 0.0,
+            clock.now(),
+            retryAfterMs,
+        )
         val remaining = budget.remainingMillis()
         return if (remaining != null && pause >= remaining) null else pause
     }
@@ -579,10 +553,7 @@ class DefaultApiClient internal constructor(
          * headers (an API Authorization or key header), so they are not handed to it (F860). A
          * refusal of redirects alone keeps them. A call leaves out the ones it names (D961). */
         if (!noDefaultHeaders) {
-            val omitted =
-                kotlin.coroutines.coroutineContext[CallSettings]
-                    ?.omitHeaders
-                    .orEmpty()
+            val omitted = kotlin.coroutines.coroutineContext[CallSettings]?.omitHeaders.orEmpty()
             headerSelector.fold(mergedHeaders, defaultHeadersWithout(omitted))
         }
         // Header names are case-insensitive: a later layer replaces the earlier one.
@@ -633,6 +604,7 @@ class DefaultApiClient internal constructor(
                 throw transportFailure(e, budget)
             }
         try {
+
             // Redirects are ALWAYS handled manually so we can strip caller-supplied
             // sensitive headers (Authorization, Cookie, Proxy-Authorization) on cross-origin
             // hops AND preserve the original verb+body per RFC 7231. When
@@ -670,10 +642,8 @@ class DefaultApiClient internal constructor(
                     // a local-file or scripting URL.
                     val redirectScheme = redirectUri.scheme
                     if (redirectScheme == null ||
-                        (
-                            !redirectScheme.equals("http", ignoreCase = true) &&
-                                !redirectScheme.equals("https", ignoreCase = true)
-                        )
+                        (!redirectScheme.equals("http", ignoreCase = true) &&
+                            !redirectScheme.equals("https", ignoreCase = true))
                     ) {
                         throw ApiException(
                             hop.response.status.value,
@@ -757,7 +727,8 @@ class DefaultApiClient internal constructor(
                                 it.equals("content-type", ignoreCase = true) ||
                                     it.equals("content-length", ignoreCase = true) ||
                                     it.equals("content-encoding", ignoreCase = true)
-                            }.toList()
+                            }
+                            .toList()
                             .forEach { redirectHeaders.remove(it) }
                     }
 
@@ -766,21 +737,20 @@ class DefaultApiClient internal constructor(
                     currentMethod = nextMethod
                     currentBody = nextBody
 
-                    hop =
-                        try {
-                            execute(stream, currentUrl, budget) {
-                                this.method = HttpMethod(currentMethod)
-                                for ((key, value) in redirectHeaders) {
-                                    if (nextBody == null && key.equals("Content-Type", ignoreCase = true)) {
-                                        continue
-                                    }
-                                    header(key, value)
+                    hop = try {
+                        execute(stream, currentUrl, budget) {
+                            this.method = HttpMethod(currentMethod)
+                            for ((key, value) in redirectHeaders) {
+                                if (nextBody == null && key.equals("Content-Type", ignoreCase = true)) {
+                                    continue
                                 }
-                                buildRequestBody(this, currentMethod, nextBody, redirectHeaders)
+                                header(key, value)
                             }
-                        } catch (e: Exception) {
-                            throw transportFailure(e, budget)
+                            buildRequestBody(this, currentMethod, nextBody, redirectHeaders)
                         }
+                    } catch (e: Exception) {
+                        throw transportFailure(e, budget)
+                    }
                     redirectsRemaining--
                 }
 
@@ -821,59 +791,54 @@ class DefaultApiClient internal constructor(
         // surfaces as the SDK's own error type rather than a raw Ktor
         // exception, matching how send-phase failures are wrapped.
         val maxResponseBytes = transportOptions.maxResponseBytes
-        val wireBytes =
-            try {
-                if (maxResponseBytes != null) {
-                    readCappedBody(method, url, hop, responseHeaders, maxResponseBytes, budget)
-                } else {
-                    val whole = hop.response.bodyAsBytes()
-                    BrokenBodies.take(hop.response)?.let { throw it }
-                    whole
-                }
-            } catch (e: Exception) {
-                throw transportFailure(e, budget)
+        val wireBytes = try {
+            if (maxResponseBytes != null) {
+                readCappedBody(method, url, hop, responseHeaders, maxResponseBytes, budget)
+            } else {
+                val whole = hop.response.bodyAsBytes()
+                BrokenBodies.take(hop.response)?.let { throw it }
+                whole
             }
+        } catch (e: Exception) {
+            throw transportFailure(e, budget)
+        }
         // Decode the Content-Encoding here, after the body has been read, so
         // a corrupt compressed body is told apart from an I/O failure: a
         // response did arrive, so it is an ApiException carrying the real
         // status, never a NetworkException.
         val contentEncoding = responseHeaders["content-encoding"] ?: ""
-        val rawBytes =
-            try {
-                decodeContentEncoding(
-                    wireBytes,
-                    contentEncoding,
-                    transportOptions.contentDecoders,
-                    maxResponseBytes ?: Long.MAX_VALUE,
-                )
-            } catch (expected: BodyTooLarge) {
-                // D138: the decoded body passed the limit, and decoding stopped there.
-                throw ResponseTooLargeException(
-                    hop.response.status.value,
-                    responseHeaders,
-                    expected.limit,
-                    method,
-                    requestPathOf(url),
-                )
-            } catch (e: CutOffBody) {
-                throw NetworkException("The $contentEncoding response body stopped inside its compressed data", e)
-            } catch (e: java.io.IOException) {
-                throw ApiException(
-                    hop.response.status.value,
-                    "Failed to decompress $contentEncoding response body: $e",
-                    responseHeaders,
-                    e,
-                )
-            }
+        val rawBytes = try {
+            decodeContentEncoding(
+                wireBytes,
+                contentEncoding,
+                transportOptions.contentDecoders,
+                maxResponseBytes ?: Long.MAX_VALUE,
+            )
+        } catch (expected: BodyTooLarge) {
+            /* D138: the decoded body passed the limit, and decoding stopped there. */
+            throw ResponseTooLargeException(
+                hop.response.status.value,
+                responseHeaders,
+                expected.limit,
+                method,
+                requestPathOf(url),
+            )
+        } catch (e: CutOffBody) {
+            throw NetworkException("The $contentEncoding response body stopped inside its compressed data", e)
+        } catch (e: java.io.IOException) {
+            throw ApiException(
+                hop.response.status.value,
+                "Failed to decompress $contentEncoding response body: $e",
+                responseHeaders,
+                e,
+            )
+        }
         val contentType = responseHeaders["content-type"] ?: ""
-        val responseBody =
-            if (isTextContentType(contentType)) {
-                rawBytes.toString(charsetFor(contentType))
-            } else {
-                java.util.Base64
-                    .getEncoder()
-                    .encodeToString(rawBytes)
-            }
+        val responseBody = if (isTextContentType(contentType)) {
+            rawBytes.toString(charsetFor(contentType))
+        } else {
+            java.util.Base64.getEncoder().encodeToString(rawBytes)
+        }
         /* D92: the returned headers describe the body the caller receives, so once the body was
          * decoded they no longer carry the Content-Encoding or the (encoded) Content-Length. */
         val decodedBody =
@@ -1067,7 +1032,7 @@ class DefaultApiClient internal constructor(
         }
     }
 
-    // A body that sends no bytes: none, an empty string or byte array, or a source of length 0.
+    /* A body that sends no bytes: none, an empty string or byte array, or a source of length 0. */
     private fun isEmptyBody(body: Any?): Boolean =
         when (body) {
             null -> true
@@ -1280,9 +1245,7 @@ class DefaultApiClient internal constructor(
         private val encoding: String?,
         private val idleMillis: Long?,
     ) : ApiStreamBody {
-        private val released =
-            java.util.concurrent.atomic
-                .AtomicBoolean(false)
+        private val released = java.util.concurrent.atomic.AtomicBoolean(false)
         private val reads = kotlinx.coroutines.sync.Mutex()
 
         @Volatile private var closed = false
@@ -1371,7 +1334,7 @@ class DefaultApiClient internal constructor(
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readDecoded(buffer) }
                     }
                 if (count < 0) {
-                    // An aborted channel can end quietly: a token cancellation is still one.
+                    /* An aborted channel can end quietly: a token cancellation is still one. */
                     if (cancelledByToken) {
                         throw kotlinx.coroutines.CancellationException(CANCELLED_MESSAGE)
                     }
@@ -1836,9 +1799,7 @@ private class GzipMembers(
         try {
             inflater.inflate(buffer, offset, length)
         } catch (e: java.util.zip.DataFormatException) {
-            throw java.util.zip
-                .ZipException(e.message ?: "Invalid gzip data")
-                .apply { initCause(e) }
+            throw java.util.zip.ZipException(e.message ?: "Invalid gzip data").apply { initCause(e) }
         }
 
     /** Reads the header of the next member; false when the body has no other one. */
@@ -2002,10 +1963,7 @@ private suspend fun <T> withClockDeadline(
  * left, the next hop is refused with [NetworkTimeoutException] without being
  * sent. A null timeout means no budget.
  */
-internal class TimeoutBudget(
-    private val clock: Clock,
-    private val timeoutMillis: Long?,
-) {
+internal class TimeoutBudget(private val clock: Clock, private val timeoutMillis: Long?) {
     private var deadline: TimeMark? = timeoutMillis?.let { clock.markNow() + it.milliseconds }
 
     /** Moves the deadline back by a [wait] that is no part of the call. */
@@ -2099,10 +2057,12 @@ internal object RetryPolicy {
     private val ASCTIME_DATE = Regex("(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) $MONTH (?<day>[ 0-9][0-9]) $TIME (?<year>[0-9]{4})")
 
     /** True for GET, HEAD, OPTIONS, TRACE, PUT, DELETE and QUERY: safe to send again after a dropped connection. */
-    fun isIdempotentMethod(method: String): Boolean = method.uppercase() in setOf("GET", "HEAD", "OPTIONS", "TRACE", "PUT", "DELETE", "QUERY")
+    fun isIdempotentMethod(method: String): Boolean =
+        method.uppercase() in setOf("GET", "HEAD", "OPTIONS", "TRACE", "PUT", "DELETE", "QUERY")
 
     /** True for 408, 409, 429 and every 5xx except 501. */
-    fun isRetryableStatus(status: Int): Boolean = status == 408 || status == 409 || status == 429 || (status in 500..599 && status != 501)
+    fun isRetryableStatus(status: Int): Boolean =
+        status == 408 || status == 409 || status == 429 || (status in 500..599 && status != 501)
 
     /**
      * Whether a response is worth another attempt. An `X-Should-Retry` header ([hint]) of `true` or
@@ -2186,10 +2146,7 @@ internal object RetryPolicy {
             return instantOf(it.part("year").toInt(), it)
         }
         RFC_850_DATE.matchEntire(text)?.let {
-            val nowUtc =
-                java.time.Instant
-                    .ofEpochMilli(now.toEpochMilliseconds())
-                    .atZone(java.time.ZoneOffset.UTC)
+            val nowUtc = java.time.Instant.ofEpochMilli(now.toEpochMilliseconds()).atZone(java.time.ZoneOffset.UTC)
             val limit = nowUtc.year + 50
             return instantOf(limit - (limit - it.part("year").toInt()) % 100, it)
         }
@@ -2288,11 +2245,7 @@ internal class MultipartWriter {
         }
         for ((headerName, headerValue) in headers) {
             requireOneLine(headerName, headerValue)
-            head
-                .append(headerName)
-                .append(": ")
-                .append(headerValue)
-                .append("\r\n")
+            head.append(headerName).append(": ").append(headerValue).append("\r\n")
         }
         head.append("\r\n")
         segments.add(head.toString().toByteArray(Charsets.UTF_8))
@@ -2332,8 +2285,7 @@ internal class MultipartWriter {
     fun build(type: ContentType): io.ktor.http.content.OutgoingContent {
         val closed = closed()
         val whole = inMemory(closed) ?: return MultipartBodyContent(closed, contentType(type))
-        return io.ktor.http.content
-            .ByteArrayContent(whole, contentType(type))
+        return io.ktor.http.content.ByteArrayContent(whole, contentType(type))
     }
 
     /** Closes the body and returns it as one source; it is single use when one of its file parts is. */
@@ -2421,19 +2373,19 @@ internal class MultipartForm(
             is String, is Number, is Boolean, is Enum<*>, is java.time.temporal.TemporalAccessor,
             is java.time.Duration, is java.net.URI, is SecretString,
             -> parts.part(null, null, declaredType, objectSerializer.stringify(value).toByteArray(Charsets.UTF_8), partHeaders)
-            else ->
-                parts.part(
-                    null,
-                    null,
-                    declaredType ?: ContentType.Application.Json.toString(),
-                    objectSerializer.serialize(value).toByteArray(Charsets.UTF_8),
-                    partHeaders,
-                )
+            else -> parts.part(
+                null,
+                null,
+                declaredType ?: ContentType.Application.Json.toString(),
+                objectSerializer.serialize(value).toByteArray(Charsets.UTF_8),
+                partHeaders,
+            )
         }
     }
 
     /** Whether a part's declared Content-Type is multipart, the only type a nested encoding applies to (#69). */
-    private fun isNestedMultipart(encoding: ValueSerializer.EncodedPart): Boolean = encoding.nested != null && encoding.contentType?.lowercase()?.startsWith("multipart/") == true
+    private fun isNestedMultipart(encoding: ValueSerializer.EncodedPart): Boolean =
+        encoding.nested != null && encoding.contentType?.lowercase()?.startsWith("multipart/") == true
 
     /**
      * Appends a part whose nested encoding applies (#69). A positional nested body writes one unnamed part per item
@@ -2450,9 +2402,8 @@ internal class MultipartForm(
         val contentType = encoding.contentType ?: return
         parts.nested(name, contentType, encoding.headers) { inner ->
             if (nested.prefix.isNotEmpty() || nested.item != null) {
-                val items =
-                    value as? List<*>
-                        ?: throw IllegalArgumentException("A nested positional encoding needs a list value")
+                val items = value as? List<*>
+                    ?: throw IllegalArgumentException("A nested positional encoding needs a list value")
                 items.forEachIndexed { index, item ->
                     if (item == null) return@forEachIndexed
                     val position = if (index < nested.prefix.size) nested.prefix[index] else nested.item
@@ -2463,9 +2414,8 @@ internal class MultipartForm(
                     )
                 }
             } else {
-                val json =
-                    objectSerializer.parseToJsonElement(objectSerializer.serialize(value)) as? kotlinx.serialization.json.JsonObject
-                        ?: throw IllegalArgumentException("A nested named encoding needs an object value")
+                val json = objectSerializer.parseToJsonElement(objectSerializer.serialize(value)) as? kotlinx.serialization.json.JsonObject
+                    ?: throw IllegalArgumentException("A nested named encoding needs an object value")
                 for ((key, element) in json) {
                     val declared = nested.named[key]
                     val items = if (element is kotlinx.serialization.json.JsonArray) element.toList() else listOf(element)
@@ -2550,29 +2500,28 @@ internal class MultipartForm(
             is String, is Number, is Boolean, is Enum<*>, is java.time.temporal.TemporalAccessor,
             is java.time.Duration, is java.net.URI, is SecretString,
             -> parts.part(fieldName, null, declaredType, objectSerializer.stringify(value).toByteArray(Charsets.UTF_8), partHeaders)
-            else ->
-                if (value is kotlin.uuid.Uuid) {
-                    parts.part(fieldName, null, declaredType, objectSerializer.stringify(value).toByteArray(Charsets.UTF_8), partHeaders)
-                } else {
-                    // Serialize the object part through the SDK's configured
-                    // ObjectSerializer, NOT a bare Json instance: the configured
-                    // serializer carries the contextual SerializersModule
-                    // (OffsetDateTime, BigDecimal, Duration, Uuid, KtorUrl, ...),
-                    // so models with those field types render as real JSON. The
-                    // encoding exception is intentionally NOT swallowed into a
-                    // toString() fallback — that fallback emitted the data-class
-                    // toString() as the JSON part, silently corrupting the body.
-                    // A genuine serialization failure must surface, not produce
-                    // invalid JSON.
-                    val json = objectSerializer.serialize(value)
-                    parts.part(
-                        fieldName,
-                        null,
-                        declaredType ?: ContentType.Application.Json.toString(),
-                        json.toByteArray(Charsets.UTF_8),
-                        partHeaders,
-                    )
-                }
+            else -> if (value is kotlin.uuid.Uuid) {
+                parts.part(fieldName, null, declaredType, objectSerializer.stringify(value).toByteArray(Charsets.UTF_8), partHeaders)
+            } else {
+                // Serialize the object part through the SDK's configured
+                // ObjectSerializer, NOT a bare Json instance: the configured
+                // serializer carries the contextual SerializersModule
+                // (OffsetDateTime, BigDecimal, Duration, Uuid, KtorUrl, ...),
+                // so models with those field types render as real JSON. The
+                // encoding exception is intentionally NOT swallowed into a
+                // toString() fallback — that fallback emitted the data-class
+                // toString() as the JSON part, silently corrupting the body.
+                // A genuine serialization failure must surface, not produce
+                // invalid JSON.
+                val json = objectSerializer.serialize(value)
+                parts.part(
+                    fieldName,
+                    null,
+                    declaredType ?: ContentType.Application.Json.toString(),
+                    json.toByteArray(Charsets.UTF_8),
+                    partHeaders,
+                )
+            }
         }
     }
 }
@@ -2694,10 +2643,12 @@ private suspend fun failureAtEnd(
  * 308. Other 3xx codes (300 Multiple Choices, 304, 305, 306) are not redirects to
  * follow and surface to the caller as-is, as in the other SDKs.
  */
-internal fun isRedirectStatus(status: Int): Boolean = status == 301 || status == 302 || status == 303 || status == 307 || status == 308
+internal fun isRedirectStatus(status: Int): Boolean =
+    status == 301 || status == 302 || status == 303 || status == 307 || status == 308
 
 /** True when [className] is on the runtime classpath (optional codec libraries). */
-internal fun isCodecClassPresent(className: String): Boolean = runCatching { Class.forName(className) }.isSuccess
+internal fun isCodecClassPresent(className: String): Boolean =
+    runCatching { Class.forName(className) }.isSuccess
 
 /**
  * The codecs this client decodes without a registered decoder, as advertised. gzip and deflate are always
@@ -2705,12 +2656,11 @@ internal fun isCodecClassPresent(className: String): Boolean = runCatching { Cla
  * libraries (`org.brotli:dec`, `com.github.luben:zstd-jni`) are on the classpath,
  * so a server never sends a codec this client cannot decode. Matches java.
  */
-internal fun builtInEncodings(): String =
-    buildString {
-        append("gzip, deflate")
-        if (isCodecClassPresent("org.brotli.dec.BrotliInputStream")) append(", br")
-        if (isCodecClassPresent("com.github.luben.zstd.ZstdInputStream")) append(", zstd")
-    }
+internal fun builtInEncodings(): String = buildString {
+    append("gzip, deflate")
+    if (isCodecClassPresent("org.brotli.dec.BrotliInputStream")) append(", br")
+    if (isCodecClassPresent("com.github.luben.zstd.ZstdInputStream")) append(", zstd")
+}
 
 /**
  * Decodes a response body according to its `Content-Encoding` header
@@ -2816,21 +2766,18 @@ internal fun readCapped(
  */
 internal fun buildProxyAuthHeader(proxyUrl: String?): String? {
     if (proxyUrl == null) return null
-    val uri =
-        try {
-            java.net.URI(proxyUrl)
-        } catch (_: Exception) {
-            return null
-        }
+    val uri = try {
+        java.net.URI(proxyUrl)
+    } catch (_: Exception) {
+        return null
+    }
     val rawUserInfo = uri.rawUserInfo ?: return null
     if (rawUserInfo.isEmpty()) return null
     // URLDecoder is form decoding and turns a literal '+' into a space; in a
     // URI userinfo '+' is a plain sub-delim (RFC 3986 section 3.2.1).
     val decoded = java.net.URLDecoder.decode(rawUserInfo.replace("+", "%2B"), "UTF-8")
-    val encoded =
-        java.util.Base64
-            .getEncoder()
-            .encodeToString(decoded.toByteArray(Charsets.UTF_8))
+    val encoded = java.util.Base64.getEncoder()
+        .encodeToString(decoded.toByteArray(Charsets.UTF_8))
     return "Basic $encoded"
 }
 
@@ -2855,16 +2802,14 @@ internal fun effectivePort(uri: java.net.URI): Int {
  * match: redirecting from `https://host/x` to `http://host/x` is a TLS
  * downgrade and must drop the Authorization header.
  */
-internal fun sameOrigin(
-    originalUri: java.net.URI,
-    redirectUri: java.net.URI,
-): Boolean =
-    redirectUri.host != null &&
+internal fun sameOrigin(originalUri: java.net.URI, redirectUri: java.net.URI): Boolean {
+    return redirectUri.host != null &&
         redirectUri.scheme != null &&
         originalUri.scheme != null &&
         redirectUri.scheme.equals(originalUri.scheme, ignoreCase = true) &&
         redirectUri.host.equals(originalUri.host, ignoreCase = true) &&
         effectivePort(redirectUri) == effectivePort(originalUri)
+}
 
 /**
  * Resolve a Location header against the URL that produced it. java.net.URI
@@ -2875,10 +2820,7 @@ internal fun sameOrigin(
  * way by java.net.URI, and every other reference form resolves identically
  * under both RFCs, so only the query-only and empty forms are handled here.
  */
-internal fun resolveRedirectLocation(
-    base: java.net.URI,
-    location: String,
-): java.net.URI {
+internal fun resolveRedirectLocation(base: java.net.URI, location: String): java.net.URI {
     if (location.isEmpty()) {
         return java.net.URI(base.toString().substringBefore('#'))
     }
@@ -2894,10 +2836,7 @@ internal fun resolveRedirectLocation(
  * empty, or rejected by the reference resolver (`http://[bad`). The redirect
  * loop treats null exactly like a missing Location and returns the 3xx as-is.
  */
-internal fun usableRedirectLocation(
-    base: java.net.URI,
-    location: String?,
-): java.net.URI? {
+internal fun usableRedirectLocation(base: java.net.URI, location: String?): java.net.URI? {
     if (location.isNullOrEmpty()) return null
     return try {
         resolveRedirectLocation(base, location)
@@ -2913,7 +2852,8 @@ internal fun usableRedirectLocation(
  * fragment are dropped, because a query-parameter API key is part of the query
  * and user information can carry a password.
  */
-internal fun redactUrl(url: String): String = url.substringBefore('#').substringBefore('?').replace(urlUserInfo, "$1")
+internal fun redactUrl(url: String): String =
+    url.substringBefore('#').substringBefore('?').replace(urlUserInfo, "$1")
 
 private val urlUserInfo = Regex("""^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/?#@]*@""")
 
@@ -2949,10 +2889,7 @@ private fun hasHeader(
  * Generates a random UUID v4 string. The bits come from the platform's secure random source,
  * so a request id cannot be predicted from an earlier one. An idempotency key is made the same way.
  */
-internal fun generateRequestId(): String =
-    java.util.UUID
-        .randomUUID()
-        .toString()
+internal fun generateRequestId(): String = java.util.UUID.randomUUID().toString()
 
 /**
  * The media type of a multipart file part, from the extension of its name. Every SDK carries the
@@ -3021,9 +2958,7 @@ internal fun charsetFor(contentType: String?): java.nio.charset.Charset {
     // (RFC 9110 sections 5.6.6 and 8.3.1); only a parameter named exactly
     // `charset` counts, never one that merely ends in it (`xcharset`).
     val name =
-        contentType
-            .split(';')
-            .drop(1)
+        contentType.split(';').drop(1)
             .map { it.trim() }
             .firstNotNullOfOrNull { parameter ->
                 val eq = parameter.indexOf('=')
@@ -3035,8 +2970,7 @@ internal fun charsetFor(contentType: String?): java.nio.charset.Charset {
             }
     if (name.isNullOrEmpty()) return Charsets.UTF_8
     return try {
-        java.nio.charset.Charset
-            .forName(name)
+        java.nio.charset.Charset.forName(name)
     } catch (_: Exception) {
         Charsets.UTF_8
     }
@@ -3044,12 +2978,7 @@ internal fun charsetFor(contentType: String?): java.nio.charset.Charset {
 
 /** Returns true if the content type represents text that can be decoded as UTF-8. */
 internal fun isTextContentType(contentType: String): Boolean {
-    val mediaType =
-        contentType
-            .split(';')
-            .first()
-            .trim()
-            .lowercase()
+    val mediaType = contentType.split(';').first().trim().lowercase()
     if (mediaType.isEmpty()) return true
     if (mediaType.startsWith("text/")) return true
     return mediaType == "application/json" ||
@@ -3072,7 +3001,7 @@ internal fun validateMultipartFieldName(fieldName: String?) {
     for (c in fieldName) {
         if (c == '\r' || c == '\n' || c == '\u0000') {
             throw IllegalArgumentException(
-                "multipart field name must not contain CR, LF, or NUL characters",
+                "multipart field name must not contain CR, LF, or NUL characters"
             )
         }
     }
@@ -3088,7 +3017,7 @@ internal fun validateMultipartFilename(filename: String?) {
     for (c in filename) {
         if (c == '\r' || c == '\n' || c == '\u0000') {
             throw IllegalArgumentException(
-                "multipart filename must not contain CR, LF, or NUL characters",
+                "multipart filename must not contain CR, LF, or NUL characters"
             )
         }
     }
@@ -3109,16 +3038,15 @@ internal fun buildFilenameDirective(filename: String): String {
     }
     // One `_` per Unicode code point (not per UTF-16 unit), so a
     // supplementary character such as an emoji becomes a single `_`.
-    val fallback =
-        buildString {
-            filename.codePoints().forEach { cp ->
-                if (cp > 0x7F || cp < 0x20 || cp == 0x7F) {
-                    append('_')
-                } else {
-                    appendCodePoint(cp)
-                }
+    val fallback = buildString {
+        filename.codePoints().forEach { cp ->
+            if (cp > 0x7F || cp < 0x20 || cp == 0x7F) {
+                append('_')
+            } else {
+                appendCodePoint(cp)
             }
-        }.replace("\\", "\\\\").replace("\"", "\\\"")
+        }
+    }.replace("\\", "\\\\").replace("\"", "\\\"")
     val encoded = rfc5987EncodeValue(filename)
     return "filename=\"$fallback\"; filename*=UTF-8''$encoded"
 }
@@ -3133,14 +3061,10 @@ internal fun rfc5987EncodeValue(s: String): String {
     val out = StringBuilder(bytes.size * 3)
     for (b in bytes) {
         val u = b.toInt() and 0xFF
-        val isUnreserved =
-            (u in 'A'.code..'Z'.code) ||
-                (u in 'a'.code..'z'.code) ||
-                (u in '0'.code..'9'.code) ||
-                u == '-'.code ||
-                u == '.'.code ||
-                u == '_'.code ||
-                u == '~'.code
+        val isUnreserved = (u in 'A'.code..'Z'.code) ||
+            (u in 'a'.code..'z'.code) ||
+            (u in '0'.code..'9'.code) ||
+            u == '-'.code || u == '.'.code || u == '_'.code || u == '~'.code
         if (isUnreserved) {
             out.append(u.toChar())
         } else {
@@ -3172,10 +3096,7 @@ internal fun resolveHttpClient(options: TransportOptions): HttpClient {
 }
 
 /** A query as the caller wrote it, and as Ktor writes it after grouping the values by key. */
-private class OriginalQuery(
-    val written: String,
-    val grouped: String,
-)
+private class OriginalQuery(val written: String, val grouped: String)
 
 private val ORIGINAL_QUERY = io.ktor.util.AttributeKey<OriginalQuery>("SdkOriginalQuery")
 

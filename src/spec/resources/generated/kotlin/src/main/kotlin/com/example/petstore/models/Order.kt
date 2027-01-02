@@ -12,87 +12,86 @@
 
 package com.example.petstore.models
 
+import java.time.OffsetDateTime
+import kotlin.uuid.Uuid
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import java.time.OffsetDateTime
-import kotlin.uuid.Uuid
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class Order(
-    /**
-     * The `id` property.
-     *
-     * Example: `10`
-     */
-    @SerialName("id")
-    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-    val id: Long? = null,
-    /**
-     * The `petId` property.
-     *
-     * Example: `198772`
-     */
-    @SerialName("petId")
-    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-    val petId: Long? = null,
-    /**
-     * The `quantity` property.
-     *
-     * Example: `7`
-     */
-    @SerialName("quantity")
-    @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-    val quantity: Int? = null,
-    /**
-     * The `trackingId` property.
-     */
-    @SerialName("trackingId")
-    @Contextual
-    val trackingId: Uuid? = null,
-    /**
-     * The `shipDate` property.
-     */
-    @SerialName("shipDate")
-    @Contextual
-    val shipDate: OffsetDateTime? = null,
-    /**
-     * Order Status
-     *
-     * Example: `approved`
-     */
-    @SerialName("status")
-    val status: StatusEnum? = StatusEnum.PLACED,
-    /**
-     * The `complete` property.
-     */
-    @SerialName("complete")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val complete: Boolean? = null,
+  /**
+   * The `id` property.
+   *
+   * Example: `10`
+   */
+  @SerialName("id")
+  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+  val id: Long? = null,
+  /**
+   * The `petId` property.
+   *
+   * Example: `198772`
+   */
+  @SerialName("petId")
+  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+  val petId: Long? = null,
+  /**
+   * The `quantity` property.
+   *
+   * Example: `7`
+   */
+  @SerialName("quantity")
+  @Serializable(with = com.example.petstore.StrictIntSerializer::class)
+  val quantity: Int? = null,
+  /**
+   * The `trackingId` property.
+   */
+  @SerialName("trackingId")
+  @Contextual
+  val trackingId: Uuid? = null,
+  /**
+   * The `shipDate` property.
+   */
+  @SerialName("shipDate")
+  @Contextual
+  val shipDate: OffsetDateTime? = null,
+  /**
+   * Order Status
+   *
+   * Example: `approved`
+   */
+  @SerialName("status")
+  val status: StatusEnum? = StatusEnum.PLACED,
+  /**
+   * The `complete` property.
+   */
+  @SerialName("complete")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val complete: Boolean? = null,
 ) {
-    @Serializable
-    enum class StatusEnum(
-        val value: String,
-    ) {
-        @SerialName("placed")
-        PLACED("placed"),
 
-        @SerialName("approved")
-        APPROVED("approved"),
+  @Serializable
+  enum class StatusEnum(val value: String) {
+    @SerialName("placed")
+    PLACED("placed"),
+    @SerialName("approved")
+    APPROVED("approved"),
+    @SerialName("delivered")
+    DELIVERED("delivered");
 
-        @SerialName("delivered")
-        DELIVERED("delivered"),
-        ;
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
-
-        companion object {
-            fun fromValue(value: String): StatusEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum StatusEnum")
-        }
+    companion object {
+      fun fromValue(value: String): StatusEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum StatusEnum")
     }
+  }
 }

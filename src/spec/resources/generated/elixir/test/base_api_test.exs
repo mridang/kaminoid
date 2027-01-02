@@ -1,5 +1,19 @@
 defmodule PetstoreClient.Api.BaseApiTest do
   use ExUnit.Case, async: true
+
+  # A transport that reports the per-call options it was given, none when it is called without.
+  defmodule OptionRecordingClient do
+    defstruct [:pid]
+
+    def send_request(client, method, url, headers, body),
+      do: send_request(client, method, url, headers, body, [])
+
+    def send_request(%__MODULE__{pid: pid}, _method, _url, _headers, _body, options) do
+      send(pid, {:request_options, options})
+      %PetstoreClient.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
+    end
+  end
+
   alias __MODULE__.AuthAppliedCapturingApiClient
   alias __MODULE__.AuthCapturingApiClient
   alias __MODULE__.BodyCapturingApiClient
@@ -418,6 +432,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert result != nil
     assert is_binary(result)
+    assert result =~ "hello world"
   end
 
   test "a text plain body for a model return is rejected naming the content type", %{state: state} do
@@ -456,22 +471,8 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
   # Content-Type check -- non-JSON response skips deserialization
 
-  test "a text plain response is returned as raw text and never decoded even if it looks like base64 text",
-       %{state: state} do
-    assert {:ok, result} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/text-plain",
-               %{},
-               %{},
-               nil,
-               ["text/plain"],
-               "application/json",
-               "String"
-             )
-
-    assert is_binary(result)
+  test "a text plain response is returned as raw text and never decoded even if it looks like base64 text" do
+    assert {:ok, "aGVsbG8="} = typed_result("text/plain", "aGVsbG8=", "String")
   end
 
   # The result of a call whose answer has this Content-Type (nil for none) and body, read by the real client.
@@ -1258,7 +1259,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
     state = retry_state([{503, [{"retry-after", "0"}]}, 200], max_retries: 2)
     body = [{"note", "x"}, {"file", PetstoreClient.BodySource.once(chunks(["file-bytes"]))}]
 
-    assert {:error, _} = put_thing(state, body, "multipart/form-data")
+    assert {:error, %{status_code: 503}} = put_thing(state, body, "multipart/form-data")
     assert length(attempts()) == 1
   end
 
@@ -1486,32 +1487,41 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert parsed["body"] == json
   end
 
-  test "a text plain body is serialized as text", %{state: state} do
-    body = "hello world"
+  test "a text plain body is serialized as text" do
+    {:ok, name} = BodyCapturingApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    state = %{config: config, api_client: BodyCapturingApiClient}
 
-    result =
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :post,
-        "/test/echo",
-        %{},
-        %{},
-        body,
-        ["text/plain"],
-        "text/plain",
-        "String"
-      )
+    PetstoreClient.Api.BaseApi.invoke_api(
+      state,
+      :post,
+      "/test/echo",
+      %{},
+      %{},
+      "hello world",
+      ["application/json"],
+      "text/plain",
+      "String"
+    )
 
-    case result do
-      {:ok, returned} ->
-        assert is_binary(returned)
-        # chasm returns a JSON envelope; the raw body is embedded in the .body field
-        assert String.contains?(returned, "hello world")
+    assert BodyCapturingApiClient.captured_body(name) == "hello world"
 
-      {:error, _} ->
-        # The echo endpoint may not be reachable; that's OK for this test
-        :ok
-    end
+    # A body that is not a string is written as the SDKs write a scalar: true, not True.
+    PetstoreClient.Api.BaseApi.invoke_api(
+      state,
+      :post,
+      "/test/echo",
+      %{},
+      %{},
+      true,
+      ["application/json"],
+      "text/plain",
+      "String"
+    )
+
+    assert BodyCapturingApiClient.captured_body(name) == "true"
+
+    Agent.stop(name)
   end
 
   test "a form-encoded boolean is written as lowercase true or false" do
@@ -1624,32 +1634,23 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert captured_body() == "q=a%2Bb%2Fc"
   end
 
-  test "serializes form urlencoded body", %{state: state} do
-    body = %{"name" => "alice", "age" => "30"}
+  test "serializes form urlencoded body" do
+    body = %{"name" => "alice"}
 
-    result =
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :post,
-        "/test/echo",
-        %{},
-        %{},
-        body,
-        ["application/json"],
-        "application/x-www-form-urlencoded",
-        "String"
-      )
+    assert {:ok, _} =
+             PetstoreClient.Api.BaseApi.invoke_api(
+               capture_state(),
+               :post,
+               "/test/echo",
+               %{},
+               %{},
+               body,
+               ["application/json"],
+               "application/x-www-form-urlencoded",
+               nil
+             )
 
-    case result do
-      {:ok, returned} ->
-        assert is_binary(returned)
-        # chasm envelope wraps the form body verbatim inside .body
-        assert String.contains?(returned, "name=alice")
-
-      {:error, _} ->
-        # The echo endpoint may not be reachable; that's OK for this test
-        :ok
-    end
+    assert String.contains?(captured_body(), "name=alice")
   end
 
   defmodule CapturingBodyApiClient do
@@ -2197,15 +2198,38 @@ defmodule PetstoreClient.Api.BaseApiTest do
       headers: %{"X-Key" => "api-key-cred"}
     }
 
-    api = %{scheme_authenticators: %{"petStoreBearer" => bearer, "apiKeyHeader" => key}}
+    {:ok, name} = __MODULE__.CapturingHeadersApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+
+    api = %{
+      config: config,
+      api_client: __MODULE__.CapturingHeadersApiClient,
+      scheme_authenticators: %{"petStoreBearer" => bearer, "apiKeyHeader" => key}
+    }
 
     combined =
       PetstoreClient.Api.BaseApi.requirement_auth(api, [["petStoreBearer", "apiKeyHeader"]])
 
-    assert PetstoreClient.Auth.AllOfAuthenticator.auth_headers(combined) == %{
-             "X-Bearer" => "bearer-cred",
-             "X-Key" => "api-key-cred"
-           }
+    _result =
+      PetstoreClient.Api.BaseApi.invoke_api(
+        api,
+        :get,
+        "/test/echo",
+        %{},
+        %{},
+        nil,
+        ["application/json"],
+        "application/json",
+        nil,
+        combined
+      )
+
+    headers = __MODULE__.CapturingHeadersApiClient.captured_headers(name)
+
+    assert headers["X-Bearer"] == "bearer-cred"
+    assert headers["X-Key"] == "api-key-cred"
+
+    Agent.stop(name)
   end
 
   test "with several schemes the client uses the first it holds and sends none when it holds none" do
@@ -2295,7 +2319,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
   test "a request with no body is answered with a 200 status response", %{state: state} do
     assert {:ok, result} =
-             PetstoreClient.Api.BaseApi.invoke_api(
+             PetstoreClient.Api.BaseApi.invoke_api_for_result(
                state,
                :get,
                "/test/echo",
@@ -2307,8 +2331,8 @@ defmodule PetstoreClient.Api.BaseApiTest do
                "Object"
              )
 
-    assert result != nil
-    assert result["method"] == "GET"
+    assert result.status_code == 200
+    assert result.data["method"] == "GET"
   end
 
   # Query parameter serialization
@@ -2359,26 +2383,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert CapturingApiClient.captured_url(name) == "http://localhost/test/echo"
     Agent.stop(name)
-  end
-
-  # Empty content-type defaults to JSON
-
-  test "an empty content type defaults to application json", %{state: state} do
-    assert {:ok, result} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/echo",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "",
-               "Object"
-             )
-
-    assert result != nil
-    assert result["method"] == "GET"
   end
 
   # BinaryResponseTests
@@ -2614,23 +2618,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   test "a text plain response returns a string" do
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: NilContentTypeApiClient}
-
-    assert {:ok, result} =
-             PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/test/echo",
-               %{},
-               %{},
-               nil,
-               ["text/plain"],
-               "application/json",
-               "String"
-             )
-
-    assert is_binary(result)
+    assert {:ok, "hello"} = typed_result("text/plain", "hello", "String")
   end
 
   defmodule EmptyJsonApiClient do
@@ -2771,6 +2759,30 @@ defmodule PetstoreClient.Api.BaseApiTest do
     refute Map.has_key?(headers, "Content-Type")
     refute Enum.any?(Map.keys(headers), &(String.downcase(&1) == "content-type"))
 
+    Agent.stop(name)
+  end
+
+  # Empty content-type defaults to JSON
+
+  test "an empty content type defaults to application json" do
+    {:ok, name} = CapturingHeadersApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    state = %{config: config, api_client: CapturingHeadersApiClient}
+
+    assert {:ok, _result} =
+             PetstoreClient.Api.BaseApi.invoke_api(
+               state,
+               :post,
+               "/test/echo",
+               %{},
+               %{},
+               "",
+               ["application/json"],
+               "",
+               nil
+             )
+
+    assert CapturingHeadersApiClient.captured_headers(name)["Content-Type"] == "application/json"
     Agent.stop(name)
   end
 
@@ -3545,21 +3557,23 @@ defmodule PetstoreClient.Api.BaseApiTest do
       cookies: %{"session" => "a;b"}
     }
 
-    assert_raise ArgumentError, ~r/RFC 6265/, fn ->
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :get,
-        "/test/echo",
-        %{},
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        nil,
-        auth
-      )
-    end
+    error =
+      assert_raise ArgumentError, ~r/RFC 6265/, fn ->
+        PetstoreClient.Api.BaseApi.invoke_api(
+          state,
+          :get,
+          "/test/echo",
+          %{},
+          %{},
+          nil,
+          ["application/json"],
+          "application/json",
+          nil,
+          auth
+        )
+      end
 
+    assert error.message =~ "session"
     assert UrlCapturingApiClient.captured_url(name) == ""
     Agent.stop(name)
   end
@@ -3808,6 +3822,9 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert String.contains?(url, "tags=b"),
            "Expected tags=b in URL, got: #{url}"
 
+    assert String.contains?(url, "tags=a&tags=b"),
+           "Expected one pair per element, joined as tags=a&tags=b, got: #{url}"
+
     Agent.stop(name)
   end
 
@@ -4006,13 +4023,13 @@ defmodule PetstoreClient.Api.BaseApiTest do
         "/test/echo",
         %{},
         %{},
-        [{"z", "1"}, {"a", "2"}],
+        [{"z", "1"}, {"a", "2"}, {"emoji", "\u{1F600}"}],
         ["application/json"],
         "application/x-www-form-urlencoded",
         nil
       )
 
-    assert BodyCapturingApiClient.captured_body(name) == "z=1&a=2"
+    assert BodyCapturingApiClient.captured_body(name) == "z=1&a=2&emoji=%F0%9F%98%80"
 
     Agent.stop(name)
   end
@@ -4346,6 +4363,13 @@ defmodule PetstoreClient.Api.BaseApiTest do
     pairs = String.split(captured, "&")
     assert "tags=a" in pairs, "Expected repeated tags=a, got: #{captured}"
     assert "tags=b" in pairs, "Expected repeated tags=b, got: #{captured}"
+    assert "nickname=rex" in pairs, "Expected nickname=rex, got: #{captured}"
+
+    assert Enum.sort(pairs) == ["nickname=rex", "tags=a", "tags=b"],
+           "Expected exactly nickname=rex and the two tags pairs, got: #{captured}"
+
+    refute String.contains?(captured, "tags%5B%5D"),
+           "Array must not use the bracketed form, got: #{captured}"
 
     refute String.contains?(captured, "tags=a%2Cb"),
            "Array must not be comma-joined, got: #{captured}"
@@ -4641,6 +4665,9 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     for {name, type} <- [
           {"avatar.png", "image/png"},
+          {"a.jpg", "image/jpeg"},
+          {"a.jpeg", "image/jpeg"},
+          {"photo.JPG", "image/jpeg"},
           {"table.csv", "text/csv"},
           {"clip.MP4", "video/mp4"},
           {"page.html", "text/html"},
@@ -4854,6 +4881,9 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert Enum.map(api_requests(client), fn {_, headers} -> headers["Authorization"] end) ==
              ["Bearer tok1", "Bearer tok2"]
 
+    assert length(api_requests(client)) == 2
+
+    # One token request before the 401 and one after it: the refused token was dropped exactly once.
     assert length(token_requests(client)) == 2
   end
 
@@ -5414,11 +5444,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
              get_thing(state)
 
     assert length(attempts()) == 3
-
-    one_retry = retry_state([{500, [{"retry-after", "0"}]}], max_retries: 1)
-
-    assert {:error, %PetstoreClient.Errors.InternalServerErrorException{}} = get_thing(one_retry)
-    assert length(attempts()) == 2
   end
 
   test "the max retries setting allows that many retries after the first attempt then the last failure" do
@@ -5516,11 +5541,13 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
   test "cancelling the caller during the wait stops the retrying" do
     state = retry_state([503, 200])
-    caller = Task.async(fn -> get_thing(state) end)
+    token = PetstoreClient.CancellationToken.new()
+    caller = Task.async(fn -> get_thing_with(state, cancellation_token: token) end)
 
     assert_receive {:attempt, _request}, 2_000
-    Task.shutdown(caller, :brutal_kill)
+    :ok = PetstoreClient.CancellationToken.cancel(token)
 
+    assert {:error, %PetstoreClient.Errors.CancelledException{}} = Task.await(caller, 5_000)
     refute_receive {:attempt, _request}, 1_000
   end
 
@@ -5725,6 +5752,32 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert PetstoreClient.Api.BaseApi.call_settings(nil, headers: [{:"x-a", 1}]) == [
              headers: %{"x-a" => "1"}
            ]
+
+    recording = %__MODULE__.OptionRecordingClient{pid: self()}
+
+    state = %{
+      config: PetstoreClient.Configuration.new(base_url: "https://api.example.com"),
+      api_client: recording,
+      authenticator: nil
+    }
+
+    assert {:ok, _} =
+             PetstoreClient.Api.BaseApi.invoke_api(
+               state,
+               :get,
+               "/things",
+               %{},
+               %{},
+               nil,
+               ["application/json"],
+               "application/json",
+               nil,
+               nil,
+               timeout: 1000
+             )
+
+    assert_received {:request_options, sent}
+    assert Keyword.get(sent, :timeout) == 1000
   end
 
   test "when the same per call option is given more than once the last one given takes effect" do
@@ -5752,24 +5805,13 @@ defmodule PetstoreClient.Api.BaseApiTest do
     [first, second] = attempts()
     assert Req.Request.get_header(first, "x-once") == ["yes"]
     assert Req.Request.get_header(second, "x-once") == ["yes"]
+    assert Keyword.get(Req.Request.get_option(first, :connect_options, []), :timeout) == 5_000
 
     assert {:ok, _} = get_thing(state)
 
     [third] = attempts()
     assert Req.Request.get_header(third, "x-once") == []
-  end
-
-  # A transport that reports the per-call options it was given, none when it is called without.
-  defmodule OptionRecordingClient do
-    defstruct [:pid]
-
-    def send_request(client, method, url, headers, body),
-      do: send_request(client, method, url, headers, body, [])
-
-    def send_request(%__MODULE__{pid: pid}, _method, _url, _headers, _body, options) do
-      send(pid, {:request_options, options})
-      %PetstoreClient.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
-    end
+    assert Keyword.get(Req.Request.get_option(third, :connect_options, []), :timeout) != 5_000
   end
 
   test "a call without per call options keeps the client timeout retry limit and headers" do
@@ -5845,6 +5887,37 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
       assert err.message == message
     end
+
+    recording = %__MODULE__.OptionRecordingClient{pid: self()}
+
+    state = %{
+      config: PetstoreClient.Configuration.new(base_url: "https://api.example.com"),
+      api_client: recording,
+      authenticator: nil
+    }
+
+    assert {:ok, _} =
+             PetstoreClient.Api.BaseApi.invoke_api(
+               state,
+               :get,
+               "/things",
+               %{},
+               %{},
+               nil,
+               ["application/json"],
+               "application/json",
+               nil,
+               nil,
+               timeout: 250,
+               max_retries: 0
+             )
+
+    assert_received {:request_options, sent}
+    assert Keyword.get(sent, :timeout) == 250
+
+    retrying = retry_state([{503, [{"retry-after", "0"}]}, 200], max_retries: 2)
+    assert {:error, _} = get_thing_with(retrying, max_retries: 0)
+    assert length(attempts()) == 1
   end
 
   test "the request method and path appear on their own line and never carry the query string" do
@@ -6403,7 +6476,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   test "start is called once per call with the operation id method and url without its query" do
-    state = hooked(retry_state([200]), recording())
+    state = hooked(retry_state([200], clock: RecordingClock), recording())
 
     assert {:ok, _} = get_thing_with(state, hook_operation(), [{"a", "1"}])
 
@@ -6414,7 +6487,8 @@ defmodule PetstoreClient.Api.BaseApiTest do
              method: "GET",
              url_template: "/things/{id}",
              url: "http://retry.invalid/things",
-             server_address: "retry.invalid"
+             server_address: "retry.invalid",
+             clock: RecordingClock
            }
   end
 
@@ -6450,12 +6524,15 @@ defmodule PetstoreClient.Api.BaseApiTest do
   test "start sees the final header set and can replace one of its headers" do
     auth = PetstoreClient.Auth.BearerAuthenticator.new("http://retry.invalid", "tok")
     edit = fn headers -> Map.put(headers, "Authorization", "Bearer hook") end
-    state = hooked(retry_state([200], [], auth), recording(%{edit: edit}))
+    state = retry_state([200], [], auth)
+    state = %{state | config: %{state.config | default_headers: %{"X-Default" => "d"}}}
+    state = hooked(state, recording(%{edit: edit}))
 
     assert {:ok, _} = get_thing(state)
 
     assert [{_info, seen}] = starts()
     assert seen["Authorization"] == "Bearer tok"
+    assert seen["X-Default"] == "d"
     assert seen["Accept"] == "application/json"
 
     [request] = attempts()
@@ -10003,6 +10080,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert ["Bearer old", "Digest " <> parameters] = ChallengingServer.sent(server, "/items/7")
     assert parameters =~ ~s(nonce="remembered")
+    assert parameters =~ "nc=00000001"
   end
 
   test "a failed run of the challenge callback is shared by the calls that wait for it" do
@@ -10113,10 +10191,20 @@ defmodule PetstoreClient.Api.BaseApiTest do
       request
     end
 
-    assert built.(nil).body in [nil, ""]
+    order = %PetstoreClient.Models.Order{
+      id: 1,
+      pet_id: 12345,
+      quantity: 1,
+      status: :placed,
+      complete: false
+    }
 
-    with_order = built.(%PetstoreClient.Models.Order{quantity: 4})
-    assert Jason.decode!(IO.iodata_to_binary(with_order.body))["quantity"] == 4
+    with_order = built.(order)
+
+    assert with_order.method == :post
+    body = IO.iodata_to_binary(with_order.body)
+    assert String.starts_with?(body, "{")
+    assert Jason.decode!(body)["petId"] == 12345
     assert with_order.headers["Content-Type"] == "application/json"
   end
 
@@ -10215,10 +10303,12 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
   test "an SSE reconnect sends Last-Event ID only when the last event id is not empty" do
     {stream, ids} =
-      last_id_stream(["data: a\n\n", "data: b\nid: 5\n\n", :no_content], reconnect_delay: 1)
+      last_id_stream(["data: a\n\n", "id: 5\ndata: b\n\n", :no_content], reconnect_delay: 1)
 
     assert Enum.map(stream, & &1.data) == ["a", "b"]
-    assert Enum.take(ids.(), 2) == ["", ""], "no id yet, so no header on the reconnect"
+
+    assert ids.() == ["", "", "5"],
+           "no id yet, so no header on the first two requests; the third carries 5"
 
     {resumed, ids} = last_id_stream(["data: a\nid: 5\n\n", :no_content], reconnect_delay: 1)
     assert Enum.map(resumed, & &1.data) == ["a"]

@@ -34,6 +34,7 @@ class TestConfigurationDefaults:
         self,
     ) -> None:
         assert Configuration.builder().build().base_url == "/api/v3"
+        assert Configuration.default_configuration().base_url == "/api/v3"
 
     def test_changing_the_headers_returned_from_a_configuration_does_not_change_the_headers_it_holds(
         self,
@@ -47,6 +48,7 @@ class TestConfigurationDefaults:
             headers["X-New"] = "no"  # type: ignore[index]
 
         assert "X-New" not in config.default_headers
+        assert config.default_headers["X-Keep"] == "yes"
 
 
 class TestConfigurationBuilder:

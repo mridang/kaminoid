@@ -323,7 +323,16 @@ fn a_proxy_url_with_no_host_is_rejected() {
 fn an_invalid_proxy_url_is_rejected_at_build_not_in_the_setter() {
     let builder = TransportOptionsBuilder::new().proxy("not-a-valid-url");
 
-    assert!(builder.build().is_err());
+    let err = builder
+        .build()
+        .expect_err("an invalid proxy URL is refused at build");
+    assert_eq!(
+        err,
+        petstore::ConfigurationException::InvalidProxy(
+            "Invalid proxy URL: not-a-valid-url".to_string()
+        ),
+        "the refusal is the configuration error for the proxy"
+    );
 }
 
 /// A rejected proxy URL displays the canonical message verbatim.
@@ -823,9 +832,10 @@ fn inspect_masks_the_proxy_password_and_sensitive_default_headers() {
     let shown = format!("{:?}", options);
 
     assert!(!shown.contains("s3cr3t"));
-    assert!(shown.contains("***"));
-    assert!(shown.contains("proxy.example.com"));
-    assert!(shown.contains("visible"));
+    assert!(shown.contains("http://user:***@proxy.example.com:8080"));
+    assert!(shown.contains("\"Proxy-Authorization\": \"***\""));
+    assert!(shown.contains("\"X-Auth-Token\": \"***\""));
+    assert!(shown.contains("\"X-Custom\": \"visible\""));
 }
 
 #[test]
@@ -1133,12 +1143,14 @@ fn credential_bearing_header_names_are_recognised_in_any_letter_case_others_are_
         .default_header("X-API-KEY", "key-value-one")
         .default_header("x-auth-TOKEN", "token-value-two")
         .default_header("Authorization", "auth-value-three")
+        .default_header("Accept", "application/json")
         .build()
         .expect("valid transport options");
     let debug = format!("{:?}", opts);
     assert!(!debug.contains("key-value-one"), "{}", debug);
     assert!(!debug.contains("token-value-two"), "{}", debug);
     assert!(!debug.contains("auth-value-three"), "{}", debug);
+    assert!(debug.contains("application/json"), "{}", debug);
 }
 
 #[test]

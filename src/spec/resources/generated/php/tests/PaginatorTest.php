@@ -246,6 +246,7 @@ test('a Link next URL on another origin is refused and no credentials are sent t
 
     $first = $items->current();
     expect($first)->toBeInstanceOf(Pet::class);
+    expect($first->name)->toBe('f0');
     expect($origin->header('authorization'))->toBe('Bearer secret');
     try {
         $items->next();

@@ -32,6 +32,7 @@ void main() {
 
         expect(hs.isJsonMime('Application/JSON; charset=utf-8'), isTrue);
         expect(hs.isJsonMime('APPLICATION/vnd.api+JSON; version=1'), isTrue);
+        expect(hs.isJsonMime('TEXT/PLAIN ; charset=utf-8'), isFalse);
       },
     );
 
@@ -106,7 +107,13 @@ void main() {
 
       final headers = hs.selectHeaders([], 'application/json', false);
 
-      expect(headers['Accept'] ?? '', isEmpty);
+      expect(
+        headers['Accept'],
+        isNull,
+        reason: 'an empty accept array sends no Accept header',
+      );
+      expect(headers.keys, equals(['Content-Type']));
+      expect(headers['Content-Type'], equals('application/json'));
     });
 
     test('filters out empty entries', () {

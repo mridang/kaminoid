@@ -252,10 +252,16 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(mockClient.requestCount).toBe(2);
   });
   test("one token is requested and cached per scope set", async () => {
-    mockClient.responseBody = JSON.stringify({
-      access_token: "scoped",
-      expires_in: 3600,
-    });
+    /* The token server mints a token named after the scope it was asked for, so a cached token is told apart from a refetched one. */
+    const serve = mockClient.sendRequest.bind(mockClient);
+    mockClient.sendRequest = async (method, url, headers, body) => {
+      const scope = new URLSearchParams(String(body)).get("scope") ?? "";
+      mockClient.responseBody = JSON.stringify({
+        access_token: `tok-${scope.replace(/ /g, "-")}`,
+        expires_in: 3600,
+      });
+      return serve(method, url, headers, body);
+    };
     const configured = new OAuth2ClientCredentialsAuthenticator(
       "https://api.example.com",
       "my-client",
@@ -266,6 +272,7 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     configured.setApiClient(mockClient);
     const api = new ScopedApi(configured);
     const sent: (string | null)[] = [];
+    const tokens: (string | undefined)[] = [];
     const sets = [
       ["read"],
       ["write", "read"],
@@ -278,7 +285,8 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
       const before = mockClient.requestCount;
       const found = (api.resolve(scopes) ??
         configured) as OAuth2ClientCredentialsAuthenticator;
-      await found.getAuthHeadersAsync();
+      const headers = await found.getAuthHeadersAsync();
+      tokens.push(headers["Authorization"]);
       if (mockClient.requestCount > before) {
         sent.push(
           new URLSearchParams(String(mockClient.lastBody)).get("scope"),
@@ -286,6 +294,14 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
       }
     }
     expect(sent).toEqual(["read", "write read", "base"]);
+    expect(tokens).toEqual([
+      "Bearer tok-read",
+      "Bearer tok-write-read",
+      "Bearer tok-read",
+      "Bearer tok-write-read",
+      "Bearer tok-base",
+      "Bearer tok-base",
+    ]);
   });
 
   test("a fetched token is reused across calls", async () => {

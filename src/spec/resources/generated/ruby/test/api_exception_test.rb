@@ -16,7 +16,9 @@ end
 
 describe Petstore::Client::DefaultApiClient, 'unusable response factory' do
   it 'the error factory for an unusable response is not part of the public surface' do
-    _(Petstore::Client::DefaultApiClient.private_method_defined?(:unusable_response)).must_equal true
+    public_names = Petstore::Client::Errors::ApiException.public_methods.map(&:to_s)
+    _(public_names).wont_include 'unusable_response'
+    _(public_names).wont_include 'build'
     _(Petstore::Client::Errors::ApiException.respond_to?(:unusable_response)).must_equal false
   end
 end
@@ -32,6 +34,7 @@ describe Petstore::Client::Errors::ApiException do
     )
 
     _(err.status_code).must_equal(404)
+    _(err.message).must_match(/\Anot found\nHTTP status code: 404/)
     _(err.response_body).must_equal('{"id":7,"name":"missing"}')
     _(err.response_headers.get('content-type')).must_equal('application/json')
     assert_nil(err.error_body)
@@ -71,7 +74,8 @@ describe Petstore::Client::Errors::ApiException do
     err = Petstore::Client::Errors::ApiException.new(status_code: 500, message: 'boom')
 
     _(err).must_be_kind_of(StandardError)
-    _(err.message).wont_be_empty
+    _(err.message).must_equal("boom\nHTTP status code: 500")
+    _(err.to_s).must_equal("boom\nHTTP status code: 500")
   end
 
   it 'omits empty headers and an empty body' do
@@ -113,6 +117,8 @@ describe Petstore::Client::Errors::ApiException do
     )
 
     _(err.message).must_equal("bad gateway\nHTTP status code: 502\nResponse body: #{'a' * 1024}... (1976 more bytes)")
+    _(err.message).must_include 'more bytes'
+    _(err.message.length).must_be :<, 1500
     _(err.response_body.bytesize).must_equal 3000
   end
 
@@ -189,6 +195,9 @@ describe Petstore::Client::Errors::ApiException do
     _(err.detail_message).must_equal('API returned status code 404')
     _(err.message).must_include("\nHTTP status code: 404")
     _(err.to_s).must_equal(err.message)
+    _(err.request_method).must_be_nil
+    _(err.request_path).must_be_nil
+    _(err.message).wont_include('Request:')
   end
 
   it 'an error with no message whether null or empty renders a default message text' do
@@ -301,6 +310,19 @@ describe Petstore::Client::Errors::ApiException do
     _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
     _(err.status_code).must_equal(0)
     _(Petstore::Client::Errors::NetworkException.new(message: 'refused').status_code).must_equal(0)
+
+    transport = Errno::ECONNREFUSED.new('127.0.0.1')
+    wrapped = begin
+      begin
+        raise transport
+      rescue SystemCallError
+        raise Petstore::Client::Errors::NetworkTimeoutException.new(message: 'timed out')
+      end
+    rescue Petstore::Client::Errors::NetworkTimeoutException => e
+      e
+    end
+    _(wrapped).must_be_kind_of Petstore::Client::Errors::NetworkException
+    _(wrapped.cause).must_be_same_as transport
   end
 
   it 'an OAuth2 server exception message takes one of three forms by which fields the response carries' do
@@ -317,6 +339,7 @@ describe Petstore::Client::Errors::ApiException do
     err = Petstore::Client::Errors::ApiException.from_response(500, {}, '{}')
 
     _(err).must_be_kind_of(Petstore::Client::Errors::InternalServerErrorException)
+    _(err).must_be_kind_of(Petstore::Client::Errors::ServerException)
     _(err).must_be_kind_of(Petstore::Client::Errors::ApiException)
     _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
   end
@@ -550,11 +573,12 @@ describe Petstore::Client::Errors::ApiException do
   end
 
   it 'a problem json error body deserializes into the requested type' do
-    err = Petstore::Client::Errors::ApiException.from_response(422, { 'Content-Type' => 'application/problem+json' }, '{"id":1,"name":"Cat"}')
+    err = Petstore::Client::Errors::ApiException.from_response(422, { 'Content-Type' => 'application/problem+json' }, '{"id":7,"name":"Cats"}')
 
     body = err.typed_error_body('Category')
     _(body).must_be_kind_of(Petstore::Client::Models::Category)
-    _(body.name).must_equal('Cat')
+    _(body.id).must_equal(7)
+    _(body.name).must_equal('Cats')
   end
 
   it 'the typed error body is null for an empty response body' do
@@ -579,12 +603,22 @@ describe Petstore::Client::Errors::ApiException do
   end
 
   it 'every error lives in the errors package and the package root exports it' do
-    klasses = Petstore::Client::Errors.constants.map { |name| Petstore::Client::Errors.const_get(name) }
-                                    .grep(Class)
-    _(klasses).wont_be_empty
-    klasses.each { |klass| _(klass.name.start_with?('Petstore::Client::Errors::')).must_equal true }
-    %i[ApiException NetworkException NetworkTimeoutException SerializationException BadRequestException NotFoundException InternalServerErrorException].each do |name|
-      _(Petstore::Client::Errors.const_get(name)).must_be_kind_of Class
+    # Ruby has no package root re-export: every error is reached through the Errors namespace.
+    names = %i[
+      ApiException ClientException ServerException BadRequestException
+      UnauthorizedException ForbiddenException NotFoundException ConflictException
+      UnprocessableEntityException TooManyRequestsException PaymentRequiredException
+      MethodNotAllowedException RequestTimeoutException GoneException PayloadTooLargeException
+      UnsupportedMediaTypeException LockedException NotImplementedException BadGatewayException
+      ServiceUnavailableException GatewayTimeoutException InternalServerErrorException
+      NetworkException NetworkTimeoutException ResponseTooLargeException SerializationException
+      OAuth2ServerException OAuth2TokenException
+    ]
+    names.each do |name|
+      klass = Petstore::Client::Errors.const_get(name)
+      _(klass).must_be_kind_of Class
+      _(klass.name).must_equal "Petstore::Client::Errors::#{name}"
+      _(klass <= ::Petstore::Client::Errors::OpenAPIException).must_equal true
     end
   end
 
@@ -633,11 +667,11 @@ describe Petstore::Client::Errors::ApiException do
 
   it 'the request path an error reports keeps the base URL path prefix and drops the query' do
     err = Petstore::Client::Errors::ApiException.from_response(404, {}, nil,
-                                                               request_method: 'delete', request_path: '/items/1')
+                                                               request_method: 'delete', request_path: '/v1/items/1?x=1')
 
     _(err.request_method).must_equal 'DELETE'
-    _(err.request_path).must_equal '/items/1'
-    _(err.message).must_equal "API returned status code 404\nHTTP status code: 404\nRequest: DELETE /items/1"
+    _(err.request_path).must_equal '/v1/items/1'
+    _(err.message).must_equal "API returned status code 404\nHTTP status code: 404\nRequest: DELETE /v1/items/1"
   end
 
   it 'an error built from a response names the request in its message and fields' do
@@ -691,9 +725,12 @@ describe Petstore::Client::Errors::ApiException do
   end
 
   it 'an error from a response exposes the decoded error body alongside the raw body' do
-    with_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, '﻿{"id":42,"name":"Dogs"}')
+    raw = '﻿{"id":42,"name":"Dogs"}'
+    with_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, raw)
     without_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, '{"id":42,"name":"Dogs"}')
 
+    _(with_bom.response_body).must_equal(raw)
+    _(with_bom.error_body).wont_be_nil
     _(with_bom.typed_error_body('Category').to_h).must_equal(without_bom.typed_error_body('Category').to_h)
   end
 
@@ -702,6 +739,8 @@ describe Petstore::Client::Errors::ApiException do
     without_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, '{"id":42,"name":"Dogs"}')
 
     _(with_bom.typed_error_body('Category').to_h).must_equal(without_bom.typed_error_body('Category').to_h)
+    _(with_bom.typed_error_body('Category').id).must_equal(42)
+    _(with_bom.typed_error_body('Category').name).must_equal('Dogs')
   end
 
   it 'an error body within the shared depth limit is parsed and kept as structured data' do
@@ -735,21 +774,8 @@ describe Petstore::Client::Errors::ApiException do
   end
 
   it 'configuration mistakes and wrong call order produce errors that are not API errors' do
-    inner = nil
-    wrapped = begin
-      begin
-        raise 'inner'
-      rescue RuntimeError => e
-        inner = e
-        raise ArgumentError, 'outer'
-      end
-    rescue ArgumentError => e
-      e
-    end
-
-    _(wrapped).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
-    _(wrapped.cause).must_be_same_as inner
-    _(wrapped.cause).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
+    err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.timeout(-1) }
+    _(err).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
   end
 
   it 'an error the SDK did not raise is not classified as one of its own even when wrapped' do

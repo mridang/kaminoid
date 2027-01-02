@@ -80,10 +80,28 @@ describe("ApiKeyAuthenticator", () => {
         new ApiKeyAuthenticator(
           "https://api.example.com",
           "X-Api-Key",
+          "",
+          ApiKeyLocation.HEADER,
+        ),
+    ).toThrow(/must not be empty/);
+    expect(
+      () =>
+        new ApiKeyAuthenticator(
+          "https://api.example.com",
+          "X-Api-Key",
           "   ",
           ApiKeyLocation.HEADER,
         ),
     ).toThrow(TypeError);
+    expect(
+      () =>
+        new ApiKeyAuthenticator(
+          "https://api.example.com",
+          "X-Api-Key",
+          "   ",
+          ApiKeyLocation.HEADER,
+        ),
+    ).toThrow(/must not be empty/);
   });
 
   it("HEADER location rejects a non ASCII key", () => {
@@ -186,6 +204,15 @@ describe("ApiKeyAuthenticator", () => {
           "",
           ApiKeyLocation.COOKIE,
         ),
+    ).toThrow(TypeError);
+    expect(
+      () =>
+        new ApiKeyAuthenticator(
+          "https://api.example.com",
+          "SESSION_ID",
+          "",
+          ApiKeyLocation.COOKIE,
+        ),
     ).toThrow("API key value for 'SESSION_ID' must not be empty");
   });
 
@@ -242,6 +269,7 @@ describe("ApiKeyAuthenticator", () => {
       "abc123",
     );
     expect(Object.keys(auth.getAuthHeaders())).toEqual(["X-API-Key"]);
+    expect(auth.getAuthHeaders()).toEqual({ "X-API-Key": "abc123" });
   });
 
   it("an API key is sent only at its own location and not at the other two", () => {
@@ -282,9 +310,16 @@ describe("ApiKeyAuthenticator", () => {
       ApiKeyQueryAuthenticator,
       SessionCookieAuthenticator,
     ]) {
-      expect(() => new Wrapper("https://api.example.com", "")).toThrow(
-        TypeError,
-      );
+      const thrown = (() => {
+        try {
+          new Wrapper("https://api.example.com", "");
+          return undefined;
+        } catch (e) {
+          return e;
+        }
+      })();
+      expect(thrown).toBeInstanceOf(TypeError);
+      expect((thrown as Error).message).toMatch(/must not be empty/);
     }
   });
 
@@ -375,24 +410,21 @@ describe("ApiKeyAuthenticator", () => {
 
   it("a Unicode space is not blank and is a valid query key", () => {
     for (const value of ["\u00a0", "\u2003"]) {
-      expect(
-        () =>
-          new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "api_key",
-            value,
-            ApiKeyLocation.QUERY,
-          ),
-      ).not.toThrow();
-      expect(
-        () =>
-          new ApiKeyAuthenticator(
-            "https://api.example.com",
-            "SESSION_ID",
-            value,
-            ApiKeyLocation.COOKIE,
-          ),
-      ).not.toThrow();
+      const query = new ApiKeyAuthenticator(
+        "https://api.example.com",
+        "api_key",
+        value,
+        ApiKeyLocation.QUERY,
+      );
+      expect(query.getQueryParams()).toEqual({ api_key: value });
+      expect(query.getAuthHeaders()).toEqual({});
+      const cookie = new ApiKeyAuthenticator(
+        "https://api.example.com",
+        "SESSION_ID",
+        value,
+        ApiKeyLocation.COOKIE,
+      );
+      expect(cookie.getCookieParams()).toEqual({ SESSION_ID: value });
     }
   });
 

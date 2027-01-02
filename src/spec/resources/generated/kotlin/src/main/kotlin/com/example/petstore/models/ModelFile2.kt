@@ -13,15 +13,20 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class ModelFile2(
-    /**
-     * The `checksum` property.
-     */
-    @SerialName("checksum")
-    val checksum: String? = null,
-)
+  /**
+   * The `checksum` property.
+   */
+  @SerialName("checksum")
+  val checksum: String? = null,
+) {
+}

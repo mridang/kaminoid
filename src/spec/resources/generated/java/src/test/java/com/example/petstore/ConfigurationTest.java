@@ -12,6 +12,7 @@ package com.example.petstore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -41,6 +42,7 @@ class ConfigurationTest {
     Configuration.Builder builder = Configuration.builder();
 
     assertNotNull(builder);
+    assertInstanceOf(Configuration.Builder.class, builder);
   }
 
   @Test
@@ -184,6 +186,7 @@ class ConfigurationTest {
     Configuration second = Configuration.defaultConfiguration();
 
     assertNotSame(first, second);
+    assertEquals("/api/v3", first.getBaseUrl());
     assertEquals(first.getBaseUrl(), second.getBaseUrl());
   }
 
@@ -255,6 +258,9 @@ class ConfigurationTest {
                     java.lang.reflect.Modifier.isStatic(m.getModifiers())
                         && m.getName().startsWith("set"));
     assertFalse(hasStaticSetter);
+
+    Configuration.builder().baseUrl("https://elsewhere.example.com").build();
+    assertEquals("/api/v3", Configuration.defaultConfiguration().getBaseUrl());
   }
 
   @Test

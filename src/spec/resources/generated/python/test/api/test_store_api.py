@@ -502,9 +502,13 @@ class TestStoreApiNestedContainer:
 
         result = await api.get_grouped_categories()
 
+        assert len(result) == 2
         assert isinstance(result[0]["a"], Category)
         assert result[0]["a"].id == 1
         assert result[0]["a"].name == "Dogs"
+        assert isinstance(result[1]["b"], Category)
+        assert result[1]["b"].id == 2
+        assert result[1]["b"].name == "Cats"
 
 
 def _recording_server(

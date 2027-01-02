@@ -78,7 +78,9 @@ import Testing
     var dumped = ""
     dump(auth, to: &dumped)
     #expect(!dumped.contains("dump-secret-token"), "dump leaked the secret: \(dumped)")
+    #expect(dumped.contains("BearerAuthenticator"), "dump does not name the type: \(dumped)")
     #expect(Mirror(reflecting: auth).children.isEmpty)
+    #expect(String(describing: auth).contains("BearerAuthenticator"))
   }
 
   @Test("empty token is rejected at construction")
@@ -374,6 +376,16 @@ import Testing
   func testATokenFromATokenProviderIsSentUnderTheSameBearerPrefixRuleAsAStaticToken() async throws {
     let auth = BearerAuthenticator(host: "https://api.example.com", tokenProvider: { "Bearer xyz" })
     #expect(try await auth.authHeaders() == ["Authorization": "Bearer xyz"])
+    let plain = BearerAuthenticator(host: "https://api.example.com", tokenProvider: { "xyz" })
+    #expect(try await plain.authHeaders() == ["Authorization": "Bearer xyz"])
+    for token in ["Bearer xyz", "bearer abc", "BEARER xyz", "Bearer Bearer xyz", "bearerxyz"] {
+      let fromStatic = try await BearerAuthenticator(host: "https://api.example.com", token: token)
+        .authHeaders()
+      let fromProvider = try await BearerAuthenticator(
+        host: "https://api.example.com", tokenProvider: { token }
+      ).authHeaders()
+      #expect(fromProvider == fromStatic, "provider and static token disagree for \(token)")
+    }
   }
 
   @Test("a credential given as a secret is sent plain and never printed")

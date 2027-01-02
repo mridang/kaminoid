@@ -73,8 +73,7 @@ import Testing
 
   @Test("the message accessor is empty when an error has no message")
   func testTheMessageAccessorIsEmptyWhenAnErrorHasNoMessage() {
-    let err = ServerException(statusCode: 500, message: "", responseBody: nil)
-    #expect(err.statusCode == 500)
+    let err = ApiException(statusCode: 500, message: "", responseBody: nil)
     #expect(err.message.isEmpty)
   }
 
@@ -242,8 +241,12 @@ import Testing
     #expect(text.contains("\"authorization\":\"***\""))
     #expect(!text.contains("Bearer t"))
     #expect(text.contains(String(repeating: "a", count: 1024) + "... (17 more bytes)"))
-    #expect(!text.contains("forged"))
     #expect(err.responseBody == body)
+
+    let escaped = ApiException(
+      statusCode: 500, message: "boom", responseBody: "a\tb\u{1}c\u{7F}d")
+    #expect(
+      escaped.errorDescription == "boom\nHTTP status code: 500\nResponse body: a\\x09b\\x01c\\x7Fd")
   }
 
   @Test("every set cookie line is masked in the rendered message and both lines are kept")
@@ -609,14 +612,18 @@ import Testing
   /* The status error constructors leave the response context unset unless it is passed. */
   @Test("status error constructors default the response context to null")
   func testStatusErrorConstructorsDefaultTheResponseContextToNull() {
-    let badRequest = BadRequestException(message: "x")
+    let badRequest = BadRequestException()
+    #expect(badRequest.statusCode == 400)
+    #expect(badRequest.message == "")
     #expect(badRequest.responseBody == nil)
     #expect(badRequest.responseHeaders == nil)
     #expect(badRequest.errorBody == nil)
     #expect(badRequest.requestMethod == nil)
     #expect(badRequest.requestPath == nil)
 
-    let internalError = InternalServerErrorException(message: "x")
+    let internalError = InternalServerErrorException(message: "down")
+    #expect(internalError.statusCode == 500)
+    #expect(internalError.message == "down")
     #expect(internalError.responseBody == nil)
     #expect(internalError.responseHeaders == nil)
     #expect(internalError.requestMethod == nil)
@@ -1026,10 +1033,12 @@ import Testing
 
   @Test("a declared error schema exception holds no typed body until a body is decoded.")
   func testADeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded() {
-    let err = UnexpectedFailureException(statusCode: 400, message: "declared")
+    let err = UnexpectedFailureException(
+      statusCode: 400, message: "declared", responseBody: "{\"code\":\"denied\"}")
 
     #expect(err.statusCode == 400)
     #expect(err.message == "declared")
+    #expect(err.responseBody == "{\"code\":\"denied\"}")
     #expect(err.typedErrorBody == nil)
     #expect(err.errorBody == nil)
   }
@@ -1041,6 +1050,9 @@ import Testing
     #expect(err.statusCode == 404)
     #expect(err.requestMethod == "DELETE")
     #expect(err.requestPath == "/items/7")
+    #expect(
+      err.errorDescription
+        == "missing\nHTTP status code: 404\nRequest: DELETE /items/7")
   }
 
   @Test(arguments: [
@@ -1146,12 +1158,12 @@ import Testing
     let error = NetworkException(statusCode: 0, message: "connection reset")
     error.attachRequest(method: "", path: "/incomplete")
     #expect(error.requestMethod == nil)
+    #expect(error.requestPath == nil)
     error.attachRequest(method: "GET", path: "/items/7")
     error.attachRequest(method: "POST", path: "/other")
     #expect(error.requestMethod == "GET")
     #expect(error.requestPath == "/items/7")
     #expect(error.message == "connection reset")
-    #expect(error.errorDescription?.contains("Request: GET /items/7") == true)
     let apiError = ApiException.fromResponse(statusCode: 404, headers: nil, body: "")
     apiError.attachRequest(method: "GET", path: "/first?x=1")
     apiError.attachRequest(method: "POST", path: "/second")

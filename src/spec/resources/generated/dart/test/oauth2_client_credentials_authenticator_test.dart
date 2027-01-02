@@ -321,6 +321,7 @@ void main() {
 
         await auth.authHeadersAsync();
 
+        expect(client.lastUrl, equals('https://auth.example.com/token'));
         expect(
           client.lastBody,
           equals(

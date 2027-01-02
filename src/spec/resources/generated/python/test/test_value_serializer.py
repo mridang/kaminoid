@@ -1164,6 +1164,7 @@ class TestObjectValuedParameters:
         )
         reserved = result.pop("path")
         assert isinstance(reserved, AllowReservedValue)
+        assert reserved.value == "a/b"
         assert result == {
             "term": "a b",
             "tags": ["x", "y"],

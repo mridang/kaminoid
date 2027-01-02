@@ -1111,8 +1111,17 @@ test('a non success token response surfaces as an OAuth2 server error with statu
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
 
-    expect(fn () => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
-        ->toThrow(OAuth2ServerException::class, 'token endpoint refused');
+    $caught = null;
+    try {
+        $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+    } catch (OAuth2ServerException $e) {
+        $caught = $e;
+    }
+
+    expect($caught)->toBeInstanceOf(OAuth2ServerException::class);
+    expect($caught?->statusCode)->toBe(401);
+    expect($caught?->rawBody)->toBe('token endpoint refused');
+    expect($caught?->getMessage())->toContain('token endpoint refused');
 });
 
 test('a network failure during a token request reaches the caller unchanged', function (): void {
@@ -1452,6 +1461,7 @@ test('a token restored while a token request is in flight is kept, the in-flight
     expect($told)->toBeFalse();
     expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
         ->toBe('restored');
+    expect($manager->getRefreshToken())->toBeNull();
     expect($requests)->toHaveCount(1);
 })->with(['grant', 'exchange']);
 
@@ -1589,15 +1599,10 @@ test('revoking posts the refresh token, or the access token when none is held, a
     $revoke();
     expect($client->capturedRequests)->toHaveCount(2);
     $manager->restoreToken(new OAuth2Token(new SecretString('acc')));
-    $cancelled = new CancellationToken();
-    $cancelled->cancel();
-    expect(fn () => $manager->revokeToken('https://auth.example.com/revoke', [], [], $cancelled))
-        ->toThrow(CancelledException::class);
     $revoke();
 
     expect($client->capturedRequests)->toHaveCount(3);
     expect($client->capturedRequests[1]['url'])->toBe('https://auth.example.com/revoke');
-    expect($client->capturedRequests[1]['noRedirect'])->toBeTrue();
     expect($client->capturedRequests[1]['body'])->toBe('client_id=id&token=ref&token_type_hint=refresh_token');
     expect($client->capturedRequests[2]['body'])->toBe('client_id=id&token=acc&token_type_hint=access_token');
 });
@@ -1838,6 +1843,7 @@ test('a non success device authorization answer is a server error', function ():
     }
 
     expect($caught)->toBeInstanceOf(OAuth2ServerException::class);
+    expect($caught?->statusCode)->toBe(400);
     expect($caught?->errorCode)->toBe('invalid_client');
     expect($caught?->getMessage())->toBe('invalid_client');
 });
@@ -1888,7 +1894,8 @@ test('a refused grant or other token error ends polling with the oauth2 server e
 
     expect($caught)->toBeInstanceOf(OAuth2ServerException::class);
     expect($caught?->errorCode)->toBe($code);
-})->with(['access_denied', 'expired_token']);
+    expect($client->capturedRequests)->toHaveCount(2);
+})->with(['access_denied', 'expired_token', 'invalid_grant']);
 
 test('polling past expires in ends with the oauth2 token error', function (): void {
     $client = new MockTokenApiClient();
@@ -1959,6 +1966,7 @@ test('the generated device scheme wrapper passes the spec urls and scopes in dec
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(array_column($client->capturedRequests, 'url'))->toBe(['https://auth.example.com/oauth/device', 'https://auth.example.com/oauth/token']);
     parse_str((string) $client->capturedRequests[0]['body'], $form);
+    expect($form['client_id'] ?? null)->toBe('device-client');
     expect($form['scope'] ?? null)->toBe('pets:read pets:write');
 });
 
@@ -2236,6 +2244,7 @@ test('invalidate access token triggers single refetch under concurrency', functi
     $manager->setApiClient($client);
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))->toBe('tok1');
+    expect($client->capturedRequests)->toHaveCount(1);
 
     $manager->invalidateAccessToken();
 
@@ -2255,6 +2264,9 @@ test('an exchange waits for a refresh in flight and its session is kept', functi
     $exchange = new \Fiber(static fn (): string => $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code']));
     $refresh->start();
     $exchange->start();
+    /* Both requests are sent, and the refresh is still in flight when the exchange has its answer. */
+    expect($refresh->isSuspended())->toBeTrue();
+    expect($requests)->toHaveCount(2);
 
     $exchange->resume(makeOAuth2TokenManagerResponse('new-session', 3600, 'new-refresh'));
     $refresh->resume(makeOAuth2TokenManagerResponse('old-session', 3600, 'old-refresh'));

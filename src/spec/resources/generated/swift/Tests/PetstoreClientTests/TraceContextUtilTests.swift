@@ -23,6 +23,8 @@ import Testing
 
     // Should not crash with empty headers dictionary
     TraceContextUtil.injectTraceContext(headers: &headers)
+
+    #expect(headers.isEmpty)
   }
 
   @Test("does not inject traceparent without OTel")
@@ -71,6 +73,7 @@ import Testing
 
     TraceContextUtil.injectTraceContext(headers: &headers)
 
+    #expect(headers.count == 3)
     #expect(headers["Authorization"] == "Bearer token")
     #expect(headers["Content-Type"] == "application/json")
     #expect(headers["X-Request-ID"] == "abc-123")

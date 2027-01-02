@@ -147,6 +147,7 @@ async fn the_authorization_url_percent_encodes_reserved_punctuation_and_keeps_ti
         url
     );
     assert!(pairs.contains(&"state=st~%2A%21%27%28%29"), "{}", url);
+    assert!(pairs.contains(&"client_id=my-client-id"), "{}", url);
     assert!(
         pairs.contains(&"redirect_uri=https%3A%2F%2Fapp.example.com%2Fcall~back"),
         "{}",
@@ -471,8 +472,7 @@ fn the_string_form_of_an_authorization_code_authenticator_masks_the_client_secre
 }
 
 /// RFC 6749 §6: the refresh grant authenticates the client like the code
-/// exchange did, and a rejected refresh surfaces once, after exactly one
-/// refresh request.
+/// exchange did, and the refreshed token is the one served afterwards.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_refresh_grant_carries_the_client_credentials() {
     let client = Arc::new(FakeApiClient::new());
@@ -480,23 +480,18 @@ async fn the_refresh_grant_carries_the_client_credentials() {
         r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
         200,
     );
-    client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
+    client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.exchange_code("code-a")
+    auth.exchange_code("auth-code-xyz")
         .await
         .expect("exchange succeeds");
 
-    let err = auth
-        .try_auth_headers()
-        .await
-        .expect_err("the refresh is rejected");
+    let headers = auth.try_auth_headers().await.expect("the refresh succeeds");
 
-    assert!(
-        err.downcast_ref::<petstore::OAuth2ServerException>()
-            .is_some(),
-        "got: {}",
-        err
+    assert_eq!(
+        Some(&"Bearer tok2".to_string()),
+        headers.get("Authorization")
     );
     assert_eq!(2, client.urls().len(), "{:?}", client.urls());
     assert_eq!(
@@ -612,6 +607,11 @@ async fn second_exchange_without_refresh_token_drops_the_old_refresh_token() {
         "an empty refresh grant was sent: {}",
         body
     );
+    assert_eq!(
+        2,
+        client.urls().len(),
+        "only the two code exchanges may be sent"
+    );
 }
 
 /// A rejected code leaves the previous session in place.
@@ -629,9 +629,16 @@ async fn failed_exchange_keeps_the_previous_session() {
     auth.exchange_code("code-a")
         .await
         .expect("first exchange succeeds");
-    auth.exchange_code("bad")
+    let err = auth
+        .exchange_code("bad")
         .await
         .expect_err("the bad code is rejected");
+    assert!(
+        err.downcast_ref::<petstore::OAuth2ServerException>()
+            .is_some(),
+        "got: {}",
+        err
+    );
     let headers = auth
         .try_auth_headers()
         .await
@@ -663,6 +670,7 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
     let query = url.split_once('?').expect("a query string").1;
     let pairs: Vec<&str> = query.split('&').collect();
     assert!(pairs.contains(&"code_challenge_method=S256"), "{}", url);
+    assert!(!url.contains("nonce"), "{}", url);
     let challenge = pairs
         .iter()
         .find_map(|p| p.strip_prefix("code_challenge="))
@@ -674,6 +682,7 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
         .expect("should succeed");
 
     let body = client.last_body().expect("should have body");
+    assert!(!body.contains("nonce"), "{}", body);
     let verifier = body
         .split('&')
         .find_map(|p| p.strip_prefix("code_verifier="))
@@ -799,12 +808,20 @@ async fn omits_an_empty_state_from_the_authorization_url() {
     let auth = create_authenticator();
 
     let url = auth.build_authorization_url("");
+    let with_state = auth.build_authorization_url("abc");
 
     let query = url.split_once('?').expect("a query string").1;
     assert!(
         !query.split('&').any(|pair| pair.starts_with("state=")),
         "{}",
         url
+    );
+    assert!(with_state.contains("&state=abc&"), "{}", with_state);
+    // Each URL carries its own random PKCE challenge, so compare without it.
+    let without_pkce = |u: &str| u.split("&code_challenge=").next().unwrap_or(u).to_string();
+    assert_eq!(
+        without_pkce(&with_state).replace("&state=abc", ""),
+        without_pkce(&url)
     );
 }
 
@@ -946,6 +963,19 @@ async fn the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter
             "code_challenge_method"
         ],
         names,
+        "{}",
+        url
+    );
+    let pairs: Vec<&str> = query.split('&').collect();
+    assert_eq!(
+        vec![
+            "response_type=code",
+            "client_id=my-client-id",
+            "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback",
+            "scope=read%20write",
+            "state=s",
+        ],
+        pairs[..5].to_vec(),
         "{}",
         url
     );

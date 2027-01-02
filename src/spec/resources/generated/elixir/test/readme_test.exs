@@ -83,8 +83,13 @@ defmodule PetstoreClient.ReadmeTest do
 
   test "the skills guide documents the retries in its configuration section" do
     skills = File.read!("SKILLS.md")
+    [_, configuration] = String.split(skills, "\n## Configuration\n", parts: 2)
+    [configuration | _] = String.split(configuration, "\n## ", parts: 2)
+    [_, retries] = String.split(configuration, "\n### Retries\n", parts: 2)
+    [retries | _] = String.split(retries, "\n### ", parts: 2)
 
-    assert skills =~ ~r/## Configuration.*### Retries.*max_retries/s
+    assert retries =~ "`max_retries`"
+    assert retries =~ "`Retry-After`"
 
     for name <- ["`offset`", "`page`", "`has_more`", "`next_url`"] do
       assert skills =~ name
@@ -287,7 +292,10 @@ defmodule PetstoreClient.ReadmeTest do
     end
 
     test "the readme names the versioning policy the package follows" do
-      assert File.read!("README.md") =~ "The package follows semantic versioning"
+      readme = File.read!("README.md")
+
+      assert readme =~ "### Versioning"
+      assert readme =~ "The package follows semantic versioning"
     end
 
     test "the readme and the skills guide describe a graceful close" do
@@ -404,7 +412,21 @@ defmodule PetstoreClient.ReadmeTest do
         Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, example)
         |> Enum.map(fn [_, arm] -> arm end)
 
+      assert length(arms) == 3
       assert List.last(arms) == "{:error, e}"
+
+      cond_arms =
+        Regex.scan(~r/^          ([\w.]+\?\(e\)|true) ->$/m, example)
+        |> Enum.map(fn [_, arm] -> arm end)
+
+      assert cond_arms == [
+               "PetstoreClient.Errors.ClientException.client_error?(e)",
+               "PetstoreClient.Errors.ServerException.server_error?(e)",
+               "PetstoreClient.Errors.ApiException.api_error?(e)",
+               "PetstoreClient.Errors.OpenAPIException.open_api_error?(e)",
+               "true"
+             ]
+
       assert example =~ "PetstoreClient.Errors.OpenAPIException.open_api_error?(e)"
 
       # What is no SDK error goes on to the caller and has no arm that prints it.
@@ -468,6 +490,9 @@ defmodule PetstoreClient.ReadmeTest do
     assert flat =~ "Every operation takes a `:cancellation_token` option"
     assert flat =~ "`TransportOptions.new(cancellation_token: token)`"
     assert flat =~ "sets a client-level token"
+
+    assert flat =~
+             "the client-level and the per-call tokens are merged, so either one cancels the call"
   end
 
   test "the readme cancellation section names what cancels a call and the error it throws" do
@@ -644,6 +669,7 @@ defmodule PetstoreClient.ReadmeTest do
   test "the readme documents the retry option and does not say requests are never retried" do
     readme = File.read!("README.md")
 
+    assert readme =~ "### Automatic retries"
     assert readme =~ "`should_retry` in the per-call options"
     assert readme =~ "up to `max_retries` times"
     refute readme =~ ~r/never retried requests|requests are never retried/i

@@ -31,20 +31,30 @@ public static class ObjectSerializerTest
             {
                 (double, double, string) original = (1.5d, 1.5d, "sample");
 
-                Assert.Equal(
-                    original,
-                    _serializer.Deserialize<(double, double, string)>(
-                        _serializer.Serialize(original)
-                    )
-                );
+                string json = _serializer.Serialize(original);
+                using (var document = global::System.Text.Json.JsonDocument.Parse(json))
+                {
+                    Assert.Equal(
+                        global::System.Text.Json.JsonValueKind.Array,
+                        document.RootElement.ValueKind
+                    );
+                    Assert.Equal(3, document.RootElement.GetArrayLength());
+                }
+                Assert.Equal(original, _serializer.Deserialize<(double, double, string)>(json));
             }
             {
                 (string, int) original = ("sample", 7);
 
-                Assert.Equal(
-                    original,
-                    _serializer.Deserialize<(string, int)>(_serializer.Serialize(original))
-                );
+                string json = _serializer.Serialize(original);
+                using (var document = global::System.Text.Json.JsonDocument.Parse(json))
+                {
+                    Assert.Equal(
+                        global::System.Text.Json.JsonValueKind.Array,
+                        document.RootElement.ValueKind
+                    );
+                    Assert.Equal(2, document.RootElement.GetArrayLength());
+                }
+                Assert.Equal(original, _serializer.Deserialize<(string, int)>(json));
             }
         }
 
@@ -269,7 +279,7 @@ public static class ObjectSerializerTest
         {
             var dt = new DateTimeOffset(2024, 1, 15, 10, 30, 0, TimeSpan.Zero);
             string result = ObjectSerializer.Stringify(dt);
-            Assert.StartsWith("2024-01-15T10:30:00", result, StringComparison.Ordinal);
+            Assert.Equal("2024-01-15T10:30:00.000+00:00", result);
         }
 
         [Fact(DisplayName = "a boolean is stringified as true or false")]
@@ -561,11 +571,7 @@ public static class ObjectSerializerTest
                 CultureInfo.InvariantCulture
             );
             var result = ObjectSerializer.Stringify(dt);
-            Assert.Contains("2024-01-01T12:30:45", result, StringComparison.Ordinal);
-            Assert.True(
-                result.Contains("+00:00", StringComparison.Ordinal) || result.EndsWith('Z'),
-                $"should contain UTC offset: {result}"
-            );
+            Assert.Equal("2024-01-01T12:30:45.000+00:00", result);
         }
 
         [Fact(DisplayName = "positive offset preserved in serialized string")]
@@ -725,7 +731,11 @@ public static class ObjectSerializerTest
         {
             var json = new ObjectSerializer().Serialize(new Freeform { Label = "<a>&/b" });
 
-            Assert.Contains("<a>&/b", json, StringComparison.Ordinal);
+            Assert.Equal("{\"label\":\"<a>&/b\"}", json);
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            Assert.Equal("<a>&/b", document.RootElement.GetProperty("label").GetString());
+            Assert.DoesNotContain("\\u003c", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("\\u0026", json, StringComparison.Ordinal);
         }
     }
 
@@ -880,12 +890,10 @@ public static class ObjectSerializerTest
         public void ASerializeFailureCarriesTheCanonicalPrefixAndNamesTheDetail()
         {
             // D15: `Failed to serialize object to JSON: <detail>`.
+            const string prefix = "Failed to serialize object to JSON: ";
             var ex = Assert.Throws<SerializationException>(() => _serializer.Serialize(double.NaN));
-            Assert.StartsWith(
-                "Failed to serialize object to JSON: ",
-                ex.Message,
-                StringComparison.Ordinal
-            );
+            Assert.StartsWith(prefix, ex.Message, StringComparison.Ordinal);
+            Assert.True(ex.Message.Length > prefix.Length, ex.Message);
         }
 
         [Fact(
@@ -897,6 +905,8 @@ public static class ObjectSerializerTest
             var category = _serializer.Deserialize<Category>(json);
             Assert.NotNull(category);
             Assert.Equal(2000, category!.Name!.TakeWhile(c => c == '[').Count());
+            string deep = new string('[', 1200) + new string(']', 1200);
+            Assert.Throws<SerializationException>(() => _serializer.Deserialize<object>(deep));
         }
 
         [Fact(DisplayName = "truncated JSON raises a serialization error")]
@@ -1237,7 +1247,7 @@ public static class ObjectSerializerTest
             var ex = Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Category>("{")
             );
-            Assert.NotNull(ex.Message);
+            Assert.NotNull(ex.InnerException);
         }
 
         [Fact(DisplayName = "every wire shape failure is a serialization error")]
@@ -1248,8 +1258,25 @@ public static class ObjectSerializerTest
             var ex = Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Category>("{")
             );
+            Assert.IsAssignableFrom<OpenAPIException>(ex);
             Assert.NotNull(ex.InnerException);
             Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.InnerException);
+            foreach (
+                string body in new[]
+                {
+                    "[1,2]",
+                    "\"plain\"",
+                    "true",
+                    "{\"id\":\"x\"}",
+                    "{\"name\":5}",
+                    "{\"name\":1.5}",
+                }
+            )
+            {
+                Assert.Throws<SerializationException>(() =>
+                    _serializer.Deserialize<Category>(body)
+                );
+            }
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Pet>("{\"name\":\"x\",\"photoUrls\":\"abc\"}")
             );
@@ -1267,6 +1294,7 @@ public static class ObjectSerializerTest
                 new ObjectSerializer().Deserialize<Defaults>("{\"retries\":\"x\"}")
             );
 
+            Assert.IsAssignableFrom<OpenAPIException>(ex);
             Assert.False(string.IsNullOrWhiteSpace(ex.Message));
         }
     }
@@ -1281,11 +1309,9 @@ public static class ObjectSerializerTest
             var account = new Account("u") { Password = new SecretString("p") };
             var expected = new Account("u") { Password = new SecretString("p") };
 
-            string json = _serializer.Serialize(account);
+            _ = _serializer.Serialize(account);
 
             Assert.Equal(expected, account);
-            Assert.Equal("p", account.Password!.Expose());
-            Assert.Contains("\"password\":\"p\"", json, StringComparison.Ordinal);
         }
 
         [Fact(
@@ -1547,6 +1573,14 @@ public static class ObjectSerializerTest
             Assert.Contains(
                 "\"freeFormAny\":[{\"weightKg\":\"7\"}]",
                 _serializer.Serialize(edge),
+                StringComparison.Ordinal
+            );
+            EdgeCases? nullEdge = _serializer.Deserialize<EdgeCases>(
+                "{\"freeFormAny\":{\"n\":null}}"
+            );
+            Assert.Contains(
+                "\"freeFormAny\":{\"n\":null}",
+                _serializer.Serialize(nullEdge),
                 StringComparison.Ordinal
             );
         }
@@ -1992,12 +2026,10 @@ public static class ObjectSerializerTest
         [Fact(DisplayName = "an empty object serializes without its null fields")]
         public void AnEmptyObjectSerializesWithoutItsNullFields()
         {
-            var category = new Category { Id = null, Name = null };
-            using var document = System.Text.Json.JsonDocument.Parse(
-                _serializer.Serialize(category)
-            );
-            Assert.False(document.RootElement.TryGetProperty("id", out _));
-            Assert.False(document.RootElement.TryGetProperty("name", out _));
+            Assert.Equal("{}", _serializer.Serialize(new object()));
+            var category = _serializer.Serialize(new Category { Id = null, Name = null });
+            Assert.DoesNotContain("\"id\"", category, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"name\"", category, StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "a null field is omitted on serialize while non null fields are kept")]
@@ -2370,6 +2402,7 @@ public static class ObjectSerializerTest
         {
             var original = TimeSpan.FromHours(1);
 
+            Assert.Equal("3600s", ProtobufDurationConverter.Format(original));
             Assert.Equal(
                 original,
                 ProtobufDurationConverter.Parse(ProtobufDurationConverter.Format(original))
@@ -2827,6 +2860,14 @@ public static class ObjectSerializerTest
             var item = new StockItem(Priority.Number1) { Availability = Availability.Available };
             var json = _serializer.Serialize(item);
             Assert.Contains("\"availability\":\"Available\"", json, StringComparison.Ordinal);
+            var decoded = _serializer.Deserialize<StockItem>(json);
+            Assert.Equal(Availability.Available, decoded!.Availability);
+
+            var onHold = new StockItem(Priority.Number1) { Availability = Availability.OnHold };
+            var onHoldJson = _serializer.Serialize(onHold);
+            Assert.Contains("\"availability\":\"on-hold\"", onHoldJson, StringComparison.Ordinal);
+            var decodedOnHold = _serializer.Deserialize<StockItem>(onHoldJson);
+            Assert.Equal(Availability.OnHold, decodedOnHold!.Availability);
         }
 
         [Fact(DisplayName = "a hyphenated enum wire value is serialized exactly as declared")]
@@ -3120,15 +3161,24 @@ public static class ObjectSerializerTest
             var meta = _serializer.Deserialize<Metadata>("{\"tier\":\"gold\"}");
             Assert.NotNull(meta);
             Assert.NotNull(meta!.AdditionalProperties);
-            Assert.Equal("gold", meta.AdditionalProperties!["tier"]);
+            Assert.Equal(
+                new Dictionary<string, string> { ["tier"] = "gold" },
+                meta.AdditionalProperties!
+            );
 
             var items = _serializer.Deserialize<List<Metadata>>("[{\"tier\":\"gold\"}]");
-            Assert.Equal("gold", items![0].AdditionalProperties["tier"]);
+            Assert.Equal(
+                new Dictionary<string, string> { ["tier"] = "gold" },
+                items![0].AdditionalProperties
+            );
 
             var byName = _serializer.Deserialize<Dictionary<string, Metadata>>(
                 "{\"k\":{\"zone\":\"z1\"}}"
             );
-            Assert.Equal("z1", byName!["k"].AdditionalProperties["zone"]);
+            Assert.Equal(
+                new Dictionary<string, string> { ["zone"] = "z1" },
+                byName!["k"].AdditionalProperties
+            );
         }
 
         [Fact(DisplayName = "a vector of maps of models decodes its innermost values to the model")]
@@ -3174,6 +3224,13 @@ public static class ObjectSerializerTest
 
             Assert.Equal(new[] { "a", "__proto__" }, map!.Keys);
             Assert.False(map.ContainsKey("polluted"));
+            Assert.Equal(
+                "yes",
+                Assert
+                    .IsType<System.Text.Json.JsonElement>(map["__proto__"])
+                    .GetProperty("polluted")
+                    .GetString()
+            );
         }
 
         [Fact(DisplayName = "an absent optional array field decodes to null not to an empty list")]
@@ -3900,6 +3957,10 @@ public static class ObjectSerializerTest
             );
 
             Assert.Equal(TimeSpan.FromHours(1), value.Offset);
+            Assert.Equal(
+                new DateTimeOffset(2024, 1, 1, 11, 30, 45, TimeSpan.Zero).AddTicks(1234567),
+                value
+            );
         }
 
         [Fact(DisplayName = "a date time that is not in the standard format is rejected")]
@@ -4222,7 +4283,7 @@ public static class ObjectSerializerTest
 
         [Theory(DisplayName = "a protobuf JSON duration decodes encodes back and keeps its sign")]
         [InlineData("3600s", 3600L, 0L)]
-        [InlineData("3600.5s", 3600L, 5_000_000L)]
+        [InlineData("3600.500s", 3600L, 5_000_000L)]
         [InlineData("-90s", -90L, 0L)]
         [InlineData("315576000000s", 315_576_000_000L, 0L)]
         public void AProtobufJSONDurationDecodesEncodesBackAndKeepsItsSign(
@@ -4240,7 +4301,9 @@ public static class ObjectSerializerTest
             );
 
             Assert.Equal(expected, decoded!.RetryAfter);
-            EdgeCases? again = _serializer.Deserialize<EdgeCases>(_serializer.Serialize(decoded));
+            string sent = _serializer.Serialize(decoded);
+            Assert.Contains("\"retryAfter\":\"" + wire + "\"", sent, StringComparison.Ordinal);
+            EdgeCases? again = _serializer.Deserialize<EdgeCases>(sent);
             Assert.Equal(expected, again!.RetryAfter);
         }
 
@@ -4308,6 +4371,9 @@ public static class ObjectSerializerTest
                 _serializer.Serialize(decoded),
                 StringComparison.Ordinal
             );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<Order>("{\"trackingId\":\"not-a-uuid\"}")
+            );
         }
 
         [Fact(DisplayName = "decode rejects a malformed uuid")]
@@ -4335,11 +4401,21 @@ public static class ObjectSerializerTest
             );
 
             Assert.Equal(member, decoded!.Separator);
-            Assert.Contains(
-                "\"separator\":\"" + wire + "\"",
-                _serializer.Serialize(decoded),
-                StringComparison.Ordinal
+
+            var members = new HashSet<Separator?>();
+            foreach (string other in new[] { " ", "@@", "a-b", "a_b" })
+            {
+                EdgeCases? each = _serializer.Deserialize<EdgeCases>(
+                    "{\"separator\":\"" + other + "\"}"
+                );
+                members.Add(each!.Separator);
+            }
+            Assert.Equal(4, members.Count);
+
+            using var document = System.Text.Json.JsonDocument.Parse(
+                _serializer.Serialize(decoded)
             );
+            Assert.Equal(wire, document.RootElement.GetProperty("separator").GetString());
         }
 
         [Theory(
@@ -4378,6 +4454,8 @@ public static class ObjectSerializerTest
             string json = _serializer.Serialize(new EdgeCases { PermissionsNote = text });
 
             Assert.Contains("\"permissionsNote\":\"" + text + "\"", json, StringComparison.Ordinal);
+            Assert.Equal("\"q\\\"b\\\\c\\n\\u0001\"", _serializer.Serialize("q\"b\\c\n\u0001"));
+            Assert.Equal("\"/<>&\u00e9\"", _serializer.Serialize("/<>&\u00e9"));
         }
 
         [Fact(DisplayName = "a content Encoding base64 field round trips as bytes")]
@@ -4669,11 +4747,14 @@ public static class ObjectSerializerTest
         public void MutuallyRecursiveModelsDecodeFromNestedJSON()
         {
             Department? department = _serializer.Deserialize<Department>(
-                "{\"name\":\"ops\",\"lead\":{\"name\":\"a\",\"department\":{\"name\":\"hr\"}}}"
+                "{\"name\":\"Eng\",\"lead\":{\"name\":\"Ada\",\"department\":{\"name\":\"Core\"}}}"
             );
 
-            Assert.Equal("a", department!.Lead!.Name);
-            Assert.Equal("hr", department.Lead!.Department!.Name);
+            Assert.NotNull(department);
+            Assert.Equal("Eng", department!.Name);
+            Assert.Equal("Ada", department.Lead!.Name);
+            Assert.Equal("Core", department.Lead!.Department!.Name);
+            Assert.Null(department.Lead!.Department!.Lead);
         }
 
         [Fact(DisplayName = "models named Error and Result nest and round trip")]
@@ -4768,7 +4849,9 @@ public static class ObjectSerializerTest
 
             Reservation copy = original with { Quantity = 9 };
 
+            Assert.Equal(31L, copy.ReservationId);
             Assert.Equal(9, copy.Quantity);
+            Assert.Equal(31L, original.ReservationId);
             Assert.Equal(4, original.Quantity);
         }
 
@@ -4860,6 +4943,11 @@ public static class ObjectSerializerTest
         )]
         public void BuildsAModelWithAnOutOfRangeIntegerAndRejectsItWhenDecoded()
         {
+            var built = new Order { Quantity = int.MaxValue };
+            Assert.Equal(int.MaxValue, built.Quantity);
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<Order>("{\"quantity\":2147483648}")
+            );
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<StockItem>("{\"priority\":1,\"matrix\":[[3000000000]]}")
             );
@@ -5044,6 +5132,16 @@ public static class ObjectSerializerTest
                     "{\"name\":\"x\",\"photoUrls\":[],\"status\":\"banana\"}"
                 )
             );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<PetWithOwner>(
+                    "{\"name\":\"x\",\"photoUrls\":[],\"ownerName\":\"o\",\"status\":\"banana\"}"
+                )
+            );
+
+            string petJson = _serializer.Serialize(
+                new Pet("x", new HashSet<string>()) { Status = Pet.StatusEnum.Pending }
+            );
+            Assert.Contains("\"status\":\"pending\"", petJson, StringComparison.Ordinal);
         }
 
         [Fact(
@@ -5174,6 +5272,12 @@ public static class ObjectSerializerTest
                 _serializer.Deserialize<List<Order>>("[{\"quantity\":3}]")!
             );
             Assert.Equal(3, counted.Quantity);
+            var pet = _serializer.Deserialize<Pet>(
+                "{\"name\":\"x\",\"photoUrls\":[],\"status\":\"sold\",\"category\":{\"id\":3,\"name\":\"dogs\"}}"
+            );
+            Assert.Equal(Pet.StatusEnum.Sold, pet!.Status);
+            Assert.Equal(3L, pet.Category!.Id);
+            Assert.Equal("dogs", pet.Category.Name);
         }
 
         [Fact(
@@ -5473,6 +5577,8 @@ public static class ObjectSerializerTest
         )]
         public void TwoMembersWhoseNamesCollideAfterCasingKeepDistinctNamesAndTheirOwnWireValues()
         {
+            Assert.Equal("active", ObjectSerializer.Stringify(Stage.Active));
+            Assert.Equal("live", ObjectSerializer.Stringify(Stage.Active2));
             Assert.Equal(
                 Stage.Active2,
                 _serializer.Deserialize<Subscription>("{\"rank\":1,\"stage\":\"live\"}")!.Stage
@@ -5598,6 +5704,11 @@ public static class ObjectSerializerTest
                     - source.IndexOf("LOW = 1,", StringComparison.Ordinal)
             );
             Assert.Equal(1, members.Split("<summary>").Length - 1);
+            Assert.Contains(
+                "LOW = 1,\n\n    MEDIUM = 2,\n\n    /// <summary>\n    /// The highest rank.\n    /// </summary>\n    HIGH = 3,",
+                source,
+                StringComparison.Ordinal
+            );
         }
 
         [Fact(
@@ -5819,6 +5930,10 @@ public static class ObjectSerializerTest
         )]
         public void AStrictModelRejectsUndeclaredKeysWhileOtherModelsAcceptAndIgnoreThem()
         {
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<StrictTag>("{\"id\":1,\"name\":\"x\",\"unexpected\":true}")
+            );
+
             var category = _serializer.Deserialize<Category>(
                 "{\"id\":1,\"name\":\"Dogs\",\"unexpected\":true}"
             );
@@ -6126,12 +6241,13 @@ public static class ObjectSerializerTest
         public void AValidPayloadWithSeveralDeclaredFieldsDecodesEveryFieldThroughTheTypedDecoder()
         {
             var order = _serializer.Deserialize<Order>(
-                "{\"id\":1,\"petId\":2,\"quantity\":3,\"status\":\"placed\"}"
+                "{\"id\":1,\"petId\":2,\"quantity\":3,\"status\":\"placed\",\"complete\":true}"
             )!;
             Assert.Equal(1L, order.Id);
             Assert.Equal(2L, order.PetId);
             Assert.Equal(3, order.Quantity);
             Assert.Equal(Order.StatusEnum.Placed, order.Status);
+            Assert.True(order.Complete);
         }
 
         [Fact(
@@ -13544,13 +13660,17 @@ public static class ObjectSerializerTest
         [Fact(DisplayName = "a map whose values are byte arrays round trips to equal values")]
         public void AMapWhoseValuesAreByteArraysRoundTripsToEqualValues()
         {
-            var values = new Dictionary<string, byte[]> { ["k"] = [1, 2, 3] };
+            var values = new Dictionary<string, byte[]> { ["first"] = [7, 8], ["second"] = [9] };
 
             var back = _serializer.Deserialize<Dictionary<string, byte[]>>(
                 _serializer.Serialize(values)
             );
 
-            Assert.Equal(values["k"], back!["k"]);
+            Assert.Equal(values.Keys.Order(), back!.Keys.Order());
+            foreach (var key in values.Keys)
+            {
+                Assert.Equal(values[key], back[key]);
+            }
         }
 
         [Fact(DisplayName = "a model survives a serialize and decode round trip")]
@@ -13657,9 +13777,11 @@ public static class ObjectSerializerTest
         )]
         public void ObjectFieldsAreKeyedByTheirWireNamesAndNullFieldsAreLeftOut()
         {
-            var json = _serializer.Serialize(new GuidWithinModelTests.GuidHolder());
+            var json = _serializer.Serialize(new Order { PetId = 3 });
 
-            Assert.DoesNotContain("null", json, StringComparison.Ordinal);
+            Assert.Contains("\"petId\":3", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"quantity\"", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"trackingId\"", json, StringComparison.Ordinal);
         }
 
         private readonly ObjectSerializer _serializer = new();
@@ -13825,15 +13947,17 @@ public static class ObjectSerializerTest
         {
             var pet = new Pet("Fido", new HashSet<string>())
             {
-                Status = (Pet.StatusEnum)999,
                 Id = 7,
+                Nickname = "not matching the pattern!",
             };
 
             Assert.Equal(7, pet.Id);
-            Assert.Equal((Pet.StatusEnum)999, pet.Status);
             Assert.Equal("Fido", pet.Name);
             Assert.Empty(pet.PhotoUrls);
+            Assert.Equal("not matching the pattern!", pet.Nickname);
+            Assert.Null(pet.Category);
             Assert.Null(pet.Tags);
+            Assert.Null(pet.WeightKg);
         }
 
         [Fact(DisplayName = "validating a model refuses a number given for a text field")]

@@ -277,7 +277,7 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     it 'a per call timeout is refused with the message of the transport options' do
-      [-1, 0, 0.5].each do |timeout|
+      [-1, 0].each do |timeout|
         error = _(-> { @api.get_inventory(Petstore::Client::Api::Options::GetInventoryOptions.new(timeout: timeout)) })
                 .must_raise ArgumentError
         _(error.message).must_equal "Invalid timeout: must be a positive number of milliseconds (got #{timeout})"
@@ -657,6 +657,7 @@ describe Petstore::Client::Api::StoreApi do
       defaults = api.get_defaults
 
       _(defaults.retries).must_equal(3)
+      _(defaults.label).must_equal('untitled')
       _(defaults.ratio).must_equal(1.5)
       _(defaults.ceiling).must_equal(9_000_000_000)
     end

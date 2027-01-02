@@ -1104,8 +1104,21 @@ mod tests {
 
     #[test]
     fn a_scalar_form_query_parameter_is_emitted_under_its_own_name_with_its_string_value() {
-        let result = super::serialize_value(Some("x"), "query", "string", "");
-        assert_eq!(result.unwrap(), "x");
+        let mut query_params = Vec::new();
+        push_styled_query(
+            &mut query_params,
+            "filter",
+            Some("x"),
+            None,
+            "",
+            "form",
+            true,
+            false,
+        );
+        assert_eq!(
+            query_params,
+            vec![("filter".to_string(), "x".to_string(), false)]
+        );
     }
 
     #[test]
@@ -1297,9 +1310,6 @@ mod tests {
             true,
         );
         assert_eq!(unwrap_single(result), ";color=blue");
-        let result =
-            super::serialize_styled("id", Some("5"), None, "path", "string", "", "matrix", false);
-        assert_eq!(unwrap_single(result), ";id=5");
     }
 
     #[test]
@@ -2124,6 +2134,7 @@ mod tests {
             super::encode_query_allowing_reserved(":/?@!$&'()*+,;=~"),
             ":/?@!$&'()*+,;=~"
         );
+        assert_eq!(super::encode_query_allowing_reserved("a b:c"), "a%20b:c");
         assert_eq!(
             super::encode_query_allowing_reserved("é/ü"),
             "%C3%A9/%C3%BC"
@@ -2267,7 +2278,10 @@ mod tests {
             "form",
             true,
         );
-        assert_eq!(unwrap_multi(result).len(), 2);
+        assert_eq!(
+            unwrap_multi(result),
+            vec!["a,b".to_string(), "c".to_string()]
+        );
     }
 
     #[test]

@@ -34,10 +34,11 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
   end
 
   it 'the implicit flow builds an exact authorize URL with response type token and percent encoded scopes' do
-    url = auth.build_authorization_url
+    url = auth.build_authorization_url('a b')
     _(url.split('?').first).must_equal 'https://auth.example.com/authorize'
     _(url).must_include 'scope=read%20write'
-    _(URI.decode_www_form(URI(url).query.to_s).to_h).must_equal({ 'response_type' => 'token', 'client_id' => 'my_client_id', 'scope' => 'read write' })
+    _(url).must_include 'state=a%20b'
+    _(URI.decode_www_form(URI(url).query.to_s).to_h).must_equal({ 'response_type' => 'token', 'client_id' => 'my_client_id', 'scope' => 'read write', 'state' => 'a b' })
   end
 
   it 'builds authorization url with response type token' do

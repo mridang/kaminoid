@@ -70,7 +70,10 @@ describe("OAuth2ImplicitAuthenticator", () => {
   });
 
   test("omits an empty state from the authorization url", () => {
-    expect(authenticator.buildAuthorizationUrl("")).not.toContain("state=");
+    const url = authenticator.buildAuthorizationUrl("");
+
+    expect(new URL(url).searchParams.has("state")).toBe(false);
+    expect(url).toBe(authenticator.buildAuthorizationUrl());
   });
 
   test("an implicit access token may contain a tab", () => {
@@ -136,6 +139,9 @@ describe("OAuth2ImplicitAuthenticator", () => {
 
     expect(auth.buildAuthorizationUrl()).toContain(
       "client_id=a~b%2Ac%21d%27e%28f%29",
+    );
+    expect(auth.buildAuthorizationUrl("s-._~*!'() x")).toContain(
+      "&state=s-._~%2A%21%27%28%29%20x",
     );
   });
 

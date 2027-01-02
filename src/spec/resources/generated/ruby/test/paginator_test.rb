@@ -174,6 +174,7 @@ describe Petstore::Client::Paginator do
     server = after_server
     _(names(pet_api_for(server).list_pets_after_pages)).must_equal %w[p0 p1 p2 p3 p4]
     _(server.params('starting_after')).must_equal [nil, 'p1', 'p3']
+    _(server.seen.length).must_equal 3
   ensure
     server&.close
   end
@@ -530,6 +531,7 @@ describe Petstore::Client::Paginator do
     server = PagedServer.new { |_request, _number| PagedReply.ok('{"items":[],"next_cursor":"c1"}') }
     failure = assert_raises(error_class) { names(pet_api_for(server).list_pet_catalog_pages(catalog_options(cursor: 'c1'))) }
     _(failure).wont_be_kind_of Petstore::Client::Errors::ApiException
+    _(failure).wont_be_kind_of Petstore::Client::Errors::NetworkException
   ensure
     server&.close
   end

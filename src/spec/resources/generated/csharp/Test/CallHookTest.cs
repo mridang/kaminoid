@@ -131,7 +131,11 @@ public class CallHookTest
 
         Assert.Same(failure, thrown);
         Assert.Equal(["start a", "start b", "finish a 0"], log);
-        Assert.Equal(TimeSpan.Zero, Assert.Single(first.Outcomes).Duration);
+        var outcome = Assert.Single(first.Outcomes);
+        Assert.Equal(0, outcome.StatusCode);
+        Assert.Null(outcome.Headers);
+        Assert.Same(failure, outcome.Error);
+        Assert.Equal(TimeSpan.Zero, outcome.Duration);
     }
 
     private static bool CannotBeChanged(System.Reflection.PropertyInfo property) =>
@@ -277,12 +281,10 @@ public class CallHookTest
 
         var (level, pairs, _) = Assert.Single(logger.Records);
         Assert.Equal(LogLevel.Warning, level);
-        Assert.Equal(
-            ["rate_limit", 1, 0.5],
-            pairs
-                .Where(pair => pair.Key.StartsWith("retry.", StringComparison.Ordinal))
-                .Select(pair => pair.Value)
-        );
+        var values = pairs.ToDictionary(pair => pair.Key, pair => pair.Value);
+        Assert.Equal("rate_limit", values["retry.reason"]);
+        Assert.Equal(1, values["retry.attempt"]);
+        Assert.Equal(0.5, values["retry.delay"]);
     }
 
     [Fact(DisplayName = "a call hook chain returns no observer when no hook returns one")]

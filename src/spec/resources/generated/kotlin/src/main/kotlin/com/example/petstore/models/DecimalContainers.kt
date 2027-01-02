@@ -12,28 +12,32 @@
 
 package com.example.petstore.models
 
+import java.math.BigDecimal
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import java.math.BigDecimal
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class DecimalContainers(
-    /**
-     * The `amounts` property.
-     */
-    @SerialName("amounts")
-    val amounts: List<@Contextual BigDecimal>? = null,
-    /**
-     * The `uniqueAmounts` property.
-     */
-    @SerialName("uniqueAmounts")
-    val uniqueAmounts: Set<@Contextual BigDecimal>? = null,
-    /**
-     * The `amountsByName` property.
-     */
-    @SerialName("amountsByName")
-    val amountsByName: Map<String, @Contextual BigDecimal>? = null,
-)
+  /**
+   * The `amounts` property.
+   */
+  @SerialName("amounts")
+  val amounts: List<@Contextual BigDecimal>? = null,
+  /**
+   * The `uniqueAmounts` property.
+   */
+  @SerialName("uniqueAmounts")
+  val uniqueAmounts: Set<@Contextual BigDecimal>? = null,
+  /**
+   * The `amountsByName` property.
+   */
+  @SerialName("amountsByName")
+  val amountsByName: Map<String, @Contextual BigDecimal>? = null,
+) {
+}

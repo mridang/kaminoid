@@ -13,21 +13,26 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class PetCriteria(
-    /**
-     * The `breed` property.
-     */
-    @SerialName("breed")
-    val breed: String? = null,
-    /**
-     * The `minAge` property.
-     */
-    @SerialName("min_age")
-    @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-    val minAge: Int? = null,
-)
+  /**
+   * The `breed` property.
+   */
+  @SerialName("breed")
+  val breed: String? = null,
+  /**
+   * The `minAge` property.
+   */
+  @SerialName("min_age")
+  @Serializable(with = com.example.petstore.StrictIntSerializer::class)
+  val minAge: Int? = null,
+) {
+}

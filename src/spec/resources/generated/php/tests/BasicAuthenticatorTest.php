@@ -221,7 +221,7 @@ test('the string form of a basic authenticator never contains the password', fun
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret-pass');
     expect(json_encode($auth))->not->toContain('s3cret-pass');
     expect(print_r($auth, true))->not->toContain('s3cret-pass');
-    expect(print_r($auth, true))->toContain('https://api.example.com');
+    expect(print_r($auth, true))->toContain('***');
 });
 
 /**
@@ -362,6 +362,14 @@ test('a password property is masked in the string and debug forms of a model', f
     expect($printR)->toContain('***');
     // Username is non-secret and should still be visible for debugging.
     expect($printR)->toContain('alice');
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $account = new \PetstoreClient\Models\Account(username: 'user', password: new \PetstoreClient\SecretString('p@ss-word-value'));
+    expect((string) $account)->not->toContain('p@ss-word-value');
+    expect((string) $account)->toContain('password=***');
+    expect(print_r($account, true))->not->toContain('p@ss-word-value');
+    expect(print_r($account, true))->toContain('***');
+    expect(\PetstoreClient\ObjectSerializer::serialize($account))->toContain('"password":"p@ss-word-value"');
 });
 
 /**

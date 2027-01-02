@@ -190,6 +190,8 @@ describe Petstore::Client::HeaderSelector do
 
   describe '#select_accept_header (private)' do
     it 'does not set Accept header for null accepts' do
+      headers = @header_selector.select_headers(nil, 'application/json', false)
+      _(headers['Accept']).must_be_nil
       _(@header_selector.send(:select_accept_header, nil)).must_be_nil
     end
 

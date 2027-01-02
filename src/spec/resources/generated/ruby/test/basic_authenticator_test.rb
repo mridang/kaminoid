@@ -94,6 +94,7 @@ describe Petstore::Client::Auth::BasicAuthenticator do
     _(auth.inspect).wont_include 's3cret'
     _(auth.to_s).wont_include 's3cret'
     _(auth.to_s).wont_include 's3cret'
+    _(auth.to_s).must_include '***'
     _(auth.inspect).must_include 'host='
   end
 
@@ -104,6 +105,7 @@ describe Petstore::Client::Auth::BasicAuthenticator do
 
   it 'the string form of a basic authenticator never contains the password' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
+    _(auth.inspect).wont_include 's3cret'
     _(auth.to_s).wont_include 's3cret'
     _(auth.to_s).wont_include 's3cret'
   end

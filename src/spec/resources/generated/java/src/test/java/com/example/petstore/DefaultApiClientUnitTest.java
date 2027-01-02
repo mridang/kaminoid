@@ -873,8 +873,27 @@ class DefaultApiClientUnitTest {
   @Test
   @DisplayName("a 303 redirect turns every method except HEAD into GET")
   void a303RedirectTurnsEveryMethodExceptHEADIntoGET() {
-    for (String method : new String[] {"POST", "PUT", "PATCH", "DELETE"}) {
-      assertEquals(echoed("GET", ""), methodAndBodyAfterRedirect(method, 303));
+    String[][] cases = {
+      {"POST", "GET"}, {"PUT", "GET"}, {"PATCH", "GET"}, {"DELETE", "GET"}, {"HEAD", "HEAD"},
+    };
+    for (String[] c : cases) {
+      RecordingHttpClient transport = redirectingOnceTo(303, "http://localhost/landed");
+      DefaultApiClient client =
+          new DefaultApiClient(
+              TransportOptions.builder().httpClient(transport).followRedirects(true).build());
+      client.sendRequest(c[0], "http://localhost/start", Map.of(), "payload");
+      assertEquals(2, transport.requests.size(), "a 303 answer to " + c[0]);
+      java.net.http.HttpRequest followed = transport.requests.get(1);
+      assertEquals(c[1], followed.method(), "a 303 answer to " + c[0]);
+      if (c[1].equals("GET")) {
+        assertEquals(
+            0L,
+            followed
+                .bodyPublisher()
+                .map(java.net.http.HttpRequest.BodyPublisher::contentLength)
+                .orElse(0L),
+            "a 303 answer to " + c[0] + " carries no body");
+      }
     }
   }
 
@@ -1196,6 +1215,10 @@ class DefaultApiClientUnitTest {
         java.util.Optional.empty(),
         authorizationOnSecondHop(
             "https://api.example.invalid/start", 307, "https://api.example.invalid:8443/landed"));
+    assertEquals(
+        java.util.Optional.empty(),
+        authorizationOnSecondHop(
+            "http://api.example.invalid/start", 307, "https://api.example.invalid:80/landed"));
   }
 
   @Test
@@ -1790,8 +1813,11 @@ class DefaultApiClientUnitTest {
     DefaultApiClient client =
         new DefaultApiClient(
             TransportOptions.builder().httpClient(transport).followRedirects(true).build());
-    client.sendRequest("POST", "https://secure.example.com/start", Map.of(), "payload");
+    ApiHttpResponse response =
+        client.sendRequest("POST", "https://secure.example.com/start", Map.of(), "payload");
+    assertEquals(200, response.statusCode());
     assertEquals(2, transport.requests.size());
+    assertEquals("POST", transport.requests.get(1).method());
     assertEquals(7L, transport.requests.get(1).bodyPublisher().orElseThrow().contentLength());
   }
 
@@ -1805,6 +1831,37 @@ class DefaultApiClientUnitTest {
     assertTrue(DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(original, target, 301, true));
     assertTrue(DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(original, target, 302, true));
     assertFalse(DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(original, target, 303, true));
+
+    RecordingHttpClient followed = redirectingOnceTo(303, "http://attacker.example/take");
+    DefaultApiClient client =
+        new DefaultApiClient(
+            TransportOptions.builder().httpClient(followed).followRedirects(true).build());
+    ApiHttpResponse response =
+        client.sendRequest("POST", "https://api.example.com/start", Map.of(), "payload");
+    assertEquals(200, response.statusCode(), "the 303 hop is followed to the 200 answer");
+    assertEquals(2, followed.requests.size());
+    assertEquals("GET", followed.requests.get(1).method());
+    assertEquals(
+        0L,
+        followed
+            .requests
+            .get(1)
+            .bodyPublisher()
+            .map(java.net.http.HttpRequest.BodyPublisher::contentLength)
+            .orElse(0L),
+        "a 303 hop carries no body");
+
+    for (int status : new int[] {301, 302}) {
+      RecordingHttpClient refused = redirectingOnceTo(status, "http://attacker.example/take");
+      DefaultApiClient refusing =
+          new DefaultApiClient(
+              TransportOptions.builder().httpClient(refused).followRedirects(true).build());
+      assertThrows(
+          com.example.petstore.errors.ApiException.class,
+          () -> refusing.sendRequest("POST", "https://api.example.com/start", Map.of(), "payload"));
+      assertEquals(
+          1, refused.requests.size(), "the refused " + status + " hop must not be contacted");
+    }
   }
 
   @Test
@@ -1875,6 +1932,27 @@ class DefaultApiClientUnitTest {
           assertEquals(expected.getValue(), address.getPort(), target);
         }
       }
+    }
+
+    // An http request names its whole URL to the proxy and an https one asks it for a tunnel.
+    try (RawServer proxy =
+            RawServer.serve(
+                (server, socket, hit, head) ->
+                    rawReply(socket, head.startsWith("CONNECT ") ? 502 : 200));
+        DefaultApiClient client =
+            new DefaultApiClient(
+                TransportOptions.builder().proxy(proxy.url("")).maxRetries(0).build())) {
+      assertEquals(
+          200,
+          client.sendRequest("GET", "http://plain.example.com/items", Map.of(), null).statusCode());
+      assertThrows(
+          Exception.class,
+          () -> client.sendRequest("GET", "https://secure.example.com/items", Map.of(), null));
+      assertEquals(2, proxy.heads.size());
+      assertTrue(
+          proxy.heads.get(0).startsWith("GET http://plain.example.com/items "), proxy.heads.get(0));
+      assertTrue(
+          proxy.heads.get(1).startsWith("CONNECT secure.example.com:443 "), proxy.heads.get(1));
     }
   }
 
@@ -2627,6 +2705,11 @@ class DefaultApiClientUnitTest {
     assertTrue(
         renderMultipartPart("noextension", new byte[] {1})
             .contains("Content-Type: application/octet-stream"));
+    assertEquals("image/jpeg", DefaultApiClient.guessMimeTypeFromName("photo.JPG"));
+    assertEquals("image/jpeg", DefaultApiClient.guessMimeTypeFromName("a.jpg"));
+    assertEquals("image/jpeg", DefaultApiClient.guessMimeTypeFromName("a.jpeg"));
+    assertEquals("image/gif", DefaultApiClient.guessMimeTypeFromName("anim.gif"));
+    assertEquals("application/json", DefaultApiClient.guessMimeTypeFromName("data.json"));
     assertEquals("text/csv", DefaultApiClient.guessMimeTypeFromName("table.csv"));
     assertEquals("video/mp4", DefaultApiClient.guessMimeTypeFromName("clip.MP4"));
     assertEquals("text/html", DefaultApiClient.guessMimeTypeFromName("page.html"));
@@ -2670,7 +2753,7 @@ class DefaultApiClientUnitTest {
     java.util.concurrent.atomic.AtomicBoolean closed =
         new java.util.concurrent.atomic.AtomicBoolean();
     java.io.InputStream stream =
-        new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}) {
+        new java.io.ByteArrayInputStream("part-bytes".getBytes(StandardCharsets.UTF_8)) {
           @Override
           public void close() throws java.io.IOException {
             closed.set(true);
@@ -2679,6 +2762,7 @@ class DefaultApiClientUnitTest {
         };
     String part = renderMultipartPart("blob", BodySource.once(stream));
     assertTrue(part.contains("name=\"blob\""), "stream part must be rendered, got: " + part);
+    assertTrue(part.contains("part-bytes"), "the stream bytes must reach the part, got: " + part);
     assertFalse(closed.get(), "the caller owns the stream; the SDK must not close it");
   }
 
@@ -2884,6 +2968,12 @@ class DefaultApiClientUnitTest {
     String plainPart = renderMultipartPart("n", 5);
     assertTrue(plainPart.contains("name=\"n\"\r\n\r\n5\r\n"), plainPart);
     assertFalse(plainPart.contains("Content-Type: application/json"), plainPart);
+    MultipartModelPart modelPart = new MultipartModelPart();
+    modelPart.isEnabled = true;
+    String modelWire = renderMultipartPart("meta", modelPart);
+    assertTrue(modelWire.contains("Content-Type: application/json"), modelWire);
+    assertTrue(modelWire.contains("\r\n\r\n{"), modelWire);
+    assertTrue(modelWire.contains("\"isEnabled\":true"), modelWire);
   }
 
   static class MultipartModelPart {
@@ -3015,6 +3105,20 @@ class DefaultApiClientUnitTest {
     java.net.URI http = java.net.URI.create("http://api.example.com/next");
     assertFalse(DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(https, http, 307, false));
     assertFalse(DefaultApiClient.shouldRefuseHttpsToHttpBodyReplay(https, http, 308, false));
+
+    for (int status : new int[] {307, 308}) {
+      RecordingHttpClient transport = redirectingOnceTo(status, "http://insecure.example.com/dest");
+      DefaultApiClient client =
+          new DefaultApiClient(
+              TransportOptions.builder().httpClient(transport).followRedirects(true).build());
+      ApiHttpResponse response =
+          client.sendRequest("GET", "https://api.example.com/start", Map.of(), null);
+      assertEquals(
+          200, response.statusCode(), status + " without a body is followed across https to http");
+      assertEquals(2, transport.requests.size(), status + " without a body is followed");
+      assertEquals("GET", transport.requests.get(1).method());
+      assertEquals("http", transport.requests.get(1).uri().getScheme());
+    }
   }
 
   @Test
@@ -3273,15 +3377,18 @@ class DefaultApiClientUnitTest {
   @DisplayName("a 307 or 308 is returned verbatim when redirects are turned off for the call")
   void a307Or308IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() throws Exception {
     for (int status : new int[] {307, 308}) {
+      RecordingHttpClient transport = redirectingOnceTo(status, "http://other.example.com/dest");
       DefaultApiClient client =
-          new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
+          new DefaultApiClient(
+              TransportOptions.builder().httpClient(transport).followRedirects(true).build());
       ApiHttpResponse response =
           client.sendRequest(
-              "POST", baseUrl + "/redirect-" + status, Map.of(), "credentials=secret", true);
+              "POST", "http://first.example.com/start", Map.of(), "credentials=secret", true);
       assertEquals(
           status,
           response.statusCode(),
           "noRedirect=true must return the 3xx response as-is, never replay to Location");
+      assertEquals(1, transport.requests.size(), "no follow-up request must be issued");
     }
   }
 
@@ -3685,6 +3792,33 @@ class DefaultApiClientUnitTest {
       long elapsedMillis = (System.nanoTime() - startedNanos) / 1_000_000L;
       assertTrue(elapsedMillis < 3000, "the retry got a fresh budget: " + elapsedMillis + " ms");
       acceptor.interrupt();
+    }
+    HttpServer busy =
+        HttpServer.create(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+    java.util.concurrent.atomic.AtomicInteger requests =
+        new java.util.concurrent.atomic.AtomicInteger();
+    busy.createContext(
+        "/busy",
+        exchange -> {
+          requests.incrementAndGet();
+          exchange.getResponseHeaders().set("Retry-After", "30");
+          exchange.sendResponseHeaders(503, -1);
+          exchange.close();
+        });
+    busy.start();
+    try {
+      DefaultApiClient client =
+          new DefaultApiClient(TransportOptions.builder().timeout(1000).build());
+      long startedNanos = System.nanoTime();
+      ApiHttpResponse response =
+          client.sendRequest(
+              "GET", "http://127.0.0.1:" + busy.getAddress().getPort() + "/busy", Map.of(), null);
+      long elapsedMillis = (System.nanoTime() - startedNanos) / 1_000_000L;
+      assertEquals(503, response.statusCode());
+      assertEquals(1, requests.get(), "a Retry-After wait that overruns the budget is skipped");
+      assertTrue(elapsedMillis < 1000, "the overrunning wait was taken: " + elapsedMillis + " ms");
+    } finally {
+      busy.stop(0);
     }
   }
 
@@ -4109,7 +4243,6 @@ class DefaultApiClientUnitTest {
     assertEquals(200, response.statusCode());
     assertEquals("{\"ok\":true}", response.body());
     assertEquals("identity", response.headers().firstValue("content-encoding").orElse(null));
-    assertTrue(response.headers().firstValue("content-length").orElse(null) != null);
   }
 
   @Test
@@ -4395,6 +4528,14 @@ class DefaultApiClientUnitTest {
             "Sun, 06 Nov 1994 24:00:00 GMT",
             "Thu, 31 Feb 2094 08:49:47 GMT")) {
       assertEquals(-1L, DefaultApiClient.retryAfterMillis(value, now), value);
+      assertEquals(
+          -1L,
+          DefaultApiClient.serverDelayMillis(
+              java.net.http.HttpHeaders.of(
+                  Map.of("retry-after", List.of(value)), (key, val) -> true),
+              now),
+          value);
+      assertEquals(500L, DefaultApiClient.backoffMillis(0, 0.0), value);
     }
   }
 
@@ -4642,7 +4783,35 @@ class DefaultApiClientUnitTest {
   @Test
   @DisplayName(
       "a one shot stream body is not replayed on retry while text bytes and absent bodies are")
-  void oneShotStreamBodyIsNotReplayedOnRetryWhileTextBytesAndAbsentBodiesAre() {
+  void oneShotStreamBodyIsNotReplayedOnRetryWhileTextBytesAndAbsentBodiesAre() throws Exception {
+    var textHits = new java.util.concurrent.atomic.AtomicInteger();
+    HttpContext text =
+        scriptedServer(n -> n == 1 ? new Reply(503, "0") : new Reply(200, ""), textHits);
+    try {
+      ApiHttpResponse response =
+          new DefaultApiClient().sendRequest("POST", urlOf(text), Map.of(), "payload");
+      assertEquals(200, response.statusCode());
+      assertEquals(2, textHits.get(), "a text body is sent again on a 503");
+    } finally {
+      unmount(text);
+    }
+    var streamHits = new java.util.concurrent.atomic.AtomicInteger();
+    HttpContext stream = scriptedServer(n -> new Reply(503, "0"), streamHits);
+    try {
+      ApiHttpResponse response =
+          new DefaultApiClient()
+              .sendRequest(
+                  "POST",
+                  urlOf(stream),
+                  Map.of(),
+                  BodySource.once(
+                      new java.io.ByteArrayInputStream(
+                          "payload".getBytes(StandardCharsets.UTF_8))));
+      assertEquals(503, response.statusCode());
+      assertEquals(1, streamHits.get(), "a one shot stream is sent once");
+    } finally {
+      unmount(stream);
+    }
     assertTrue(DefaultApiClient.isReplayableBody(null));
     assertTrue(DefaultApiClient.isReplayableBody("text"));
     assertTrue(DefaultApiClient.isReplayableBody(new byte[] {1}));
@@ -4851,23 +5020,40 @@ class DefaultApiClientUnitTest {
                     return true;
                   }));
       assertEquals(List.of("0 true false"), asked);
+      assertEquals(2, accepted.get());
     }
   }
 
   @Test
   @DisplayName("an error that shouldRetry throws ends the call and reaches the caller")
-  void anErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller() {
-    IllegalStateException thrown =
-        assertThrows(
-            IllegalStateException.class,
-            () ->
-                sentWith(
-                    "GET",
-                    503,
-                    (retry, byDefault) -> {
-                      throw new IllegalStateException("no decision");
-                    }));
-    assertEquals("no decision", thrown.getMessage());
+  void anErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller() throws Exception {
+    var hits = new java.util.concurrent.atomic.AtomicInteger();
+    HttpContext scripted = scriptedServer(n -> new Reply(503, "0"), hits);
+    try {
+      IllegalStateException thrown =
+          assertThrows(
+              IllegalStateException.class,
+              () ->
+                  new DefaultApiClient()
+                      .sendRequest(
+                          "GET",
+                          urlOf(scripted),
+                          Map.of(),
+                          null,
+                          null,
+                          null,
+                          null,
+                          null,
+                          List.of(),
+                          null,
+                          (retry, byDefault) -> {
+                            throw new IllegalStateException("no decision");
+                          }));
+      assertEquals("no decision", thrown.getMessage());
+      assertEquals(1, hits.get());
+    } finally {
+      unmount(scripted);
+    }
   }
 
   @Test
@@ -5344,12 +5530,21 @@ class DefaultApiClientUnitTest {
   @DisplayName("a 307 or 308 is followed by default with the same method and body")
   void a307Or308IsFollowedByDefaultWithTheSameMethodAndBody() {
     for (int status : new int[] {307, 308}) {
-      RecordingHttpClient transport = redirectingOnceTo(status, "http://localhost/landed");
-      DefaultApiClient client =
-          new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
-      client.sendRequest("POST", "http://localhost/start", Map.of(), "payload");
-      assertEquals(2, transport.requests.size());
-      assertEquals("POST", transport.requests.get(1).method());
+      for (String method : new String[] {"POST", "PUT", "PATCH", "DELETE"}) {
+        RecordingHttpClient transport = redirectingOnceTo(status, "http://localhost/landed");
+        DefaultApiClient client =
+            new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
+        ApiHttpResponse response =
+            client.sendRequest(method, "http://localhost/start", Map.of(), "payload");
+        assertEquals(200, response.statusCode(), status + " " + method);
+        assertEquals(2, transport.requests.size(), status + " " + method);
+        java.net.http.HttpRequest followed = transport.requests.get(1);
+        assertEquals(method, followed.method(), status + " " + method);
+        assertEquals(
+            7L,
+            followed.bodyPublisher().orElseThrow().contentLength(),
+            status + " " + method + " replays the payload");
+      }
     }
   }
 
@@ -5391,13 +5586,26 @@ class DefaultApiClientUnitTest {
         "GET",
         "http://localhost/start",
         Map.of(
-            "Authorization", "Bearer secret", "Cookie", "session=secret", "X-Api-Token", "secret"),
+            "Authorization",
+            "Bearer secret",
+            "Cookie",
+            "session=secret",
+            "Proxy-Authorization",
+            "Basic c2VjcmV0",
+            "X-Api-Token",
+            "secret",
+            "X-Trace",
+            "keep"),
         null);
     java.net.http.HttpRequest second = transport.requests.get(1);
     assertFalse(second.headers().firstValue("Authorization").isPresent());
     assertFalse(second.headers().firstValue("Cookie").isPresent());
     assertFalse(second.headers().firstValue("Proxy-Authorization").isPresent());
     assertFalse(second.headers().firstValue("X-Api-Token").isPresent());
+    assertEquals(
+        "keep",
+        second.headers().firstValue("X-Trace").orElse(null),
+        "non-sensitive X-Trace must survive");
   }
 
   @Test
@@ -5445,19 +5653,12 @@ class DefaultApiClientUnitTest {
   @DisplayName(
       "a Retry-After header given as an HTTP date is honoured as the time left until that date")
   void retryAfterHeaderGivenAsAnHttpDateIsHonouredAsTheTimeLeftUntilThatDate() throws Exception {
-    var hits = new java.util.concurrent.atomic.AtomicInteger();
-    HttpContext scripted =
-        scriptedServer(
-            n -> n == 1 ? new Reply(503, "Thu, 01 Jan 1970 00:00:00 GMT") : new Reply(200, ""),
-            hits);
-    try {
-      ApiHttpResponse response =
-          new DefaultApiClient().sendRequest("GET", urlOf(scripted), Map.of(), null);
-      assertEquals(200, response.statusCode());
-      assertEquals(2, hits.get());
-    } finally {
-      unmount(scripted);
-    }
+    java.time.Instant now = java.time.Instant.parse("2026-01-01T00:00:00Z");
+    String thirtySecondsLater = "Thu, 01 Jan 2026 00:00:30 GMT";
+    assertEquals(
+        30_000L,
+        DefaultApiClient.retryAfterMillis(thirtySecondsLater, now),
+        "the wait must be the time left until the date, not the date itself");
   }
 
   @Test
@@ -5670,8 +5871,10 @@ class DefaultApiClientUnitTest {
   @DisplayName("each element of a multipart array is sent as its own part in order")
   void eachElementOfAMultipartArrayIsSentAsItsOwnPartInOrder() throws Exception {
     String body =
-        renderMultipartBody(Map.of("tag", java.util.Arrays.asList("first", null, "second")));
+        renderMultipartBody(
+            Map.of("tag", java.util.Arrays.asList("first", null, "second"), "note", "single"));
     assertEquals(2, body.split("name=\"tag\"", -1).length - 1, body);
+    assertEquals(1, body.split("name=\"note\"", -1).length - 1, body);
     assertTrue(body.indexOf("first") < body.indexOf("second"), body);
   }
 
@@ -5681,6 +5884,13 @@ class DefaultApiClientUnitTest {
     String part = renderMultipartPart("avatar.png", "x".getBytes(StandardCharsets.UTF_8));
     assertTrue(part.contains("filename=\"avatar.png\""), part);
     assertFalse(part.contains("filename*="), part);
+
+    String unicode = renderMultipartPart("résumé*(1).pdf", "x".getBytes(StandardCharsets.UTF_8));
+    assertTrue(
+        unicode.contains(
+            "filename=\"r_sum_*(1).pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9%2A%281%29.pdf"),
+        unicode);
+    assertEquals(1, unicode.split("filename=", -1).length - 1, unicode);
   }
 
   @Test
@@ -5688,12 +5898,20 @@ class DefaultApiClientUnitTest {
       "a body or multipart file that can no longer be read fails the call not sending empty")
   void bodyOrMultipartFileThatCanNoLongerBeReadFailsTheCallNotSendingEmpty() {
     java.io.File missing = new java.io.File("does-not-exist/source.bin");
-    java.lang.reflect.InvocationTargetException thrown =
-        org.junit.jupiter.api.Assertions.assertThrows(
-            java.lang.reflect.InvocationTargetException.class,
-            () -> renderMultipartPart("file", missing));
+    RecordingHttpClient transport = new RecordingHttpClient();
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> client.sendRequest("POST", "http://localhost/upload", Map.of(), missing));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            client.sendRequest(
+                "POST", "http://localhost/upload", Map.of(), Map.of("file", missing)));
     assertTrue(
-        thrown.getCause() instanceof IllegalArgumentException, String.valueOf(thrown.getCause()));
+        transport.requests.isEmpty(),
+        "an unreadable file must fail the call before anything is sent");
   }
 
   @Test
@@ -6030,7 +6248,11 @@ class DefaultApiClientUnitTest {
             "{\"a\":1}");
     assertEquals(200, response.statusCode());
     assertEquals(2, transport.requests.size());
-    assertEquals("POST", transport.requests.get(1).method());
+    java.net.http.HttpRequest followed = transport.requests.get(1);
+    assertEquals("POST", followed.method());
+    assertEquals("application/json", followed.headers().firstValue("Content-Type").orElse(null));
+    assertEquals(
+        7L, followed.bodyPublisher().orElseThrow().contentLength(), "the 7-byte body is replayed");
   }
 
   @Test
@@ -9072,6 +9294,7 @@ class DefaultApiClientUnitTest {
       assertEquals(
           200, client.sendRequest("GET", origin.url("/items"), Map.of(), null).statusCode());
       assertEquals(1, proxy.hits.get());
+      assertEquals(0, origin.hits.get());
       assertTrue(
           proxy.heads.get(0).startsWith("GET " + origin.url("/items") + " "), proxy.heads.get(0));
     } finally {

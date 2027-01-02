@@ -31,6 +31,7 @@ public class ApiExceptionTest
         );
 
         Assert.Equal(404, ex.StatusCode);
+        Assert.Equal("not found", ex.Message);
         Assert.Equal("{\"id\":7,\"name\":\"missing\"}", ex.ResponseBody);
         Assert.Equal(
             "application/json",
@@ -127,10 +128,9 @@ public class ApiExceptionTest
             )
         );
 
-        Assert.Contains(
-            "\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}",
-            ex.ToString(),
-            StringComparison.Ordinal
+        Assert.Equal(
+            "moved\nHTTP status code: 302\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}",
+            ex.ToString()
         );
     }
 
@@ -174,7 +174,13 @@ public class ApiExceptionTest
     )]
     public void FromResponseRecordsTheRequestMethodAndPathWithoutTheQueryString()
     {
-        var ex = ApiException.FromResponse(404, ResponseHeaders.Empty, "{}", "GET", "/items/7");
+        var ex = ApiException.FromResponse(
+            404,
+            ResponseHeaders.Empty,
+            "{}",
+            "GET",
+            "/items/7?token=secret#top"
+        );
 
         Assert.IsType<NotFoundException>(ex);
         Assert.Equal("GET", ex.RequestMethod);
@@ -185,6 +191,7 @@ public class ApiExceptionTest
             ex.ToString(),
             StringComparison.Ordinal
         );
+        Assert.DoesNotContain("secret", ex.ToString(), StringComparison.Ordinal);
     }
 
     [Fact(
@@ -312,6 +319,18 @@ public class ApiExceptionTest
         var ex = new ApiException(500, "down", null, "oops");
 
         Assert.Equal("down\nHTTP status code: 500\nResponse body: oops", ex.ToString());
+        Assert.Equal(
+            "down\nHTTP status code: 500",
+            new ApiException(500, "down", ResponseHeaders.Empty, "").ToString()
+        );
+        Assert.Equal(
+            "missing\nHTTP status code: 404",
+            new ApiException(404, "missing", ResponseHeaders.Empty, "").ToString()
+        );
+        Assert.Equal(
+            "connection reset",
+            new ApiException(0, "connection reset", null, null).ToString()
+        );
     }
 
     [Fact(
@@ -821,11 +840,14 @@ public class ApiExceptionTest
         );
 
         string rendered = ex.ToString();
-        Assert.DoesNotContain("s3cret", rendered, StringComparison.Ordinal);
-        Assert.DoesNotContain("Bearer realm", rendered, StringComparison.Ordinal);
-        Assert.DoesNotContain("k-123", rendered, StringComparison.Ordinal);
-        Assert.Contains("\"set-cookie\":[\"***\"]", rendered, StringComparison.Ordinal);
-        Assert.Contains("\"x-request-id\":\"abc\"", rendered, StringComparison.Ordinal);
+        Assert.Equal(
+            "denied\nHTTP status code: 401\nResponse headers: {\"set-cookie\":[\"***\"],\"www-authenticate\":\"***\",\"x-api-key\":\"***\",\"x-request-id\":\"abc\"}",
+            rendered
+        );
+        Assert.Equal(
+            (System.Collections.Generic.IEnumerable<string>)["session=s3cret"],
+            ex.ResponseHeaders!.GetValues("Set-Cookie")
+        );
     }
 
     [Fact(
@@ -879,6 +901,28 @@ public class ApiExceptionTest
         Assert.Same(cause, new InternalServerErrorException("boom", cause).InnerException);
         Assert.Same(cause, new ClientException(418, "teapot", cause).InnerException);
         Assert.Same(cause, new ServerException(503, "unavailable", cause).InnerException);
+
+        Assert.Null(new BadRequestException("bad").InnerException);
+        Assert.Null(new UnauthorizedException("unauthorized").InnerException);
+        Assert.Null(new ForbiddenException("forbidden").InnerException);
+        Assert.Null(new NotFoundException("missing").InnerException);
+        Assert.Null(new ConflictException("conflict").InnerException);
+        Assert.Null(new UnprocessableEntityException("invalid").InnerException);
+        Assert.Null(new TooManyRequestsException("boom").InnerException);
+        Assert.Null(new PaymentRequiredException("boom").InnerException);
+        Assert.Null(new MethodNotAllowedException("boom").InnerException);
+        Assert.Null(new RequestTimeoutException("boom").InnerException);
+        Assert.Null(new GoneException("boom").InnerException);
+        Assert.Null(new PayloadTooLargeException("boom").InnerException);
+        Assert.Null(new UnsupportedMediaTypeException("boom").InnerException);
+        Assert.Null(new LockedException("boom").InnerException);
+        Assert.Null(new NotImplementedStatusException("boom").InnerException);
+        Assert.Null(new BadGatewayException("boom").InnerException);
+        Assert.Null(new ServiceUnavailableException("boom").InnerException);
+        Assert.Null(new GatewayTimeoutException("boom").InnerException);
+        Assert.Null(new InternalServerErrorException("boom").InnerException);
+        Assert.Null(new ClientException(418, "teapot", null!).InnerException);
+        Assert.Null(new ServerException(503, "unavailable", null!).InnerException);
     }
 
     [Fact(
@@ -1153,10 +1197,16 @@ public class ApiExceptionTest
     )]
     public void ADeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded()
     {
-        var ex = new UnexpectedFailureException(400, "declared");
+        var ex = new UnexpectedFailureException(
+            400,
+            "declared",
+            ResponseHeaders.Empty,
+            "{\"code\":\"denied\"}"
+        );
 
         Assert.IsAssignableFrom<ApiException>(ex);
         Assert.Null(ex.ErrorBody);
+        Assert.Equal("{\"code\":\"denied\"}", ex.ResponseBody);
     }
 
     [Fact(DisplayName = "status error constructors default the response context to null")]
@@ -1398,5 +1448,19 @@ public class ApiExceptionTest
 
         Assert.NotNull(property);
         Assert.Null(property!.SetMethod);
+
+        var ex = new ApiException(
+            404,
+            "not found",
+            ResponseHeaders.From(new Dictionary<string, string> { { "k", "v" } }),
+            "body",
+            "parsed"
+        );
+
+        Assert.Equal(404, ex.StatusCode);
+        Assert.Equal("not found", ex.Message);
+        Assert.Equal("body", ex.ResponseBody);
+        Assert.Equal("parsed", ex.ErrorBody);
+        Assert.Equal("v", ex.ResponseHeaders!.FirstValue("k"));
     }
 }

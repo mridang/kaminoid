@@ -436,6 +436,10 @@ class TestReadmeAndSkillsText:
             .split("\n### ", 1)[0]
         )
         flat = " ".join(section.split())
+        assert (
+            "Cancelling the asyncio task that awaits an operation aborts that request"
+            in flat
+        )
         assert "TransportOptions.builder().cancellation_token(token)" in flat
         assert "does the same for every call of the client" in flat
 
@@ -961,6 +965,8 @@ class TestReadmeAndSkillsText:
         assert "\nexamples: install\n" in makefile
         assert "\nexamples-run: examples\n" in makefile
         assert "mypy examples/" in makefile
+        assert "python -m py_compile examples/*.py" in makefile
+        assert "python examples/quickstart.py" in makefile
 
     def test_the_reference_has_every_operation_and_a_call_of_each_one_that_is_not_deprecated(
         self,
@@ -1001,13 +1007,39 @@ class TestOptionsPerCallSettings:
         return FindPetsByStatusOptions
 
     def test_a_call_without_per_call_options_keeps_the_client_timeout_retry_limit_and_headers(
-        self,
+        self, raw_server: Any
     ) -> None:
+        import asyncio
+
+        from petstore_client.api.pet_api import PetApi
+        from petstore_client.configuration import Configuration
+        from petstore_client.default_api_client import DefaultApiClient
+
         options = self._options()()
 
         assert options.timeout is None
         assert options.headers is None
         assert options.max_retries is None
+
+        def script(connection: Any) -> None:
+            connection.head(200, "Content-Type: application/json", "Content-Length: 2")
+            connection.send("[]")
+
+        server = raw_server(script)
+        api = PetApi(
+            api_client=DefaultApiClient(),
+            config=Configuration(
+                base_url=server.base_url, default_headers={"X-Region": "default"}
+            ),
+        )
+        asyncio.run(
+            api.find_pets_by_status(options=self._options()(status="available"))
+        )
+
+        assert server.hits == 1, "the call was sent once, with no retry"
+        sent = server.heads[0].lower()
+        assert "\r\nx-region: default\r\n" in sent
+        assert "x-trace" not in sent
 
     @pytest.mark.parametrize("timeout", [-1, 0, 0.5])
     def test_a_per_call_timeout_is_refused_with_the_message_of_the_transport_options(
@@ -1047,15 +1079,37 @@ class TestOptionsPerCallSettings:
             self._options()(timeout=0, max_retries=-1)
 
     def test_per_call_headers_are_a_read_only_copy_that_later_changes_to_the_callers_map_do_not_reach(
-        self,
+        self, raw_server: Any
     ) -> None:
-        source = {"X-A": "1"}
-        options = self._options()(headers=source)
-        source["X-A"] = "2"
+        import asyncio
 
-        assert options.headers["X-A"] == "1"
+        from petstore_client.api.pet_api import PetApi
+        from petstore_client.configuration import Configuration
+        from petstore_client.default_api_client import DefaultApiClient
+
+        source = {"X-Trace": "abc"}
+        options = self._options()(status="available", headers=source)
+        source["X-Trace"] = "changed"
+
+        assert options.headers["X-Trace"] == "abc"
         with pytest.raises(TypeError):
             cast(Any, options.headers)["X-B"] = "3"
+
+        def script(connection: Any) -> None:
+            connection.head(200, "Content-Type: application/json", "Content-Length: 2")
+            connection.send("[]")
+
+        server = raw_server(script)
+        api = PetApi(
+            api_client=DefaultApiClient(),
+            config=Configuration(base_url=server.base_url),
+        )
+        asyncio.run(api.find_pets_by_status(options=options))
+
+        assert server.hits == 1, "the call was sent once, with no retry"
+        sent = server.heads[0].lower()
+        assert "\r\nx-trace: abc\r\n" in sent
+        assert "changed" not in sent
 
 
 class TestEveryOperationTakesOptions:
@@ -2355,6 +2409,8 @@ class TestSharedDocumentationAndManifest:
         section = _shared_section(readme, "### Custom HTTP client")
         assert "pool_manager" in section
         assert "urllib3.PoolManager" in section
+        testing = readme.split("### Testing your code", 1)[1]
+        assert "a hand-written fake: no mocking library, no network." in testing[:800]
 
     def test_the_skill_documents_the_environment_variable_of_every_credential(
         self,
@@ -2445,6 +2501,7 @@ class TestSharedReadmeAndManifestRules:
     ) -> None:
         license_id = str(self._manifest()["project"]["license"])
         readme = self._read("README.md")
+        assert license_id == "Apache-2.0"
         assert f"https://spdx.org/licenses/{license_id}.html" in readme
 
     def test_the_readme_lists_the_license_in_the_package_section(self) -> None:
@@ -2585,6 +2642,7 @@ class TestSharedReadmeAndManifestRules:
         self,
     ) -> None:
         readme = self._read("README.md")
+        assert "### Automatic retries" in readme
         assert "max_retries(n)" in readme
         assert "requests are never retried" not in readme
 
@@ -2599,7 +2657,9 @@ class TestSharedReadmeAndManifestRules:
         assert "request_path" in section
 
     def test_the_readme_names_the_versioning_policy_the_package_follows(self) -> None:
-        assert "The package follows semantic versioning" in self._read("README.md")
+        readme = self._read("README.md")
+        assert "### Versioning" in readme
+        assert "The package follows semantic versioning" in readme
 
     def test_the_readme_says_every_operation_takes_an_options_object(self) -> None:
         assert "Every operation takes an optional `options` argument" in self._read(

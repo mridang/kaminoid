@@ -2214,8 +2214,12 @@ func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebug
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+		s := a.String()
+		if strings.Contains(s, schemeEnvValue("apiKey")) {
 			t.Errorf("expected the key to be masked, got %q", s)
+		}
+		if !strings.Contains(s, "***") {
+			t.Errorf("expected redaction marker '***', got %q", s)
 		}
 	})
 
@@ -2226,8 +2230,12 @@ func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebug
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+		s := a.String()
+		if strings.Contains(s, schemeEnvValue("apiKey")) {
 			t.Errorf("expected the key to be masked, got %q", s)
+		}
+		if !strings.Contains(s, "***") {
+			t.Errorf("expected redaction marker '***', got %q", s)
 		}
 	})
 
@@ -2238,8 +2246,12 @@ func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebug
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+		s := a.String()
+		if strings.Contains(s, schemeEnvValue("apiKey")) {
 			t.Errorf("expected the key to be masked, got %q", s)
+		}
+		if !strings.Contains(s, "***") {
+			t.Errorf("expected redaction marker '***', got %q", s)
 		}
 	})
 
@@ -2250,8 +2262,12 @@ func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebug
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+		s := a.String()
+		if strings.Contains(s, schemeEnvValue("apiKey")) {
 			t.Errorf("expected the key to be masked, got %q", s)
+		}
+		if !strings.Contains(s, "***") {
+			t.Errorf("expected redaction marker '***', got %q", s)
 		}
 	})
 
@@ -2262,8 +2278,12 @@ func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebug
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if s := a.String(); strings.Contains(s, schemeEnvValue("apiKey")) {
+		s := a.String()
+		if strings.Contains(s, schemeEnvValue("apiKey")) {
 			t.Errorf("expected the key to be masked, got %q", s)
+		}
+		if !strings.Contains(s, "***") {
+			t.Errorf("expected redaction marker '***', got %q", s)
 		}
 	})
 

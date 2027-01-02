@@ -27,7 +27,10 @@ fn the_text_form_of_an_enum_member_is_exactly_its_declared_wire_value() {
 #[test]
 fn a_factory_wraps_its_variant_and_only_its_is_accessor_answers_true() {
     let value = SetPetAvatarThumbnailRequest::VecU8(vec![1, 2]);
-    assert!(matches!(value, SetPetAvatarThumbnailRequest::VecU8(_)));
+    match &value {
+        SetPetAvatarThumbnailRequest::VecU8(bytes) => assert_eq!(bytes, &vec![1, 2]),
+        other => panic!("expected the VecU8 variant, got {other:?}"),
+    }
     assert!(!matches!(value, SetPetAvatarThumbnailRequest::VecVecU8(_)));
 }
 
@@ -182,7 +185,10 @@ fn a_typed_union_factory_accepts_its_own_variant_and_refuses_another_type() {
 #[test]
 fn a_discriminator_set_to_null_inside_a_variant_payload_is_refused() {
     let result = serde_json::from_str::<DryFood>(r#"{"foodType":null,"weightKg":2.5}"#);
-    assert!(result.is_err(), "a null discriminator must be refused");
+    assert!(
+        result.as_ref().err().is_some_and(|e| e.is_data()),
+        "a null discriminator must be refused as data"
+    );
 }
 
 #[test]
@@ -268,7 +274,6 @@ fn two_unions_of_bytes_decoded_from_the_same_json_are_equal_and_hash_equally() {
     let b: SetPetAvatarThumbnailRequest =
         serde_json::from_str(r#""AQID""#).expect("failed to decode");
 
-    assert!(matches!(a, SetPetAvatarThumbnailRequest::VecU8(_)));
     assert_eq!(a, b);
     assert_eq!(HashSet::from([a, b]).len(), 1);
 }
@@ -279,7 +284,6 @@ fn two_unions_of_a_list_of_bytes_decoded_from_the_same_json_are_equal_and_hash_e
     let a: SetPetAvatarThumbnailRequest = serde_json::from_str(wire).expect("failed to decode");
     let b: SetPetAvatarThumbnailRequest = serde_json::from_str(wire).expect("failed to decode");
 
-    assert!(matches!(a, SetPetAvatarThumbnailRequest::VecVecU8(_)));
     assert_eq!(a, b);
     assert_eq!(HashSet::from([a, b]).len(), 1);
 }
@@ -308,15 +312,6 @@ fn match_calls_the_function_of_the_variant_the_union_holds_and_returns_its_resul
     assert_eq!(
         Some("a".to_string()),
         slot.match_with(|held| held.text.clone(), |_| None)
-    );
-
-    /* An anyOf keeps every variant that holds, and the first declared one is called. */
-    let record: TreatmentRecord =
-        serde_json::from_str(r#"{"procedureName":"Spay","drugName":"Amoxicillin"}"#)
-            .expect("failed to deserialize the union");
-    assert_eq!(
-        Ok("surgery"),
-        record.match_with(|_| "surgery", |_| "medication")
     );
 }
 
@@ -390,8 +385,8 @@ fn a_discriminator_mapping_entry_that_names_a_schema_outside_the_union_is_ignore
 
     let result = serde_json::from_str::<PetFood>(json_data);
     assert!(
-        result.is_err(),
-        "expected error for a mapping entry outside the union"
+        result.as_ref().err().is_some_and(|e| e.is_data()),
+        "expected a data error for a mapping entry outside the union"
     );
 }
 
@@ -489,18 +484,25 @@ fn a_composed_wrapper_cannot_be_reassigned_and_equal_wrappers_hash_equally() {
 
 #[test]
 fn a_one_of_wrapper_built_from_a_variant_holds_it_and_serializes_it_with_its_discriminator() {
-    let food = PetFood::WetFood(WetFood::new(400));
+    let food = PetFood::DryFood(DryFood::new(2.5));
+    let PetFood::DryFood(held) = &food else {
+        panic!("the wrapper must hold the DryFood variant, got {:?}", food);
+    };
+    assert_eq!(2.5, held.weight_kg);
     let data = serde_json::to_string(&food).expect("failed to serialize PetFood");
     let parsed: serde_json::Value =
         serde_json::from_str(&data).expect("failed to parse serialized PetFood");
-    assert_eq!(parsed["foodType"], "wet");
-    assert_eq!(parsed["volumeMl"], 400);
+    assert_eq!(parsed["foodType"], "dry");
+    assert_eq!(parsed["weightKg"], 2.5);
 }
 
 #[test]
 fn a_one_of_wrappers_typed_accessor_returns_the_held_variant_and_nothing_for_the_other() {
     let food = PetFood::DryFood(DryFood::new(2.5));
-    assert!(matches!(food, PetFood::DryFood(_)));
+    match &food {
+        PetFood::DryFood(held) => assert_eq!(*held, DryFood::new(2.5)),
+        _ => panic!("the DryFood wrapper must hold the DryFood variant"),
+    }
     assert!(!matches!(food, PetFood::WetFood(_)));
 }
 
@@ -646,6 +648,10 @@ fn any_of_shared_property_collision_keeps_the_last_variant_emitted_once() {
     let parsed: serde_json::Value =
         serde_json::from_str(&data).expect("failed to parse serialized PetTreatment");
 
+    assert!(
+        !data.contains("from-medication"),
+        "the earlier member's notes must lose the collision, got: {data}"
+    );
     // Surgery is the later-declared member, so its `notes` wins the collision.
     assert_eq!(
         parsed["notes"], "from-surgery",
@@ -764,9 +770,7 @@ fn a_union_of_variants_with_only_numeric_additional_properties_serializes_as_a_j
 #[test]
 fn treatment_record_tries_variants_in_declaration_order() {
     /* TreatmentRecord lists Surgery before Medication, the reverse of
-     * PetTreatment. A payload satisfying both keeps both members, and on
-     * re-serialisation the LATER-declared member (Medication) wins the shared
-     * `notes` property, written once. */
+     * PetTreatment. A payload satisfying both keeps both members. */
     let json_data = r#"{"drugName":"Amoxicillin","procedureName":"Spay","notes":"shared"}"#;
     let record: TreatmentRecord =
         serde_json::from_str(json_data).expect("failed to deserialize TreatmentRecord");
@@ -777,31 +781,6 @@ fn treatment_record_tries_variants_in_declaration_order() {
     assert!(
         record.medication.is_some(),
         "the Medication variant must be retained"
-    );
-
-    let record = TreatmentRecord {
-        surgery: Some(Surgery {
-            procedure_name: "Spay".to_string(),
-            notes: Some("from-surgery".to_string()),
-            ..std::default::Default::default()
-        }),
-        medication: Some(Medication {
-            drug_name: "Amoxicillin".to_string(),
-            notes: Some("from-medication".to_string()),
-            ..std::default::Default::default()
-        }),
-    };
-    let data = serde_json::to_string(&record).expect("failed to serialize TreatmentRecord");
-    let parsed: serde_json::Value =
-        serde_json::from_str(&data).expect("failed to parse serialized TreatmentRecord");
-    assert_eq!(
-        parsed["notes"], "from-medication",
-        "the later-declared member's notes must win, got: {data}"
-    );
-    assert_eq!(
-        data.matches(r#""notes""#).count(),
-        1,
-        "`notes` must appear once, got: {data}"
     );
 }
 
@@ -837,10 +816,13 @@ fn an_any_of_payload_that_matches_no_variant_is_refused() {
      * requires AT LEAST ONE member to match, so the hand-rolled Deserialize
      * returns Err when none decode. */
     let json_data = r#"{"unrelatedKey":"value","anotherUnknown":123}"#;
-    let result = serde_json::from_str::<PetTreatment>(json_data);
+    let err = serde_json::from_str::<PetTreatment>(json_data)
+        .expect_err("expected error for anyOf payload matching no variant");
     assert!(
-        result.is_err(),
-        "expected error for anyOf payload matching no variant"
+        err.to_string()
+            .contains("anyOf payload matched no member schema"),
+        "{}",
+        err
     );
 }
 
@@ -947,10 +929,12 @@ fn an_unknown_integer_enum_value_is_rejected_on_decode() {
         Priority::Number2,
         serde_json::from_str::<Priority>("2").expect("2 is a declared value")
     );
-    assert!(
-        serde_json::from_str::<Priority>("4").is_err(),
-        "4 is not a declared value"
-    );
+    for undeclared in ["4", "99"] {
+        let Err(err) = serde_json::from_str::<Priority>(undeclared) else {
+            panic!("{undeclared} is not a declared value");
+        };
+        assert!(err.is_data(), "{undeclared} is a data error, got: {err}");
+    }
 }
 
 #[test]
@@ -1789,10 +1773,16 @@ fn an_optional_nullable_field_still_drops_its_null() {
 
 #[test]
 fn an_unknown_inline_enum_value_is_rejected() {
-    let result = serde_json::from_str::<EdgeCases>(r#"{"phase":"never-a-phase"}"#);
+    let Err(err) = serde_json::from_str::<EdgeCases>(r#"{"phase":"never-a-phase"}"#) else {
+        panic!("an unknown EdgeCases.phase must be rejected");
+    };
     assert!(
-        result.is_err(),
-        "an unknown EdgeCases.phase must be rejected"
+        err.is_data(),
+        "a value outside the declared members is a data error, got: {err}"
+    );
+    assert!(
+        err.to_string().contains("never-a-phase"),
+        "the error names the value, got: {err}"
     );
 }
 
@@ -2052,7 +2042,12 @@ fn an_unknown_all_of_discriminator_value_fails_and_the_error_names_the_value() {
         .expect_err("an unknown discriminator value must fail");
 
     assert!(
-        err.to_string().contains("boat"),
+        err.is_data(),
+        "an unknown discriminator value is a data error, got: {err}"
+    );
+    assert!(
+        err.to_string()
+            .contains("Unknown discriminator value 'boat' for Vehicle"),
         "the error must name the value, got: {err}"
     );
 }

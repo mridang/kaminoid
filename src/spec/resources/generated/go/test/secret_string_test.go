@@ -108,6 +108,9 @@ func TestSecretString_ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth(
 		if strings.Contains(printed, "hunter2") {
 			t.Errorf("expected %s not to reveal the nested secret, got %q", verb, printed)
 		}
+		if !strings.Contains(printed, "***") {
+			t.Errorf("expected %s to print the placeholder at depth, got %q", verb, printed)
+		}
 	}
 }
 

@@ -118,8 +118,7 @@ defmodule PetstoreClient.TransportOptionsTest do
   test "user Agent defaults to the published artifact name version and language" do
     user_agent = PetstoreClient.TransportOptions.new().user_agent
 
-    assert String.starts_with?(user_agent, "petstore_client/")
-    assert String.ends_with?(user_agent, " (elixir)")
+    assert user_agent == "petstore_client/2.4.1 (elixir)"
   end
 
   test "the retry limit defaults to two retries" do
@@ -156,6 +155,8 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert_raise ArgumentError,
                  "Invalid maxRedirects: must be a non-negative integer (got -1)",
                  fn -> PetstoreClient.TransportOptions.new(max_redirects: -1) end
+
+    assert PetstoreClient.TransportOptions.new(max_redirects: 0).max_redirects == 0
   end
 
   test "the first invalid transport option is the one reported" do
@@ -322,10 +323,33 @@ defmodule PetstoreClient.TransportOptionsTest do
   end
 
   test "builder methods return same instance" do
-    # Elixir uses struct-based API; verify that repeated new() calls behave consistently
-    opts1 = PetstoreClient.TransportOptions.new(verify_ssl: true)
-    opts2 = PetstoreClient.TransportOptions.new(verify_ssl: true)
-    assert opts1 == opts2
+    # Elixir has no builder object: every option is a keyword of new/1, and each
+    # one is kept in the struct it returns. Each value the builder calls set is checked here.
+    opts =
+      PetstoreClient.TransportOptions.new(
+        verify_ssl: true,
+        ca_cert_path: nil,
+        proxy: nil,
+        follow_redirects: true,
+        max_redirects: nil,
+        max_retries: 2,
+        user_agent: nil,
+        default_headers: %{"X-Key" => "val"},
+        inject_request_id: false
+      )
+
+    assert opts.verify_ssl == true
+    assert opts.ca_cert_path == nil
+    assert opts.proxy == nil
+    assert opts.follow_redirects == true
+    assert opts.max_redirects == nil
+    assert opts.max_retries == 2
+    assert opts.user_agent == nil
+    assert opts.default_headers == %{"X-Key" => "val"}
+    assert opts.inject_request_id == false
+
+    assert PetstoreClient.TransportOptions.new(verify_ssl: true) ==
+             PetstoreClient.TransportOptions.new(verify_ssl: true)
   end
 
   test "accumulates headers from default Header calls" do
@@ -462,6 +486,11 @@ defmodule PetstoreClient.TransportOptionsTest do
       end
 
     assert Enum.sort(public) == [cancel: 1, cancelled?: 1, new: 0]
+
+    token = PetstoreClient.CancellationToken.new()
+    refute PetstoreClient.CancellationToken.cancelled?(token)
+    assert PetstoreClient.CancellationToken.cancel(token) == :ok
+    assert PetstoreClient.CancellationToken.cancelled?(token)
   end
 
   test "the transport options builder entry point carries the values set on it and the same defaults" do
@@ -734,6 +763,21 @@ defmodule PetstoreClient.TransportOptionsTest do
   end
 
   test "the sensitive header names are stored in lower case" do
+    stored =
+      [
+        "authorization",
+        "cookie",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "set-cookie",
+        "www-authenticate"
+      ] ++ ["key", "secret", "token"]
+
+    for name <- stored do
+      assert name == String.downcase(name),
+             "#{name} must be stored lower case for case-insensitive lookup"
+    end
+
     headers = %{"AUTHORIZATION" => "a", "x-api-KEY" => "b", "Accept" => "c"}
 
     assert PetstoreClient.TransportOptions.redact_headers(headers) == %{

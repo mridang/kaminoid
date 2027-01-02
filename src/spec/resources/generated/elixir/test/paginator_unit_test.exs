@@ -67,6 +67,10 @@ defmodule PetstoreClient.PaginatorUnitTest do
 
     assert pages |> PetstoreClient.Paginator.items() |> Enum.to_list() ==
              ["first", "http://localhost/items?page=2"]
+
+    assert_received {:asked, nil}
+    assert_received {:asked, "http://localhost/items?page=2"}
+    refute_received {:asked, _}
   end
 
   test "the first rel parameter of a link counts even when it is empty" do

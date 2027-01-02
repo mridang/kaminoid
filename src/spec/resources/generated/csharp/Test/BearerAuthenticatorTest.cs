@@ -166,6 +166,7 @@ public class BearerAuthenticatorTest
         var auth = new BearerAuthenticator("https://api.example.com", "xyz");
         string repr = auth.ToString();
         Assert.DoesNotContain("Token=xyz", repr, StringComparison.Ordinal);
+        Assert.DoesNotContain("xyz", repr, StringComparison.Ordinal);
         Assert.Contains("***", repr, StringComparison.Ordinal);
     }
 

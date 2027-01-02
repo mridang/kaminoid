@@ -351,8 +351,14 @@ fn a_free_form_additional_properties_keeps_accepting_and_returning_any_json_valu
             .and_then(|v| v.as_str()),
         Some("x")
     );
-    assert!(freeform.additional_properties.contains_key("c"));
-    assert!(freeform.additional_properties.contains_key("d"));
+    assert_eq!(
+        freeform.additional_properties.get("c"),
+        Some(&petstore::JsonValue::from(serde_json::json!([true])))
+    );
+    assert_eq!(
+        freeform.additional_properties.get("d"),
+        Some(&petstore::JsonValue::from(serde_json::Value::Null))
+    );
 }
 
 /// Equality covers the free-form additional properties: two models that differ
@@ -576,6 +582,11 @@ fn the_package_description_keeps_the_quotes_ampersands_and_hash_marks_of_the_doc
         value.len() >= 2 && value.starts_with('"') && value.ends_with('"'),
         "the description must be a quoted TOML string, got: {value}"
     );
+    assert_eq!(
+        value,
+        r#""A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, \"quoted\" text, it's $USD and #{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds \"\"\" triple quotes.""#,
+        "the description keeps its quotes, ampersands and hash marks as TOML escapes"
+    );
 }
 
 // L1 example-null-doc-pollution: a property whose schema declares no `example`
@@ -673,13 +684,15 @@ fn an_additional_property_named_like_an_unset_declared_property_is_not_written()
     metadata
         .additional_properties
         .insert("createdAt".to_string(), "x".to_string());
+    metadata
+        .additional_properties
+        .insert("region".to_string(), "eu".to_string());
 
     let data = serde_json::to_string(&metadata).expect("failed to serialize Metadata");
 
-    assert!(
-        !data.contains("createdAt"),
-        "an extra named like an unset declared property was written: {}",
-        data
+    assert_eq!(
+        data, r#"{"region":"eu"}"#,
+        "only the undeclared key may be written"
     );
 }
 
@@ -963,21 +976,15 @@ fn undeclared_keys_are_kept_as_additional_properties_on_every_nested_model_and_e
     let list: Vec<Metadata> =
         serde_json::from_str(r#"[{"tier":"gold"}]"#).expect("a list of models decodes");
     assert_eq!(
-        list[0]
-            .additional_properties
-            .get("tier")
-            .map(String::as_str),
-        Some("gold")
+        list[0].additional_properties,
+        std::collections::HashMap::from([("tier".to_string(), "gold".to_string())])
     );
 
     let map: std::collections::HashMap<String, Metadata> =
         serde_json::from_str(r#"{"k":{"zone":"z1"}}"#).expect("a map of models decodes");
     assert_eq!(
-        map["k"]
-            .additional_properties
-            .get("zone")
-            .map(String::as_str),
-        Some("z1")
+        map["k"].additional_properties,
+        std::collections::HashMap::from([("zone".to_string(), "z1".to_string())])
     );
 }
 
@@ -1527,6 +1534,23 @@ fn the_manifest_names_the_contact_of_the_specification_as_its_author() {
     assert!(
         authors.contains('<') && authors.contains('@') && authors.contains('>'),
         "got: {authors}"
+    );
+    assert!(
+        authors.contains("Petstore API support <support@example.com>"),
+        "the author is the specification contact, got: {authors}"
+    );
+    let readme = read_root_file("README.md");
+    assert!(
+        readme
+            .lines()
+            .any(|line| line == "- **Contact:** Petstore API support"),
+        "the README names the same contact"
+    );
+    assert!(
+        readme
+            .lines()
+            .any(|line| line == "- **Contact email:** support@example.com"),
+        "the README names the same contact email"
     );
 }
 
@@ -2163,13 +2187,17 @@ fn the_readme_documents_per_call_options_error_request_context_and_design_notes(
 #[test]
 fn the_readme_names_the_request_context_that_errors_carry() {
     let readme = read_root_file("README.md");
+    let start = readme
+        .find("\n### Errors\n")
+        .expect("the README has an ### Errors section");
+    let end = readme[start..]
+        .find("\n### Operations with several success responses\n")
+        .map(|offset| start + offset)
+        .unwrap_or(readme.len());
+    let errors = &readme[start..end];
     assert!(
-        readme.contains("`request_method()` and `request_path()`"),
-        "the request context is not named"
-    );
-    assert!(
-        readme.contains("`Request: GET /items/7`"),
-        "the request line is not shown"
+        errors.contains("`request_method()` and `request_path()`"),
+        "the errors section does not name the request context"
     );
 }
 
@@ -2179,6 +2207,14 @@ fn the_readme_documents_the_retry_option_and_does_not_say_requests_are_never_ret
     assert!(
         readme.contains("### Automatic retries"),
         "no retries section"
+    );
+    assert!(
+        readme.contains("`TransportOptions::builder().max_retries(0)` turns retries off"),
+        "the readme does not document the retry option"
+    );
+    assert!(
+        !readme.to_lowercase().contains("never retries"),
+        "the readme says requests are never retried"
     );
     assert!(
         !readme.to_lowercase().contains("requests are never retried"),
@@ -2253,6 +2289,16 @@ fn the_readme_lint_command_checks_the_generated_sources() {
     assert!(
         makefile.contains(clippy),
         "the Makefile lint target does not run the documented command"
+    );
+    let clippy_toml = read_root_file("clippy.toml");
+    let rustfmt_toml = read_root_file("rustfmt.toml");
+    assert!(
+        !clippy_toml.contains("exclude"),
+        "clippy.toml excludes sources from the lint"
+    );
+    assert!(
+        !rustfmt_toml.contains("exclude") && !rustfmt_toml.contains("ignore"),
+        "rustfmt.toml excludes sources from the format check"
     );
 }
 
@@ -2335,6 +2381,14 @@ fn no_generated_doc_comment_carries_an_html_entity() {
 #[test]
 fn the_skills_configuration_has_the_shared_subsections_in_the_shared_order() {
     let skills = read_root_file("SKILLS.md");
+    let start = skills
+        .find("\n## Configuration\n")
+        .expect("SKILLS.md has a Configuration section");
+    let end = skills[start..]
+        .find("\n## API Methods\n")
+        .map(|offset| start + offset)
+        .expect("SKILLS.md has an API Methods section after Configuration");
+    let configuration = &skills[start..end];
     let headings = [
         "### Custom Transport Options",
         "### Retries",
@@ -2343,11 +2397,12 @@ fn the_skills_configuration_has_the_shared_subsections_in_the_shared_order() {
         "### Custom HTTP client",
         "### Cancellation",
         "### Per-call options",
+        "### Raw responses, timeouts and the request id",
     ];
     let order = headings.map(|heading| {
-        skills
-            .find(heading)
-            .unwrap_or_else(|| panic!("no {heading} subsection"))
+        configuration
+            .find(&format!("\n{heading}\n"))
+            .unwrap_or_else(|| panic!("no {heading} subsection in the Configuration section"))
     });
     assert!(
         order.windows(2).all(|pair| pair[0] < pair[1]),
@@ -2367,6 +2422,15 @@ fn the_cancellation_section_of_the_readme_says_how_to_cancel_one_call() {
     assert!(
         cancellation.contains("cancellation_token"),
         "the cancellation section names no token option"
+    );
+    let flat = cancellation
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        flat.contains("A call is cancelled the way every async Rust call is, by dropping its future, or by wrapping it in `tokio::time::timeout` or `tokio::select!`."),
+        "the cancellation section says how to cancel one call: {}",
+        flat
     );
 }
 
@@ -2431,6 +2495,10 @@ fn the_internal_multipart_body_factory_is_hidden_from_the_public_documentation()
     assert!(
         !body_source.contains("pub fn multipart("),
         "the multipart factory is exported"
+    );
+    assert!(
+        body_source.contains("pub fn from_bytes("),
+        "the public byte factory stays exported"
     );
 }
 

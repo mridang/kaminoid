@@ -12,6 +12,8 @@
 package petstore
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -32,7 +34,7 @@ func TestHeaderSelector_ApplicationJsonInAnyLetterCaseIsRecognisedAsAJsonMediaTy
 func TestHeaderSelector_ReturnsTrueForVendorJSONTypes(t *testing.T) {
 	t.Parallel()
 	hs := newHeaderSelector()
-	for _, mime := range []string{"application/vnd.api+json", "application/hal+json"} {
+	for _, mime := range []string{"application/vnd.api+json", "application/vnd.company+json", "application/hal+json"} {
 		if !hs.isJSONMIME(mime) {
 			t.Errorf("expected %q to be a JSON MIME type", mime)
 		}
@@ -339,5 +341,22 @@ func TestHeaderSelector_AJsonBodyIsSentWithItsContentTypeHeaderSet(t *testing.T)
 	headers := newHeaderSelector().selectHeaders([]string{"application/json"}, "application/json", false)
 	if got := headers["Content-Type"]; got != "application/json" {
 		t.Errorf("expected Content-Type application/json, got %q", got)
+	}
+
+	seen := make(chan string, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.Header.Get("Content-Type")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	_, err := NewDefaultApiClient(nil).SendRequest("POST", server.URL+"/test/echo", headers, []byte(`{"name":"alice"}`))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n := len(seen); n != 1 {
+		t.Fatalf("expected one request on the wire, got %d", n)
+	}
+	if got := <-seen; got != "application/json" {
+		t.Errorf("expected the wire Content-Type application/json, got %q", got)
 	}
 }

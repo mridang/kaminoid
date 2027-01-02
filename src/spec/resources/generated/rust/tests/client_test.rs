@@ -525,11 +525,26 @@ async fn an_explicit_host_and_token_win_over_the_environment() {
     );
 }
 
-#[test]
-fn a_client_built_without_a_token_reads_it_from_the_environment() {
-    with_environment(Some("/api/v3"), Some("env-token"), || {
-        assert!(Client::with_token(None, None, None).is_ok());
+#[tokio::test]
+async fn a_client_built_without_a_token_reads_it_from_the_environment() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(204, &[]);
     });
+    let host = server.url("");
+    let client = with_environment(Some(host.as_str()), Some("env-token"), || {
+        Client::with_token(None, None, None).expect("a client")
+    });
+
+    client.store.delete_order(1, None).await.expect("the call");
+
+    assert_eq!(1, server.hits());
+    let heads = server.heads();
+    assert_eq!(
+        Some("Bearer env-token".to_string()),
+        header_of(&heads[0], "authorization"),
+        "{}",
+        heads[0]
+    );
 }
 
 #[test]
@@ -674,6 +689,186 @@ fn the_client_provides_a_generated_wrapper_class_for_every_security_scheme_the_s
         !client.is_closed(),
         "a client built from every scheme's wrapper is open"
     );
+    {
+        let credentials = petstore::Credentials::new()
+            .with_pet_store_basic(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the pet_store_basic wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_admin_basic(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the admin_basic wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_archive_digest(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the archive_digest wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_pet_store_bearer(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the pet_store_bearer wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_service_token(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the service_token wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_api_key_header(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the api_key_header wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_internal_api_key(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the internal_api_key wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_api_key_query(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the api_key_query wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_session_cookie(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the session_cookie wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_api_key(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the api_key wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_machine_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the machine_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_legacy_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the legacy_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_user_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the user_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_browser_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the browser_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_device_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the device_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_adoption_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the adoption_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_pkce_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the pkce_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_adoption_client_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the adoption_client_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_sso_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the sso_auth wrapper alone is open"
+        );
+    }
+    {
+        let credentials = petstore::Credentials::new()
+            .with_partner_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+        let client = Client::with_credentials(host, credentials, None);
+        assert!(
+            !client.is_closed(),
+            "a client built from the partner_auth wrapper alone is open"
+        );
+    }
 }
 #[test]
 fn a_client_with_no_host_or_an_empty_token_is_refused_at_construction() {
@@ -7395,12 +7590,26 @@ async fn the_call_hook_reaches_every_api_group_of_the_client() {
 }
 
 /* F826: a client built without a host or token takes both from the environment. */
-#[test]
-fn a_client_built_without_a_host_or_token_takes_each_from_the_environment_when_not_passed() {
-    let built = with_environment(Some("https://env.example.com"), Some("env-token"), || {
-        Client::with_token(None, None, None)
+#[tokio::test]
+async fn a_client_built_without_a_host_or_token_takes_each_from_the_environment_when_not_passed() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(204, &[]);
     });
-    built.expect("the environment supplies both the host and the token");
+    let host = server.url("");
+    let client = with_environment(Some(host.as_str()), Some("from-env"), || {
+        Client::with_token(None, None, None).expect("a client")
+    });
+
+    client.store.delete_order(1, None).await.expect("the call");
+
+    assert_eq!(1, server.hits());
+    let heads = server.heads();
+    assert_eq!(
+        Some("Bearer from-env".to_string()),
+        header_of(&heads[0], "authorization"),
+        "{}",
+        heads[0]
+    );
 }
 
 /// The contact of the specification is the author of the package manifest.
@@ -7778,6 +7987,11 @@ async fn the_request_method_raises_the_typed_error_of_the_status_for_a_non_2xx_a
     assert!(
         matches!(documented, petstore::errors::Error::NotFound(_)),
         "{documented:?}"
+    );
+    assert_eq!(Some(404), requested.api_error().map(|e| e.status_code()));
+    assert_eq!(
+        Some(r#"{"message":"missing"}"#),
+        requested.api_error().and_then(|e| e.response_body())
     );
 }
 

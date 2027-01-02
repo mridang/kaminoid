@@ -13,33 +13,35 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class ConstChildA(
-    /**
-     * The `_object` property.
-     */
-    @SerialName("object")
-    val _object: ObjectEnum = ObjectEnum.THREAD_ITEM,
+  /**
+   * The `_object` property.
+   */
+  @SerialName("object")
+  val _object: ObjectEnum = ObjectEnum.THREAD_ITEM,
 ) {
-    @Serializable
-    enum class ObjectEnum(
-        val value: String,
-    ) {
-        @SerialName("thread_item")
-        THREAD_ITEM("thread_item"),
-        ;
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
+  @Serializable
+  enum class ObjectEnum(val value: String) {
+    @SerialName("thread_item")
+    THREAD_ITEM("thread_item");
 
-        companion object {
-            fun fromValue(value: String): ObjectEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum ObjectEnum")
-        }
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
+
+    companion object {
+      fun fromValue(value: String): ObjectEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum ObjectEnum")
     }
+  }
 }

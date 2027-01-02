@@ -105,6 +105,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     end
 
     test "the password scheme wrapper sends the spec scopes and urls" do
+      client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: ~s({"access_token":"tok1","expires_in":3600})
+          }
+        ])
+
       auth =
         PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator.new(
           "https://api.example.com",
@@ -113,8 +121,19 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
           "alice",
           "s3cret"
         )
+        |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(client)
 
       assert auth.scopes == ["read"]
+      assert auth.token_url == "https://auth.example.com/oauth/token"
+
+      PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
+
+      assert FakeApiClient.last_url(client) == "https://auth.example.com/oauth/token"
+      sent = URI.decode_query(FakeApiClient.last_body(client))
+      assert sent["scope"] == "read"
+      assert sent["username"] == "alice"
+      assert sent["password"] == "s3cret"
+      assert sent["client_id"] == "my-client-id"
     end
 
     test "a password scheme wrapper keeps its username password and token url" do
@@ -246,7 +265,11 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
         PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
-      PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
+      headers = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
+
+      # The refresh grant goes to the refresh endpoint, which defaults to the token URL here.
+      assert length(FakeApiClient.requests(fake_client)) == 2
+      assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/token"
 
       assert URI.decode_query(FakeApiClient.last_body(fake_client)) == %{
                "grant_type" => "refresh_token",
@@ -254,6 +277,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
                "client_id" => "my-client-id",
                "client_secret" => "my-client-secret"
              }
+
+      assert headers["Authorization"] == "Bearer tok2"
     end
 
     test "refresh in basic mode carries the basic header and no client id" do
@@ -700,6 +725,10 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert shown =~ ~s(client_id: "my-client-id")
       assert shown =~ ~s(token_url: "https://auth.example.com/token")
       assert shown =~ ~s(username: "testuser")
+      assert shown =~ ~s(client_secret: "***")
+      assert shown =~ ~s(password: "***")
+      refute shown =~ "my-client-secret"
+      refute shown =~ "testpass"
     end
 
     test "the password grant posts to the token URL and refreshes at the refresh URL" do

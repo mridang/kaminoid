@@ -660,6 +660,10 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
                  "Basic YWxpY2U6czNjcmV0"
 
         refute inspect(auth) =~ "s3cret"
+
+        System.put_env(user_env, "al:ice")
+        assert_raise ArgumentError, fn -> apply(module, :new, [@host]) end
+        System.put_env(user_env, "alice")
       end
     end
   end
@@ -672,6 +676,9 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
         System.put_env(env, "from-env-token")
 
         wrapper = apply(module, :new, [@host])
+
+        assert function_exported?(module, :new, 1)
+        assert %PetstoreClient.Auth.BearerAuthenticator{host: @host} = wrapper
 
         assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(wrapper) ==
                  %{"Authorization" => "Bearer from-env-token"}

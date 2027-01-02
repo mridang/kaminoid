@@ -119,6 +119,10 @@ describe("credentials misc behaviours", () => {
       expect(resolveCredential(undefined, TOKEN_VARIABLE, "token")).toBe(
         "from-env",
       );
+      const auth = new BearerAuthenticator("https://api.example.com");
+      expect(auth.getAuthHeaders()).toEqual({
+        Authorization: "Bearer from-env",
+      });
     } finally {
       if (saved === undefined) {
         delete process.env[TOKEN_VARIABLE];

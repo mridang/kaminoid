@@ -385,6 +385,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
       )
 
     assert first.status_code == 200
+    assert PetstoreClient.ResponseHeaders.get(first.headers, "set-cookie") != nil
 
     second =
       PetstoreClient.DefaultApiClient.send_request(
@@ -408,21 +409,30 @@ defmodule PetstoreClient.DefaultApiClientTest do
   end
 
   test "a repeated get is sent again and never answered from a cache" do
-    chasm_url = System.fetch_env!("CHASM_HTTP_URL")
+    server =
+      PetstoreClient.RawServer.start(fn _server, socket, hit, _head ->
+        body = "fresh-#{hit}"
+
+        cookies =
+          if hit == 1, do: ["Set-Cookie: session=abc", "Cache-Control: max-age=60"], else: []
+
+        headers = ["Content-Type: text/plain", "Content-Length: #{byte_size(body)}"] ++ cookies
+        PetstoreClient.RawServer.head(socket, 200, headers)
+        PetstoreClient.RawServer.body(socket, body)
+      end)
+
     client = PetstoreClient.DefaultApiClient.new()
-    url = "#{chasm_url}/test/echo"
+    url = PetstoreClient.RawServer.url(server, "/items")
 
-    first =
-      PetstoreClient.DefaultApiClient.send_request(client, :get, url, %{"X-Probe" => "one"}, nil)
-
-    second =
-      PetstoreClient.DefaultApiClient.send_request(client, :get, url, %{"X-Probe" => "two"}, nil)
+    first = PetstoreClient.DefaultApiClient.send_request(client, :get, url, %{}, nil)
+    second = PetstoreClient.DefaultApiClient.send_request(client, :get, url, %{}, nil)
 
     assert first.status_code == 200
     assert second.status_code == 200
-
-    assert second.body |> Jason.decode!() |> Map.fetch!("headers") |> Map.fetch!("x-probe") ==
-             "two"
+    assert first.body == "fresh-1"
+    assert second.body == "fresh-2"
+    assert PetstoreClient.RawServer.hits(server) == 2, "the repeated get reached the server"
+    refute String.downcase(Enum.at(PetstoreClient.RawServer.heads(server), 1)) =~ "cookie:"
   end
 
   test "each Set-Cookie response line stays its own value, in order, and get returns the first" do
@@ -461,7 +471,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
       )
 
     assert response.status_code == 200
-    assert response.body in ["", nil]
+    assert response.body == ""
   end
 
   # D74: no ambient proxy. The request still reaches the mock server although
@@ -575,6 +585,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
         nil
       )
 
+    assert response.status_code == 200
     request_id = Jason.decode!(response.body)["headers"]["x-request-id"]
     assert request_id =~ ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
   end
@@ -1614,12 +1625,17 @@ defmodule PetstoreClient.DefaultApiClientTest do
       {:post, "", %{}, nil},
       {:delete, "", %{}, nil},
       {:put, "", %{"Content-Type" => "application/octet-stream"},
-       PetstoreClient.BodySource.of("whole")}
+       fn -> PetstoreClient.BodySource.of("whole") end},
+      {:put, "", %{"Content-Type" => "application/octet-stream"},
+       fn -> PetstoreClient.BodySource.once(["one", "two"]) end}
     ]
 
     # The echo of each call, without the one header in which the front names the protocol.
+    # Every call carries the transport's default X-Team header, which the echo must show.
     echoes = fn client ->
       for {method, query, headers, body} <- calls do
+        body = if is_function(body, 0), do: body.(), else: body
+
         response =
           PetstoreClient.DefaultApiClient.send_request(
             client,
@@ -1631,13 +1647,21 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
         assert response.status_code == 200
         {protocol, echo} = response.body |> Jason.decode!() |> pop_in(["headers", "x-protocol"])
+        assert echo["headers"]["x-team"] == "core"
+
+        # A streamed body is framed by the protocol (chunked or a length), so the framing headers are not compared.
+        echo =
+          update_in(echo, ["headers"], &Map.drop(&1, ["transfer-encoding", "content-length"]))
+
         {echo, protocol}
       end
     end
 
-    over_http2 = echoes.(alpn_client())
-    over_http1 = echoes.(alpn_client(http1_only: true))
+    over_http2 = echoes.(alpn_client(default_headers: %{"X-Team" => "core"}))
+    over_http1 = echoes.(alpn_client(http1_only: true, default_headers: %{"X-Team" => "core"}))
 
+    assert length(over_http2) == 6
+    assert length(over_http1) == 6
     assert Enum.map(over_http2, &elem(&1, 0)) == Enum.map(over_http1, &elem(&1, 0))
     assert over_http2 |> Enum.map(&elem(&1, 1)) |> Enum.uniq() == ["HTTP/2.0"]
     assert over_http1 |> Enum.map(&elem(&1, 1)) |> Enum.uniq() == ["HTTP/1.1"]

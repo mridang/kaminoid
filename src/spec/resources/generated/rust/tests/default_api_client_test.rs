@@ -445,9 +445,13 @@ async fn a_configured_ca_certificate_replaces_the_system_trust_store_so_an_unrel
         )
         .await;
     let err = result.expect_err("a server signed by another CA must be rejected");
-    assert!(
-        err.downcast_ref::<NetworkException>().is_some(),
-        "expected a NetworkException, got: {}",
+    let network = err
+        .downcast_ref::<NetworkException>()
+        .expect("expected a NetworkException");
+    assert_eq!(
+        network.api_error().status_code(),
+        0,
+        "a TLS failure has no HTTP status: {}",
         err
     );
 }
@@ -493,6 +497,10 @@ async fn a_call_to_a_slow_endpoint_times_out() {
         .downcast_ref::<NetworkTimeoutException>()
         .unwrap_or_else(|| panic!("expected NetworkTimeoutException, got: {}", err));
     assert_eq!(0, timeout.network_error().api_error().status_code());
+    assert!(
+        std::error::Error::source(timeout).is_some(),
+        "the transport exception must be kept as the cause"
+    );
     assert!(
         elapsed < std::time::Duration::from_millis(4500),
         "expected the wall-clock timeout to fire well before the slow endpoint completes, got {:?}",
@@ -599,6 +607,7 @@ async fn caller_headers_override_transport_defaults() {
         .await
         .expect("unexpected error");
 
+    assert_eq!(resp.status_code(), 200);
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
     let v = h
@@ -626,6 +635,16 @@ async fn merging_header_layers_replaces_every_spelling_of_a_header_name_that_dif
 
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
+    let spellings = h
+        .as_object()
+        .expect("headers object")
+        .keys()
+        .filter(|name| name.eq_ignore_ascii_case("x-merge-case"))
+        .count();
+    assert_eq!(
+        spellings, 1,
+        "exactly one spelling of the header must be sent: {h}"
+    );
     assert_eq!(
         h.get("x-merge-case").and_then(|v| v.as_str()),
         Some("caller"),
@@ -774,11 +793,10 @@ async fn a_302_from_https_to_http_with_a_body_is_refused_rather_than_replayed() 
     let https = Url::parse("https://example.com/x").expect("valid https url");
     let http = Url::parse("http://example.com/x").expect("valid http url");
 
-    // Mirror of `is_https_to_http_body_replay`: only 307/308 preserve the body,
-    // so only those refuse an https->http replay; 301/302/303 drop the body and
-    // must proceed.
+    // Mirror of `is_https_to_http_body_replay`: every redirect status except 303
+    // refuses an https->http replay of a body; 303 never carries the body on.
     let refuses_replay = |status: u16, from: &Url, to: &Url, has_body: bool| -> bool {
-        if status != 307 && status != 308 {
+        if status == 303 {
             return false;
         }
         if !has_body {
@@ -787,11 +805,19 @@ async fn a_302_from_https_to_http_with_a_body_is_refused_rather_than_replayed() 
         from.scheme().eq_ignore_ascii_case("https") && to.scheme().eq_ignore_ascii_case("http")
     };
 
-    // A 302 with a body across an https->http downgrade must PROCEED: the body
-    // is dropped and the method becomes GET, so the guard must not fire.
+    for status in [302u16, 307, 308] {
+        assert!(
+            refuses_replay(status, &https, &http, true),
+            "a {status} https->http with a body must be refused"
+        );
+    }
     assert!(
-        !refuses_replay(302, &https, &http, true),
-        "Gap N1: a 302 https->http with a body must proceed (body dropped), not be refused"
+        !refuses_replay(303, &https, &http, true),
+        "a 303 https->http must proceed: the body is not carried on"
+    );
+    assert!(
+        !refuses_replay(302, &https, &http, false),
+        "without a body there is nothing to refuse"
     );
 }
 
@@ -886,6 +912,11 @@ async fn respects_max_redirects_limit() {
         .max_redirects(Some(0))
         .build()
         .expect("valid transport options");
+    assert_eq!(
+        Some(0),
+        transport.max_redirects(),
+        "the configured cap must round-trip"
+    );
     let client = DefaultApiClient::new(Some(transport));
     let err = client
         .send_request(
@@ -1365,6 +1396,10 @@ fn a_caller_connection_setting_is_accepted_when_no_proxy_or_tls_setting_is_confi
         .timeout(Some(1000))
         .build()
         .expect("valid transport options");
+    assert!(
+        transport.proxy().is_none(),
+        "no proxy is configured, so none is set"
+    );
 
     let client = DefaultApiClient::with_client(reqwest::Client::new(), Some(transport))
         .expect("no conflict");
@@ -1374,27 +1409,29 @@ fn a_caller_connection_setting_is_accepted_when_no_proxy_or_tls_setting_is_confi
     );
 }
 
-/* A supplied client conflicts with the SDK proxy and TLS settings, each refused. */
+/* A supplied client conflicts with the SDK proxy and TLS settings, each refused when the options are built and when the client is made apart from them. */
 #[test]
 fn a_supplied_http_client_conflicts_with_sdk_proxy_and_tls_settings() {
     let ca_path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/certs/ca.pem");
-    let options = [
-        TransportOptionsBuilder::new()
-            .proxy("http://proxy.invalid:3128")
-            .build(),
-        TransportOptionsBuilder::new().verify_ssl(false).build(),
-        TransportOptionsBuilder::new().ca_cert_path(ca_path).build(),
+    let expected = "A supplied reqwest::Client owns its proxy and TLS settings; \
+                    do not combine it with proxy, ca_cert_path or verify_ssl(false)";
+    let settings: [fn(TransportOptionsBuilder, &str) -> TransportOptionsBuilder; 3] = [
+        |builder, _| builder.proxy("http://proxy:3128"),
+        |builder, ca_path| builder.ca_cert_path(ca_path),
+        |builder, _| builder.verify_ssl(false),
     ];
-    for built in options {
-        let transport = built.expect("valid transport options");
+    for setting in settings {
+        let builder = TransportOptionsBuilder::new().http_client(reqwest::Client::new());
+        match setting(builder, ca_path).build() {
+            Err(ConfigurationException::InvalidArgument(message)) => assert_eq!(expected, message),
+            Err(other) => panic!("expected InvalidArgument, got {:?}", other),
+            Ok(_) => panic!("expected a conflict error at build, got options"),
+        }
+        let transport = setting(TransportOptionsBuilder::new(), ca_path)
+            .build()
+            .expect("valid transport options");
         match DefaultApiClient::with_client(reqwest::Client::new(), Some(transport)) {
-            Err(ConfigurationException::InvalidArgument(message)) => {
-                assert!(
-                    message.contains("A supplied reqwest::Client"),
-                    "unexpected message: {}",
-                    message
-                );
-            }
+            Err(ConfigurationException::InvalidArgument(message)) => assert_eq!(expected, message),
             Err(other) => panic!("expected InvalidArgument, got {:?}", other),
             Ok(_) => panic!("expected a conflict error, got a client"),
         }
@@ -1567,10 +1604,11 @@ async fn a_self_signed_endpoint_is_reached_when_certificate_verification_is_off_
             &HashMap::new(),
             None,
         )
-        .await;
+        .await
+        .expect_err("self-signed endpoint must be rejected with verification on");
     assert!(
-        refused.is_err(),
-        "self-signed endpoint must be rejected with verification on"
+        refused.downcast_ref::<NetworkException>().is_some(),
+        "a refused certificate must be a NetworkException, got: {refused}"
     );
 }
 

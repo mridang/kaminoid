@@ -18,6 +18,7 @@ import com.example.petstore.errors.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -458,11 +459,16 @@ class PaginatorTest {
     fun anErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAndEndsIteration() {
         PagedServer { request, _ -> if (request.param("cursor") == null) Reply.ok(catalogBody(0, 2, 3)) else Reply(404, "{}") }.use { server ->
             val delivered = mutableListOf<String>()
-            val failure =
-                assertThrows(NotFoundException::class.java) {
-                    runBlocking { petApi(server).listPetCatalogPages().items().collect { delivered.add(it.name) } }
-                }
-            assertEquals(listOf("p0-0", "p0-1"), delivered)
+            val failures = mutableListOf<Throwable>()
+            runBlocking {
+                petApi(server)
+                    .listPetCatalogPages()
+                    .items()
+                    .catch { failures.add(it) }
+                    .collect { delivered.add(it.name) }
+            }
+            assertEquals(listOf("p0-0", "p0-1"), delivered, "no item is delivered after the error")
+            val failure = failures.single() as NotFoundException
             assertEquals(404, failure.statusCode)
             assertEquals(2, server.seen.size, "the iteration ended with the error")
         }
@@ -869,6 +875,7 @@ class PaginatorTest {
                 }
             assertTrue(failure is PaginationException)
             assertFalse(failure is ApiException)
+            assertFalse(failure is NetworkException)
         }
     }
 

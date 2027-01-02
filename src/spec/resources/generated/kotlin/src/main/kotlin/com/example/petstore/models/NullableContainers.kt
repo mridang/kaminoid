@@ -13,30 +13,35 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class NullableContainers(
-    /**
-     * The `labels` property.
-     */
-    @SerialName("labels")
-    val labels: Map<String, String>?,
-    /**
-     * The `tags` property.
-     */
-    @SerialName("tags")
-    val tags: List<String>? = null,
-    /**
-     * The `aliases` property.
-     */
-    @SerialName("aliases")
-    val aliases: Map<String, String>? = null,
-    /**
-     * The `counters` property.
-     */
-    @SerialName("counters")
-    val counters: Map<String, Long> = mapOf(),
-)
+  /**
+   * The `labels` property.
+   */
+  @SerialName("labels")
+  val labels: Map<String, String>?,
+  /**
+   * The `tags` property.
+   */
+  @SerialName("tags")
+  val tags: List<String>? = null,
+  /**
+   * The `aliases` property.
+   */
+  @SerialName("aliases")
+  val aliases: Map<String, String>? = null,
+  /**
+   * The `counters` property.
+   */
+  @SerialName("counters")
+  val counters: Map<String, Long> = mapOf(),
+) {
+}

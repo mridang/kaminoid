@@ -178,8 +178,9 @@ class BearerAuthenticatorTest {
     fun theStringFormOfABearerAuthenticatorMasksTheToken() {
         val auth = BearerAuthenticator("https://api.example.com", "xyz")
         val repr = auth.toString()
-        assertFalse(repr.contains("token=xyz"))
-        assertTrue(repr.contains("***"))
+        assertFalse(repr.contains("xyz"), repr)
+        assertTrue(repr.contains("token=***"), repr)
+        assertTrue(repr.contains("api.example.com"), repr)
     }
 
     @Test
@@ -203,6 +204,11 @@ class BearerAuthenticatorTest {
             val auth = PetStoreBearerAuthenticator("https://api.example.com", "xyz")
             assertEquals("Bearer xyz", auth.getAuthHeaders()["Authorization"])
             assertEquals("PetStoreBearerAuthenticator(host=https://api.example.com, token=***)", auth.toString())
+            val ex =
+                assertThrows(IllegalArgumentException::class.java) {
+                    PetStoreBearerAuthenticator("https://api.example.com", "")
+                }
+            assertTrue(ex.message!!.contains("A bearer token is required"), ex.message)
         }
 
     @Test
@@ -235,7 +241,9 @@ class BearerAuthenticatorTest {
             "ApiKeyQueryAuthenticator" to ApiKeyQueryAuthenticator(host, "k1"),
             "InternalApiKeyAuthenticator" to InternalApiKeyAuthenticator(host, "k1"),
             "SessionCookieAuthenticator" to SessionCookieAuthenticator(host, "k1"),
+            "AdminBasicAuthenticator" to AdminBasicAuthenticator(host, "alice", "s3cret"),
             "PetStoreBasicAuthenticator" to PetStoreBasicAuthenticator(host, "alice", "s3cret"),
+            "ArchiveDigestAuthenticator" to ArchiveDigestAuthenticator(host, "alice", "s3cret"),
             "PetStoreBearerAuthenticator" to PetStoreBearerAuthenticator(host, "xyz"),
             "ServiceTokenAuthenticator" to ServiceTokenAuthenticator(host, "abc123"),
         )) {
@@ -392,6 +400,11 @@ class BearerAuthenticatorTest {
     @DisplayName("an empty or control character key or token is refused however it is supplied")
     fun anEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() =
         runBlocking {
+            for (bad in listOf("", "   ", "tok\nInjected: yes", "tok\u0000")) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    BearerAuthenticator("https://api.example.com", bad)
+                }
+            }
             for (bad in listOf("   ", "tok\nInjected: yes", "tok\u0000")) {
                 val auth = BearerAuthenticator("https://api.example.com", null, { bad })
                 assertThrows(IllegalArgumentException::class.java) {

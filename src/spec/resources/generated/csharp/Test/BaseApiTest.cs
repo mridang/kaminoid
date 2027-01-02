@@ -807,7 +807,8 @@ public class BaseApiTest
         foreach (object[] script in new object[][] { [200], [404], [401, 200], [307, 200], [429] })
         {
             var handler = new StepHandler(script) { RetryAfterMs = 50_000 };
-            var probe = new RetryProbe("a", []);
+            var log = new List<string>();
+            var probe = new RetryProbe("a", log);
             var transport = new DefaultApiClient(
                 TransportOptions.Builder().HttpMessageHandler(handler).Timeout(20_000).Build()
             );
@@ -819,16 +820,25 @@ public class BaseApiTest
 
             Assert.Equal(script.Length, handler.Keys.Count);
             Assert.Empty(probe.Retries);
+            Assert.Equal(
+                1,
+                log.Count(entry => entry.StartsWith("finish ", StringComparison.Ordinal))
+            );
         }
 
         /* The last attempt is not followed by a wait, so it is not told either. */
         var failing = new StepHandler(503);
-        var last = new RetryProbe("a", []);
+        var failingLog = new List<string>();
+        var last = new RetryProbe("a", failingLog);
         _ = await Assert.ThrowsAnyAsync<ApiException>(() =>
             Hooked(Keyed(failing), last).CallAsync<object>("/items/7")
         );
         Assert.Equal(3, failing.Keys.Count);
         Assert.Equal([1, 2], last.Retries.Select(info => info.Attempt));
+        Assert.Equal(
+            1,
+            failingLog.Count(entry => entry.StartsWith("finish ", StringComparison.Ordinal))
+        );
     }
 
     [Fact(
@@ -1458,6 +1468,10 @@ public class BaseApiTest
         CallOutcome outcome = Assert.Single(hook.Outcomes);
         Assert.Equal(200, outcome.StatusCode);
         Assert.NotNull(outcome.Headers);
+        Assert.Equal(
+            "application/json",
+            (outcome.Headers!.GetValues("content-type") is [var first, ..] ? first : null)!
+        );
         Assert.Same(thrown, outcome.Error);
     }
 
@@ -1659,13 +1673,15 @@ public class BaseApiTest
         string location
     )
     {
-        var api = new TestableApi("http://localhost");
+        var client = new CapturingApiClient();
+        var api = new TestableApi(client, "http://localhost");
         var unserializable = new PetstoreClient.Models.PhotoMetadata
         {
             Location = new PetstoreClient.Models.PhotoMetadataLocation { Lat = double.NaN },
         };
 
         Assert.Throws<SerializationException>(() => api.ContentParameter(unserializable, location));
+        Assert.Null(client.CapturedUrl);
     }
 
     [Fact(
@@ -2960,6 +2976,20 @@ public class BaseApiTest
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             api.CallWithCallOptionsAsync<object>("/x", [], timeout, null, maxRetries)
         );
+
+        var optionTypes = typeof(Configuration)
+            .Assembly.GetTypes()
+            .Where(type => type.Namespace == "PetstoreClient.Api.Options")
+            .ToList();
+        Assert.NotEmpty(optionTypes);
+        Assert.All(
+            optionTypes,
+            type =>
+                Assert.DoesNotContain(
+                    type.GetProperties(),
+                    property => property.Name is "Auth" or "Authenticator"
+                )
+        );
     }
 
     [Fact(DisplayName = "inherited security operation applies the configured client authenticator")]
@@ -3332,8 +3362,10 @@ public class BaseApiTest
     [Fact(DisplayName = "the raw body is a string and never null even for an empty body")]
     public async global::System.Threading.Tasks.Task TheRawBodyIsAStringAndNeverNullEvenForAnEmptyBody()
     {
-        var client = new CapturingApiClient();
-        var api = new TestableApi(client, "https://example.test");
+        var api = new TestableApi(
+            new FixedBodyApiClient("", "application/json"),
+            "https://example.test"
+        );
         ApiResult<JsonNode> result = await api.CallForResultAsync<JsonNode>(
             "GET",
             "/test/echo",
@@ -3344,8 +3376,7 @@ public class BaseApiTest
             "application/json"
         );
 
-        ResponseHeaders headers = result.Headers;
-        Assert.Equal("application/json", headers.GetValues("Content-Type")[0]);
+        Assert.Equal(string.Empty, result.RawBody);
     }
 
     [Fact(
@@ -3590,7 +3621,7 @@ public class BaseApiTest
         var config = Configuration
             .Builder()
             .BaseUrl("http://localhost")
-            .DefaultHeader("X-Custom", "v")
+            .DefaultHeader("Accept", "application/xml")
             .Build();
         var testApi = new TestableApi(client, config);
         await testApi.CallAsync<object>(
@@ -3602,7 +3633,7 @@ public class BaseApiTest
             ["application/json"],
             "application/json"
         );
-        Assert.Equal("v", client.CapturedHeaders["X-Custom"]);
+        Assert.Equal("application/xml", client.CapturedHeaders["Accept"]);
     }
 
     [Fact(DisplayName = "default server variables produce correct base url")]
@@ -4062,6 +4093,7 @@ public class BaseApiTest
             client.CapturedHeaders.ContainsKey("Content-Type"),
             "Content-Type must be sent when body is {}"
         );
+        Assert.Equal("application/json", client.CapturedHeaders["Content-Type"]);
         Assert.NotNull(client.CapturedBody);
         Assert.Contains("{}", client.CapturedBody!.ToString()!, StringComparison.Ordinal);
     }
@@ -4573,6 +4605,7 @@ public class BaseApiTest
             );
         Assert.NotNull(result);
         Assert.NotEmpty(result);
+        Assert.Contains("hello world", result, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "serializes boolean query params")]
@@ -4971,8 +5004,11 @@ public class BaseApiTest
                 operationName: "PetApi.getPetById"
             )
         );
-        Assert.Contains("for PetApi.getPetById:", ex.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("JsonNode", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            "Unexpected response Content-Type 'text/plain' for PetApi.getPetById: expected a JSON body",
+            ex.Message
+        );
+        Assert.DoesNotContain("GET", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact(
@@ -5212,6 +5248,7 @@ public class BaseApiTest
         Assert.Equal("GET", info.Method);
         Assert.Equal("/items/{id}", info.UrlTemplate);
         Assert.Equal("http://localhost/items/7", info.Url);
+        Assert.Equal("localhost", info.ServerAddress);
         Assert.Same(clock, info.Clock);
     }
 
@@ -7440,6 +7477,7 @@ public class BaseApiTest
         _ = await GetItemAsync(api, authenticator);
         List<string?> sent = [.. api.Sent("/items/7")];
         Assert.Equal(4, sent.Count);
+        Assert.Null(sent[0]);
         Assert.StartsWith("Digest ", sent[1], StringComparison.Ordinal);
         Assert.Contains("nc=00000002", sent[2], StringComparison.Ordinal);
         Assert.Equal("Bearer new", sent[3]);
@@ -7835,6 +7873,7 @@ public class BaseApiTest
                     "application/x-www-form-urlencoded"
                 )
             );
+            Assert.Null(client.CapturedBody);
         }
     }
 
@@ -7887,17 +7926,20 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an error thrown by a match handler reaches the caller of match")]
-    public async global::System.Threading.Tasks.Task AnErrorThrownByAMatchHandlerReachesTheCallerOfMatch()
+    public void AnErrorThrownByAMatchHandlerReachesTheCallerOfMatch()
     {
-        var client = new CapturingApiClient();
-        var hook = new ThrowingStartHook(new InvalidOperationException("the match handler failed"));
-        var api = Hooked(client, hook);
+        var dry = new ObjectSerializer().Deserialize<PetstoreClient.Models.PetFood>(
+            "{\"foodType\":\"dry\",\"weightKg\":2.5}"
+        )!;
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            api.CallAsync<object>("/items/7")
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            dry.Match<string>(
+                onDryFood: _ => throw new InvalidOperationException("handler failed"),
+                onWetFood: _ => "wet"
+            )
         );
 
-        Assert.Equal("the match handler failed", error.Message);
+        Assert.Equal("handler failed", error.Message);
     }
 
     [Fact(DisplayName = "a per-call cookie header is joined with the cookies of the authenticator")]
@@ -8292,10 +8334,7 @@ public class BaseApiTest
             "application/json"
         );
 
-        Assert.True(
-            client.CapturedUrl!.Query.IndexOf("b=1", StringComparison.Ordinal)
-                < client.CapturedUrl!.Query.IndexOf("z=auth", StringComparison.Ordinal)
-        );
+        Assert.Equal("http://localhost/items?b=1&a=2&z=auth", client.CapturedUrl!.OriginalString);
     }
 
     [Fact(
@@ -8344,8 +8383,18 @@ public class BaseApiTest
             CancellationToken.None
         );
 
-        await Assert.ThrowsAnyAsync<Exception>(() => first);
-        await Assert.ThrowsAnyAsync<Exception>(() => second);
+        var firstFailure = await Assert.ThrowsAnyAsync<Exception>(() => first);
+        var secondFailure = await Assert.ThrowsAnyAsync<Exception>(() => second);
+        foreach (var failure in new[] { firstFailure, secondFailure })
+        {
+            var root = failure;
+            while (root.InnerException != null)
+            {
+                root = root.InnerException;
+            }
+            Assert.IsType<InvalidOperationException>(root);
+            Assert.Equal("the challenge run failed", root.Message);
+        }
         Assert.Equal(1, runs);
     }
 
@@ -8445,13 +8494,6 @@ public class BaseApiTest
         }
 
         public void InvalidateAccessToken() { }
-    }
-
-    /// <summary>A call hook whose start fails with the given error.</summary>
-    private sealed class ThrowingStartHook(Exception failure) : ICallHook
-    {
-        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) =>
-            throw failure;
     }
 
     [Fact(

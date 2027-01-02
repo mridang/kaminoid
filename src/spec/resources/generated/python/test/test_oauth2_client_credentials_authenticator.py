@@ -439,6 +439,7 @@ class TestClientCredentialsWireEncoding:
 
         auth.get_auth_headers()
 
+        assert api_client.requests[-1].url == "https://auth.example.com/token"
         assert api_client.requests[-1].body == (
             "grant_type=client_credentials&client_id=my_client_id"
             "&client_secret=my_client_secret&scope=read+write"
@@ -597,13 +598,20 @@ class TestInvalidateAccessToken:
         self,
     ) -> None:
         auth, api_client = _create_authenticator_with_client()
-        auth.get_auth_headers()
-        auth.get_auth_headers()
+        assert auth.get_auth_headers() == {"Authorization": "Bearer tok1"}
+        assert auth.get_auth_headers() == {"Authorization": "Bearer tok1"}
         assert len(api_client.requests) == 1
 
+        api_client.replies = [
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps({"access_token": "tok2", "expires_in": 3600}),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+        ]
         auth.invalidate_access_token()
-        auth.get_auth_headers()
 
+        assert auth.get_auth_headers() == {"Authorization": "Bearer tok2"}
         assert len(api_client.requests) == 2
 
 

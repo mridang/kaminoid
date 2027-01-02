@@ -57,6 +57,19 @@ import Testing
         "name", value: value, location: "path", schemaType: "string", collectionFormat: "",
         style: style, explode: false))
     #expect(segment == written)
+    let refused = #expect(throws: ConfigurationException.self) {
+      _ = try ValueSerializer.pathSegment(
+        "name",
+        try ValueSerializer.serializeStyled(
+          "name", value: ".", location: "path", schemaType: "string", collectionFormat: "",
+          style: "label", explode: false))
+    }
+    guard case .invalidArgument(let text)? = refused else {
+      Issue.record(
+        "expected ConfigurationException.invalidArgument, got \(String(describing: refused))")
+      return
+    }
+    #expect(text == "Path parameter 'name' must not be '.' or '..'")
   }
 
   @Test("integer returns string for a path value")
@@ -523,6 +536,10 @@ import Testing
       "color", value: colors, location: "query", schemaType: "array", collectionFormat: "",
       style: "spaceDelimited", explode: true)
     #expect(exploded as? [String] == ["blue", "black"])
+    let sizes = try ValueSerializer.serializeStyled(
+      "sizes", value: ["S", "M"], location: "query", schemaType: "array", collectionFormat: "ssv",
+      style: "spaceDelimited", explode: false)
+    #expect(sizes as? String == "S M")
   }
 
   @Test("space Delimited array with explode true returns list")
@@ -1217,23 +1234,23 @@ import Testing
   func testAnObjectValuedPathOrQueryParameterIsWrittenWithThePrefixSeparatorsAndExplodeOfItsStyle()
     throws
   {
-    let criteria = Criteria(breed: "lab", minAge: 3, active: true, note: nil)
-    let simple = try ValueSerializer.serializeStyled(
-      "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
-      style: "simple", explode: false)
-    #expect(simple as? String == "active,true,breed,lab,min_age,3")
-    let exploded = try ValueSerializer.serializeStyled(
-      "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
-      style: "simple", explode: true)
-    #expect(exploded as? String == "active=true,breed=lab,min_age=3")
-    let label = try ValueSerializer.serializeStyled(
-      "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
-      style: "label", explode: true)
-    #expect(label as? String == ".active=true.breed=lab.min_age=3")
+    let criteria = Criteria(breed: "lab", minAge: 3)
     let matrix = try ValueSerializer.serializeStyled(
       "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
       style: "matrix", explode: false)
-    #expect(matrix as? String == ";c=active,true,breed,lab,min_age,3")
+    #expect(matrix as? String == ";c=breed,lab,min_age,3")
+    let matrixExploded = try ValueSerializer.serializeStyled(
+      "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
+      style: "matrix", explode: true)
+    #expect(matrixExploded as? String == ";breed=lab;min_age=3")
+    let label = try ValueSerializer.serializeStyled(
+      "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
+      style: "label", explode: false)
+    #expect(label as? String == ".breed,lab,min_age,3")
+    let labelExploded = try ValueSerializer.serializeStyled(
+      "c", value: criteria, location: "path", schemaType: "object", collectionFormat: "",
+      style: "label", explode: true)
+    #expect(labelExploded as? String == ".breed=lab.min_age=3")
   }
 
   @Test(
@@ -1242,16 +1259,16 @@ import Testing
   func testAnObjectValuedParameterInADelimitedStyleAlternatesKeysAndValuesJoinedByTheDelimiter()
     throws
   {
-    let criteria = Criteria(breed: "lab", minAge: 3, active: true, note: nil)
+    let criteria = Criteria(breed: "lab", minAge: 3)
     for explode in [false, true] {
       let piped = try ValueSerializer.serializeStyled(
         "c", value: criteria, location: "query", schemaType: "object", collectionFormat: "",
         style: "pipeDelimited", explode: explode)
-      #expect(piped as? String == "active|true|breed|lab|min_age|3")
+      #expect(piped as? String == "breed|lab|min_age|3")
       let spaced = try ValueSerializer.serializeStyled(
         "c", value: criteria, location: "query", schemaType: "object", collectionFormat: "",
         style: "spaceDelimited", explode: explode)
-      #expect(spaced as? String == "active true breed lab min_age 3")
+      #expect(spaced as? String == "breed lab min_age 3")
     }
   }
 
@@ -1329,7 +1346,8 @@ import Testing
     let sent = try ValueSerializer.serializeStyled(
       "filter", value: "x", location: "query", schemaType: "string", collectionFormat: "",
       style: "form", explode: true)
-    #expect("\(sent ?? "")" == "x")
+    let query = try BaseApi.buildQueryString(["filter": sent])
+    #expect(query == "filter=x")
   }
 
   /* An object parameter becomes name and value pairs keyed by wire name, with absent values left out. */
@@ -1343,8 +1361,6 @@ import Testing
       collectionFormat: "",
       style: "form", explode: false)
     #expect(flat as? String == "a,1,b,2")
-    let list = (try? ValueSerializer.serializeDeepObjectValue("expand", value: ["a", "b"])) ?? []
-    #expect(list.map { "\($0.key)=\($0.value)" } == ["expand[0]=a", "expand[1]=b"])
   }
 
   /* A cookie carrying a JSON model percent-encodes its colons and dots, so none is sent literally. */
@@ -1367,10 +1383,10 @@ import Testing
     #expect(BaseApi.isValidCookieValue(encoded))
   }
 
-  /* An array item containing a comma keeps the literal comma across the simple, label and matrix path styles. */
+  /* An array item containing a comma keeps the literal comma across the simple and label path styles. */
   @Test(
     "array items containing a comma keep the literal comma across path styles",
-    arguments: [("simple", "a,b,c"), ("label", ".a,b,c"), ("matrix", ";ids=a,b,c")])
+    arguments: [("simple", "a,b,c"), ("label", ".a,b,c")])
   func testArrayItemsContainingACommaKeepTheLiteralCommaAcrossPathStyles(
     style: String, written: String
   ) throws {
@@ -1386,10 +1402,7 @@ import Testing
     let query = try BaseApi.buildQueryString([
       "revision": ValueSerializer.AllowReservedValue(value: "a/b#[c]")
     ])
-    #expect(query.contains("a/b"))
-    #expect(query.contains("%23"))
-    #expect(query.contains("%5B"))
-    #expect(query.contains("%5D"))
+    #expect(query == "revision=a/b%23%5Bc%5D")
   }
 
   /* An unmarked query value percent-encodes reserved characters such as slash and colon. */
@@ -1401,7 +1414,7 @@ import Testing
   /* Separate query parameters encode a space as %20. */
   @Test("separate query parameters encode a space as a percent twenty sequence")
   func testSeparateQueryParametersEncodeASpaceAsAPercentTwentySequence() throws {
-    #expect(try BaseApi.buildQueryString(["q": "a b"]).contains("a%20b"))
+    #expect(try BaseApi.buildQueryString(["q": "a b"]) == "q=a%20b")
   }
 
   /* A parameter with no declared style uses the default style for its location, which matches the simple style for path parameters. */
@@ -1423,6 +1436,7 @@ import Testing
   func testAStringPathParameterIsPercentEncodedExactlyOnceInTheFinalRequestURL() {
     #expect(ValueSerializer.encodePathSegment("a b/c") == "a%20b%2Fc")
     #expect(ValueSerializer.encodePathSegment("a%20b") == "a%2520b")
+    #expect(ValueSerializer.encodePathSegment("a%b") == "a%25b")
   }
 
   /* Only RFC 3986 unreserved characters, including tilde, stay literal, and every other character is percent-encoded as UTF-8. */

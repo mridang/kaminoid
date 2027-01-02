@@ -12,149 +12,148 @@
 
 package com.example.petstore.models
 
-import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.UseSerializers
 import java.time.Duration
 import java.time.LocalTime
 import java.time.OffsetDateTime
+import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /** Edge-case property shapes mirrored from real protobuf-derived specs. */
 @Serializable
 data class EdgeCases(
-    /**
-     * The `freeFormAny` property.
-     */
-    @SerialName("freeFormAny")
-    val freeFormAny: @Contextual Any? = null,
-    /**
-     * The `favoriteColor` property.
-     */
-    @SerialName("favoriteColor")
-    val favoriteColor: Color? = null,
-    /**
-     * Required permission is "user.grant.write" for <admin> & owner roles (don't skip it)
-     */
-    @SerialName("permissionsNote")
-    val permissionsNote: String? = null,
-    /**
-     * The `and` property.
-     */
-    @SerialName("and")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val and: Boolean? = null,
-    /**
-     * The `or` property.
-     */
-    @SerialName("or")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val or: Boolean? = null,
-    /**
-     * The `not` property.
-     */
-    @SerialName("not")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val not: Boolean? = null,
-    /**
-     * The `_class` property.
-     */
-    @SerialName("class")
-    val _class: String? = null,
-    /**
-     * The `_return` property.
-     */
-    @SerialName("return")
-    val _return: String? = null,
-    /**
-     * Back-off interval before retrying (protobuf-JSON duration, e.g. "3600s")
-     */
-    @SerialName("retryAfter")
-    @Contextual
-    val retryAfter: Duration? = null,
-    /**
-     * Absolute expiry instant
-     */
-    @SerialName("expiresAt")
-    @Contextual
-    val expiresAt: OffsetDateTime? = null,
-    /**
-     * The `n2fa` property.
-     */
-    @SerialName("2fa")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val n2fa: Boolean? = null,
-    /**
-     * The `separator` property.
-     */
-    @SerialName("separator")
-    val separator: Separator? = null,
-    /**
-     * The `_null` property.
-     */
-    @SerialName("null")
-    val _null: String? = null,
-    /**
-     * The `_true` property.
-     */
-    @SerialName("true")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val _true: Boolean? = null,
-    /**
-     * The `_false` property.
-     */
-    @SerialName("false")
-    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-    val _false: Boolean? = null,
-    /**
-     * The `lastError` property.
-     */
-    @SerialName("lastError")
-    val lastError: ModelError? = null,
-    /**
-     * The `outcome` property.
-     */
-    @SerialName("outcome")
-    val outcome: ModelResult? = null,
-    /**
-     * The `cutoff` property.
-     */
-    @SerialName("cutoff")
-    @Contextual
-    val cutoff: LocalTime? = null,
-    /**
-     * The `phase` property.
-     */
-    @SerialName("phase")
-    val phase: PhaseEnum? = null,
-    /**
-     * The `slug` property.
-     */
-    @SerialName("slug")
-    val slug: String? = null,
+  /**
+   * The `freeFormAny` property.
+   */
+  @SerialName("freeFormAny")
+  val freeFormAny: @Contextual Any? = null,
+  /**
+   * The `favoriteColor` property.
+   */
+  @SerialName("favoriteColor")
+  val favoriteColor: Color? = null,
+  /**
+   * Required permission is "user.grant.write" for <admin> & owner roles (don't skip it)
+   */
+  @SerialName("permissionsNote")
+  val permissionsNote: String? = null,
+  /**
+   * The `and` property.
+   */
+  @SerialName("and")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val and: Boolean? = null,
+  /**
+   * The `or` property.
+   */
+  @SerialName("or")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val or: Boolean? = null,
+  /**
+   * The `not` property.
+   */
+  @SerialName("not")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val not: Boolean? = null,
+  /**
+   * The `_class` property.
+   */
+  @SerialName("class")
+  val _class: String? = null,
+  /**
+   * The `_return` property.
+   */
+  @SerialName("return")
+  val _return: String? = null,
+  /**
+   * Back-off interval before retrying (protobuf-JSON duration, e.g. "3600s")
+   */
+  @SerialName("retryAfter")
+  @Contextual
+  val retryAfter: Duration? = null,
+  /**
+   * Absolute expiry instant
+   */
+  @SerialName("expiresAt")
+  @Contextual
+  val expiresAt: OffsetDateTime? = null,
+  /**
+   * The `n2fa` property.
+   */
+  @SerialName("2fa")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val n2fa: Boolean? = null,
+  /**
+   * The `separator` property.
+   */
+  @SerialName("separator")
+  val separator: Separator? = null,
+  /**
+   * The `_null` property.
+   */
+  @SerialName("null")
+  val _null: String? = null,
+  /**
+   * The `_true` property.
+   */
+  @SerialName("true")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val _true: Boolean? = null,
+  /**
+   * The `_false` property.
+   */
+  @SerialName("false")
+  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+  val _false: Boolean? = null,
+  /**
+   * The `lastError` property.
+   */
+  @SerialName("lastError")
+  val lastError: ModelError? = null,
+  /**
+   * The `outcome` property.
+   */
+  @SerialName("outcome")
+  val outcome: ModelResult? = null,
+  /**
+   * The `cutoff` property.
+   */
+  @SerialName("cutoff")
+  @Contextual
+  val cutoff: LocalTime? = null,
+  /**
+   * The `phase` property.
+   */
+  @SerialName("phase")
+  val phase: PhaseEnum? = null,
+  /**
+   * The `slug` property.
+   */
+  @SerialName("slug")
+  val slug: String? = null,
 ) {
-    @Serializable
-    enum class PhaseEnum(
-        val value: String,
-    ) {
-        @SerialName("In-Stock")
-        IN_STOCK("In-Stock"),
 
-        @SerialName("on-hold")
-        ON_HOLD("on-hold"),
+  @Serializable
+  enum class PhaseEnum(val value: String) {
+    @SerialName("In-Stock")
+    IN_STOCK("In-Stock"),
+    @SerialName("on-hold")
+    ON_HOLD("on-hold"),
+    @SerialName("OUT_OF_STOCK")
+    OUT_OF_STOCK("OUT_OF_STOCK");
 
-        @SerialName("OUT_OF_STOCK")
-        OUT_OF_STOCK("OUT_OF_STOCK"),
-        ;
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
-
-        companion object {
-            fun fromValue(value: String): PhaseEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum PhaseEnum")
-        }
+    companion object {
+      fun fromValue(value: String): PhaseEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum PhaseEnum")
     }
+  }
 }

@@ -286,6 +286,7 @@ async fn generated_scheme_wrapper_emits_a_bearer_header_and_masks_the_token() {
             .map(|s| s.as_str()),
         Some("Bearer xyz")
     );
+    assert!(!format!("{:?}", service).contains("xyz"));
     assert!(matches!(
         ServiceTokenAuthenticator::new(host, Some("")),
         Err(ConfigurationException::InvalidArgument(_))

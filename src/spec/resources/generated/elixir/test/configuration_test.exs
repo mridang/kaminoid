@@ -87,10 +87,15 @@ defmodule PetstoreClient.ConfigurationTest do
   end
 
   test "two objects built from one builder are separate instances" do
-    config1 = PetstoreClient.Configuration.new(base_url: "https://one.example.com")
-    config2 = PetstoreClient.Configuration.new(base_url: "https://two.example.com")
+    config1 = PetstoreClient.Configuration.new(base_url: "https://example.com")
+    config2 = PetstoreClient.Configuration.new(base_url: "https://example.com")
 
-    refute config1.base_url == config2.base_url
+    assert config1.base_url == config2.base_url
+
+    changed = %{config1 | base_url: "https://changed.example.com"}
+    assert config2.base_url == "https://example.com"
+    assert changed.base_url == "https://changed.example.com"
+    refute changed == config2
   end
 
   test "a default constructed or built configuration uses the base URL from the spec" do
@@ -263,6 +268,7 @@ defmodule PetstoreClient.ConfigurationTest do
 
     shown = inspect(config)
     refute shown =~ "abc123"
+    assert shown =~ ~s("Authorization" => "***")
     assert shown =~ "application/json"
     assert config.default_headers["Authorization"] == "Bearer abc123"
   end
@@ -330,7 +336,10 @@ defmodule PetstoreClient.ConfigurationTest do
   end
 
   test "passing null to the builder clears the call hook" do
-    config = PetstoreClient.Configuration.new(call_hook: nil)
+    hooked = PetstoreClient.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}})
+    assert hooked.call_hook == {SomeHook, %{password: "hunter2"}}
+
+    config = Map.put(hooked, :call_hook, nil)
 
     assert config.call_hook == nil
   end

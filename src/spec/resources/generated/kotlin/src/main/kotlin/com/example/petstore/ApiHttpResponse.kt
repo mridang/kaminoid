@@ -21,7 +21,7 @@ import java.util.Locale
 data class ApiHttpResponse(
     val statusCode: Int,
     val body: String,
-    val headers: ResponseHeaders,
+    val headers: ResponseHeaders
 )
 
 /**
@@ -32,9 +32,7 @@ data class ApiHttpResponse(
  *
  * The container is read-only: it cannot be changed after it is built.
  */
-class ResponseHeaders private constructor(
-    private val lines: Map<String, List<String>>,
-) {
+class ResponseHeaders private constructor(private val lines: Map<String, List<String>>) {
     /**
      * The first value of a header. The name matches in any letter case, and repeated values are
      * never joined; use [getAll] for every value.

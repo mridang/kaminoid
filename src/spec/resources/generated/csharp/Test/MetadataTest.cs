@@ -58,6 +58,7 @@ public class MetadataTest
         Assert.True(parsed.RootElement.TryGetProperty("createdAt", out _));
 
         var metadata = _serializer.Deserialize<Metadata>(jsonData);
+        Assert.NotNull(metadata);
         Assert.NotNull(metadata!.CreatedAt);
     }
 
@@ -509,7 +510,19 @@ public class MetadataTest
             .Single()
             .Value;
 
-        Assert.NotEmpty(description);
+        Assert.Contains(
+            "pets & owners, <admin> notes, \"quoted\" text",
+            description,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "# A line that starts with a hash mark",
+            description,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("&amp;", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("&quot;", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("&#", description, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the generated readme opens with an installation and a usage section")]
@@ -746,10 +759,12 @@ public class MetadataTest
         );
 
         Assert.Contains(
-            "<![CDATA[Account <docs> & \"notes\" it's here]]>",
+            "<seealso href=\"https://example.com/docs/account\"><![CDATA[Account <docs> & \"notes\" it's here]]></seealso>",
             account,
             StringComparison.Ordinal
         );
+        Assert.DoesNotContain("&lt;", account, StringComparison.Ordinal);
+        Assert.DoesNotContain("&amp;", account, StringComparison.Ordinal);
     }
 
     [Theory(
@@ -802,7 +817,12 @@ public class MetadataTest
             Path.Combine(ProjectRoot().FullName, "README.md")
         );
 
-        Assert.Contains("follows semantic versioning", readme, StringComparison.Ordinal);
+        Assert.Contains("### Versioning", readme, StringComparison.Ordinal);
+        Assert.Contains(
+            "The package follows semantic versioning",
+            readme,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact(DisplayName = "the install command in the skills guide uses the manifest package name")]
@@ -843,6 +863,7 @@ public class MetadataTest
     {
         var readme = ReadmeText();
         int notSupported = readme.IndexOf("## Not supported", StringComparison.Ordinal);
+        Assert.True(notSupported >= 0, "the README must have the Not supported section");
 
         foreach (string heading in new[] { "### XML bodies", "### Link Objects", "### Mutual TLS" })
         {
@@ -962,6 +983,21 @@ public class MetadataTest
             fence[lastCatch..],
             StringComparison.Ordinal
         );
+        var arms = Regex
+            .Matches(fence, @"catch \((\w+) e\)")
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+        Assert.Equal(
+            new List<string>
+            {
+                "NotFoundException",
+                "ClientException",
+                "ServerException",
+                "ApiException",
+                "OpenAPIException",
+            },
+            arms
+        );
         Assert.DoesNotContain("SerializationException", fence, StringComparison.Ordinal);
         Assert.DoesNotContain("OAuth2ServerException", fence, StringComparison.Ordinal);
         Assert.DoesNotContain("OAuth2TokenException", fence, StringComparison.Ordinal);
@@ -995,6 +1031,20 @@ public class MetadataTest
         );
 
         Assert.DoesNotMatch(@"\$""[^""\n]*\{(?!e\.)", block);
+        var declared = Regex
+            .Match(block, @"OrReportAsync\(([^)]*)\)")
+            .Groups[1]
+            .Value.Split(',')
+            .Select(parameter => parameter.Trim().Split(' ').Last())
+            .ToHashSet();
+        var call = Regex
+            .Match(block, @"await client\.\w+\.\w+\(([^)]*)\);")
+            .Groups[1]
+            .Value.Split(',')
+            .Select(argument => argument.Trim())
+            .ToList();
+        Assert.NotEmpty(call);
+        Assert.All(call, argument => Assert.Contains(argument, declared));
     }
 
     [Fact(DisplayName = "the error handling example parses as written")]
@@ -1039,6 +1089,17 @@ public class MetadataTest
 
         Assert.NotNull(model);
         Assert.Contains("deprecated", model!.Message, StringComparison.Ordinal);
+
+        var operation = typeof(PetstoreClient.Api.PetApi).GetMethod("FindPetsByStatusAsync");
+        Assert.NotNull(operation);
+        var operationMarker = (ObsoleteAttribute?)
+            Attribute.GetCustomAttribute(operation!, typeof(ObsoleteAttribute));
+        Assert.NotNull(operationMarker);
+        Assert.Contains("deprecated", operationMarker!.Message, StringComparison.Ordinal);
+
+        var live = typeof(PetstoreClient.Api.PetApi).GetMethod("GetPetByNameAsync");
+        Assert.NotNull(live);
+        Assert.Null(Attribute.GetCustomAttribute(live!, typeof(ObsoleteAttribute)));
 
         var options = global::System.IO.File.ReadAllText(
             Path.Combine(
@@ -1365,6 +1426,7 @@ public class MetadataTest
 
         var text = metadata.ToString();
 
+        Assert.Contains("CreatedAt=null", text, StringComparison.Ordinal);
         Assert.Contains("AdditionalProperties={customField=hello}", text, StringComparison.Ordinal);
     }
 
@@ -1692,11 +1754,14 @@ public class MetadataTest
     public void GeneratedDocumentationTextCarriesNoEscapedCharacters()
     {
         var src = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
+        var entity = new Regex("&(#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z]+);", RegexOptions.IgnoreCase);
+        var files = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories).ToList();
+        Assert.NotEmpty(files);
 
-        foreach (var file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in files)
         {
             var text = global::System.IO.File.ReadAllText(file);
-            Assert.DoesNotMatch("&(lt|amp);", text);
+            Assert.DoesNotMatch(entity, text);
         }
     }
 
@@ -1723,15 +1788,10 @@ public class MetadataTest
     [Fact(DisplayName = "the generated model sources are found on disk for documentation checks")]
     public void TheGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks()
     {
-        var model = Path.Combine(
-            ProjectRoot().FullName,
-            "src",
-            "PetstoreClient",
-            "Models",
-            "Metadata.cs"
-        );
+        var models = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Models");
 
-        Assert.True(global::System.IO.File.Exists(model));
+        Assert.True(global::System.IO.File.Exists(Path.Combine(models, "Metadata.cs")));
+        Assert.True(global::System.IO.File.Exists(Path.Combine(models, "Pet.cs")));
     }
 
     [Fact(DisplayName = "the cancellation section of the readme says how to cancel one call")]
@@ -1765,7 +1825,7 @@ public class MetadataTest
             StringComparison.Ordinal
         );
         Assert.Contains(
-            "`TransportOptionsBuilder.CancellationToken(...)` sets a client-level token that is linked with every call's token",
+            "`TransportOptionsBuilder.CancellationToken(...)` sets a client-level token that is linked with every call's token, so either one cancels the request",
             flat,
             StringComparison.Ordinal
         );
@@ -1929,8 +1989,26 @@ public class MetadataTest
     public void TheGeneratedUsageNotesImportOnlyFromThePublishedPackage()
     {
         var readme = ReadmeText();
+        var namespaces = global::System
+            .Text.RegularExpressions.Regex.Matches(
+                readme,
+                @"^using ([A-Za-z][\w.]*);",
+                global::System.Text.RegularExpressions.RegexOptions.Multiline
+            )
+            .Select(match => match.Groups[1].Value)
+            .ToList();
 
-        Assert.Contains("using PetstoreClient;", readme, StringComparison.Ordinal);
+        Assert.NotEmpty(namespaces);
+        Assert.Contains("PetstoreClient", namespaces);
+        foreach (string ns in namespaces)
+        {
+            Assert.True(
+                ns == "PetstoreClient"
+                    || ns.StartsWith("PetstoreClient.", StringComparison.Ordinal)
+                    || ns.StartsWith("System", StringComparison.Ordinal),
+                ns
+            );
+        }
         Assert.DoesNotContain("using Test;", readme, StringComparison.Ordinal);
     }
 
@@ -2364,6 +2442,52 @@ public class MetadataTest
 
         Assert.Contains("that takes a `host`", section, StringComparison.Ordinal);
         Assert.Contains("named after the scheme", section, StringComparison.Ordinal);
+
+        string[] schemes =
+        [
+            "adminBasic",
+            "adminBasic",
+            "adoptionAuth",
+            "adoptionAuth",
+            "adoptionAuth",
+            "adoptionClientAuth",
+            "adoptionClientAuth",
+            "apiKeyHeader",
+            "apiKeyQuery",
+            "api_key",
+            "archiveDigest",
+            "archiveDigest",
+            "browserAuth",
+            "deviceAuth",
+            "internalApiKey",
+            "legacyAuth",
+            "legacyAuth",
+            "legacyAuth",
+            "legacyAuth",
+            "machineAuth",
+            "machineAuth",
+            "partnerAuth",
+            "partnerAuth",
+            "petStoreBasic",
+            "petStoreBasic",
+            "petStoreBearer",
+            "pkceAuth",
+            "pkceAuth",
+            "pkceAuth",
+            "serviceToken",
+            "sessionCookie",
+            "ssoAuth",
+            "ssoAuth",
+            "ssoAuth",
+            "userAuth",
+            "userAuth",
+            "userAuth",
+        ];
+        Assert.NotEmpty(schemes);
+        Assert.All(
+            schemes,
+            scheme => Assert.Contains($"`{scheme}`", skills, StringComparison.Ordinal)
+        );
     }
 
     [Fact(DisplayName = "the skills guide types multipart file parameters as the body source")]

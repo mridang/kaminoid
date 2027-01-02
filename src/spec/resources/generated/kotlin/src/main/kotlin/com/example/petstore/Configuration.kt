@@ -90,13 +90,9 @@ class Configuration private constructor(
          * @param value header value
          * @return this builder
          */
-        fun defaultHeader(
-            name: String,
-            value: String,
-        ): Builder =
-            apply {
-                defaultHeaders[name] = value
-            }
+        fun defaultHeader(name: String, value: String): Builder = apply {
+            defaultHeaders[name] = value
+        }
 
         /**
          * Add multiple default headers to include in every API request.
@@ -104,10 +100,9 @@ class Configuration private constructor(
          * @param headers map of header names to values
          * @return this builder
          */
-        fun defaultHeaders(headers: Map<String, String>): Builder =
-            apply {
-                defaultHeaders.putAll(headers)
-            }
+        fun defaultHeaders(headers: Map<String, String>): Builder = apply {
+            defaultHeaders.putAll(headers)
+        }
 
         /**
          * Use a server configuration with variable overrides to set the base URL.
@@ -121,13 +116,9 @@ class Configuration private constructor(
          * @param variables variable overrides (may be null for defaults)
          * @return this builder
          */
-        fun server(
-            serverConfig: ServerConfiguration,
-            variables: Map<String, String>? = null,
-        ): Builder =
-            apply {
-                this.baseUrl = serverConfig.getUrl(variables ?: emptyMap())
-            }
+        fun server(serverConfig: ServerConfiguration, variables: Map<String, String>? = null): Builder = apply {
+            this.baseUrl = serverConfig.getUrl(variables ?: emptyMap())
+        }
 
         /**
          * Set query parameters that every request carries, for example a tenant or an API version.
@@ -140,10 +131,9 @@ class Configuration private constructor(
          *   or a list of them (the name repeats); a null value is left out
          * @return this builder
          */
-        fun defaultQueryParams(params: Map<String, Any?>): Builder =
-            apply {
-                defaultQueryParams.putAll(params)
-            }
+        fun defaultQueryParams(params: Map<String, Any?>): Builder = apply {
+            defaultQueryParams.putAll(params)
+        }
 
         /**
          * Set the hook that runs around every operation call.

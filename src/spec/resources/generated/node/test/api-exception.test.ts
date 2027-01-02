@@ -120,9 +120,43 @@ describe("ApiException", () => {
     });
 
     test("every request error including network and timeout failures carries method and path", () => {
-      const err = new ApiException(500, "boom");
-      expect(err.requestMethod).toBeNull();
-      expect(err.requestPath).toBeNull();
+      const cause = new Error("root cause");
+      const context = { requestMethod: "PUT", requestPath: "/a", cause };
+      const built: ApiException[] = [
+        new ApiException(418, "m", null, null, null, context),
+        new BadRequestException("m", null, null, null, context),
+        new UnauthorizedException("m", null, null, null, context),
+        new ForbiddenException("m", null, null, null, context),
+        new NotFoundException("m", null, null, null, context),
+        new ConflictException("m", null, null, null, context),
+        new UnprocessableEntityException("m", null, null, null, context),
+        new TooManyRequestsException("m", null, null, null, context),
+        new InternalServerErrorException("m", null, null, null, context),
+        new ClientException(418, "m", null, null, null, context),
+        new ServerException(503, "m", null, null, null, context),
+      ];
+      for (const ex of built) {
+        expect(ex.requestMethod).toBe("PUT");
+        expect(ex.requestPath).toBe("/a");
+        expect(ex.cause).toBe(cause);
+      }
+      expect(built[1].statusCode).toBe(400);
+      expect(built[10].statusCode).toBe(503);
+
+      const network = new NetworkException("refused", {
+        cause,
+        requestMethod: "PUT",
+        requestPath: "/a",
+      });
+      const timeout = new NetworkTimeoutException("timed out", {
+        cause,
+        requestMethod: "PUT",
+        requestPath: "/a",
+      });
+      expect(network.requestMethod).toBe("PUT");
+      expect(network.requestPath).toBe("/a");
+      expect(timeout.requestMethod).toBe("PUT");
+      expect(timeout.requestPath).toBe("/a");
     });
 
     test("every status exception carries the request context", () => {
@@ -412,14 +446,16 @@ describe("ApiException", () => {
     });
 
     test("a typed internal server error is an API error a server error and the branded root", () => {
-      const err = new ApiException(500, "boom");
-      expect(err.name).toBe("ApiException");
-      expect(err).toBeInstanceOf(Error);
-      const typed = ApiException.fromResponse(500, null, null);
-      expect(typed).toBeInstanceOf(InternalServerErrorException);
-      expect(typed).toBeInstanceOf(ApiException);
+      const typed = new InternalServerErrorException("boom");
       expect(typed).toBeInstanceOf(ServerException);
+      expect(typed).toBeInstanceOf(ApiException);
       expect(typed).toBeInstanceOf(OpenAPIException);
+      expect(typed.statusCode).toBe(500);
+      const fromResponse = ApiException.fromResponse(500, null, null);
+      expect(fromResponse).toBeInstanceOf(InternalServerErrorException);
+      expect(fromResponse).toBeInstanceOf(ApiException);
+      expect(fromResponse).toBeInstanceOf(ServerException);
+      expect(fromResponse).toBeInstanceOf(OpenAPIException);
     });
   });
 
@@ -485,11 +521,14 @@ describe("ApiException", () => {
     });
 
     test("a typed HTTP error is caught by a handler for the SDK root error and keeps its status code", () => {
+      expect.assertions(5);
       try {
         throw ApiException.fromResponse(404, new ResponseHeaders(), null);
       } catch (e) {
+        expect(e).toBeInstanceOf(NotFoundException);
         expect(e).toBeInstanceOf(OpenAPIException);
         expect(e).toBeInstanceOf(ClientException);
+        expect(e).toBeInstanceOf(ApiException);
         expect((e as ApiException).statusCode).toBe(404);
       }
     });
@@ -594,7 +633,9 @@ describe("ApiException", () => {
         '{"id":42,"name":"Dogs"}',
       );
       const typed = err.getTypedErrorBody(Category);
+      expect(typed).not.toBeNull();
       expect(typed).toBeInstanceOf(Category);
+      expect(typed!.id).toBe(42n);
       expect(typed!.name).toBe("Dogs");
     });
 
@@ -640,6 +681,12 @@ describe("ApiException", () => {
         null,
       );
       expect(badRequest.getTypedErrorBody(Category)).toBeNull();
+      const emptyBody = new BadRequestException(
+        "boom",
+        new ResponseHeaders(),
+        "",
+      );
+      expect(emptyBody.getTypedErrorBody(Category)).toBeNull();
     });
 
     test("the typed error body is null for an empty response body", () => {
@@ -720,6 +767,11 @@ describe("ApiException", () => {
         const fromErrors = (errors as Record<string, unknown>)[name];
         expect(typeof fromErrors).toBe("function");
         expect((sdk as Record<string, unknown>)[name]).toBe(fromErrors);
+        expect(
+          fromErrors === OpenAPIException ||
+            (fromErrors as { prototype: unknown }).prototype instanceof
+              OpenAPIException,
+        ).toBe(true);
       }
       for (const cls of [
         OpenAPIException,

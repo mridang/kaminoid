@@ -573,13 +573,18 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_caller_transport_with_no_close_operation_is_valid_and_closing_repeatedly_succeeds() {
+    #[tokio::test]
+    async fn a_caller_transport_with_no_close_operation_is_valid_and_closing_repeatedly_succeeds() {
         let client = MinimalClient;
 
         client.close();
         client.close();
 
+        let response = client
+            .send_request("GET", "http://api.invalid/", &HashMap::new(), None)
+            .await
+            .expect("the transport still sends after closing");
+        assert_eq!(200, response.status_code());
         assert!(!client.is_closed());
         assert_eq!(0, client.max_retries());
         assert_eq!(None, client.request_timeout());

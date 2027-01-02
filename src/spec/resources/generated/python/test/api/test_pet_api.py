@@ -524,25 +524,36 @@ class TestPetApi:
             assert f'name="{name}"\r\n\r\n{text}\r\n' in body
 
     @pytest.mark.parametrize(
-        ("channel", "expected"),
+        ("channel", "expected", "requested"),
         [
             (
                 GetMultiServerPetInfoServerChannel.A_B,
                 "https://eu.mirror.example.com/a&b/v1",
+                "https://eu.mirror.example.com/a&b/v1/pet/3/multi",
             ),
             (
                 GetMultiServerPetInfoServerChannel.IT_S,
                 "https://eu.mirror.example.com/it's/v1",
+                "https://eu.mirror.example.com/it's/v1/pet/3/multi",
             ),
         ],
     )
-    def test_the_mirror_operation_server_resolves_reserved_characters_raw(
-        self, channel: GetMultiServerPetInfoServerChannel, expected: str
+    async def test_the_mirror_operation_server_resolves_reserved_characters_raw(
+        self, channel: GetMultiServerPetInfoServerChannel, expected: str, requested: str
     ) -> None:
         server = GetMultiServerPetInfoServerMirror(
             GetMultiServerPetInfoServerMirrorRegion.EU, channel
         )
         assert server.get_url() == expected
+        client = _RecordingApiClient()
+        client.reply = '{"id":1,"name":"x","photoUrls":[]}'
+        api = PetApi(
+            api_client=client,
+            config=Configuration.builder().base_url("http://localhost").build(),
+        )
+        await api.get_multi_server_pet_info(3, server)
+        assert client.calls == 1
+        assert client.url == requested
 
     async def test_get_pet_tag_uses_the_matrix_and_label_path_styles(
         self, mount: Any
@@ -1167,8 +1178,14 @@ class TestPetApi:
                 5, "cute", GetPetTagOptions(criteria_csv=PetCriteria())
             ),
         )
-        assert "criteriaCsv=" in captured["path"]
+        pairs = captured["path"].partition("?")[2].split("&")
+        assert "criteriaCsv=" in pairs
         assert "criteriaCsv=b" not in captured["path"]
+
+        captured = await _capture_get(
+            mount, lambda api: api.get_pet_tag(5, "cute", GetPetTagOptions(colors=[]))
+        )
+        assert "colors=" in captured["path"].partition("?")[2].split("&")
 
     async def test_add_pet_treatment_sends_the_chosen_any_of_variant_as_the_body(
         self, mount: Any
@@ -1374,7 +1391,7 @@ class TestPetApi:
             ),
         )
         body = str(client.body)
-        assert "renewalDate=2024-01-01" in body
+        assert body == "nickname=Rex&renewalDate=2024-01-01"
         assert "T13" not in body
         assert "%3A" not in body
 
@@ -1470,6 +1487,8 @@ class TestPetApi:
         for method in (
             PetApi.find_pets_by_status,
             PetApi.find_pets_by_status_with_http_info,
+            PetApi.get_pet_by_id,
+            PetApi.get_pet_by_id_with_http_info,
         ):
             assert ".. deprecated::" in (inspect.getdoc(method) or ""), method.__name__
 
@@ -1486,16 +1505,20 @@ class TestPetApi:
         assert "%3A" not in captured["path"]
 
     async def test_an_empty_required_path_parameter_is_refused(self) -> None:
+        client = _RecordingApiClient()
         api = PetApi(
-            config=Configuration.builder().base_url("http://localhost").build()
+            api_client=client,
+            config=Configuration.builder().base_url("http://localhost").build(),
         )
         with pytest.raises(
             ValueError,
             match="Missing the required parameter 'name' when calling PetApi.get_pet_by_name",
-        ):
+        ) as exc_info:
             await api.get_pet_by_name(
                 "", GetPetByNameOptions(category="c", x_correlation_id="r")
             )
+        assert type(exc_info.value) is ValueError
+        assert client.calls == 0
 
     async def test_get_pet_avatar_thumbnail_decodes_a_json_string_literal_as_base64_bytes(
         self, mount: Any
@@ -1741,8 +1764,16 @@ class TestPetApi:
     async def test_a_null_required_argument_raises_an_argument_error_naming_it_and_sends_nothing(
         self,
     ) -> None:
-        with pytest.raises(ValueError, match="pet"):
-            await self.api.add_pet(None)  # type: ignore[arg-type]
+        client = _RecordingApiClient()
+        pets = PetApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+        with pytest.raises(
+            ValueError,
+            match="Missing the required parameter 'pet' when calling PetApi.add_pet",
+        ):
+            await pets.add_pet(cast(Any, None))
+        assert client.calls == 0
 
         from petstore_client.api.store_api import StoreApi
 
@@ -2015,14 +2046,20 @@ class TestPetApiErrorHandling:
             location=ApiKeyLocation.HEADER,
         )
 
+        bearer_auth = BearerAuthenticator(base_url, "bearer-token")
         api = PetApi(
-            config=config, scheme_authenticators={"apiKeyHeader": api_key_auth}
+            config=config,
+            scheme_authenticators={
+                "apiKeyHeader": api_key_auth,
+                "petStoreBearer": bearer_auth,
+            },
         )
 
         pet = Pet(id=4, name="ApiKeyDog", photoUrls={"http://example.com/k.jpg"})
         await api.add_pet(pet)
 
         assert captured.get("X-API-Key") == "secret-api-key"
+        assert "Authorization" not in captured
 
     async def test_add_pet_uses_the_client_credentials_when_no_scheme_credential_is_held(
         self, mount: Any

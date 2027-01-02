@@ -92,6 +92,7 @@ void main() {
         );
         source['x'] = ['y'];
         expect(response.headers.value('x'), isNull);
+        expect(response.headers.value('content-type'), equals('text/plain'));
       },
     );
 
@@ -121,6 +122,8 @@ void main() {
         rawBody: '',
         headers: ResponseHeaders(source),
       );
+
+      expect(result.headers.value('content-type'), equals('application/json'));
 
       source['x-added'] = ['late'];
 
@@ -153,10 +156,19 @@ void main() {
         headers: ResponseHeaders(headers),
       );
 
+      expect(
+        headers,
+        equals({
+          'Content-Type': ['application/json'],
+        }),
+      );
+
       headers['x-added'] = ['late'];
+      headers['Content-Type'] = ['text/plain'];
 
       expect(headers.containsKey('x-added'), isTrue);
       expect(result.headers.names, equals(['content-type']));
+      expect(result.headers.value('content-type'), equals('application/json'));
       expect(result.headers.value('x-added'), isNull);
     });
   });

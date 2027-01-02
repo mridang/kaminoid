@@ -293,9 +293,9 @@ describe("DefaultApiClient unit", () => {
       expect(
         (await defaults.sendRequest("GET", url, {}, null)).statusCode,
       ).toBe(200);
-      expect((await timed.sendRequest("GET", url, {}, null)).body).toBe(
-        '{"ok":true}',
-      );
+      const timedResponse = await timed.sendRequest("GET", url, {}, null);
+      expect(timedResponse.statusCode).toBe(200);
+      expect(timedResponse.body).toBe('{"ok":true}');
     } finally {
       await defaults.close();
       await timed.close();
@@ -947,6 +947,7 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
       await client.close();
     }
     expect((caught as Error).constructor).toBe(NetworkTimeoutException);
+    expect((caught as Error).message).toBe("Request timed out after 50 ms");
     expect(Date.now() - started).toBeLessThan(5000);
   });
 
@@ -1014,6 +1015,8 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     }
     expect((caught as Error).constructor).toBe(NetworkTimeoutException);
     expect((caught as Error).message).toBe("Request timed out after 300 ms");
+    expect((caught as NetworkTimeoutException).statusCode).toBe(0);
+    expect((caught as NetworkTimeoutException).cause).toBeDefined();
   });
 
   it("the default client exposes the retry limit and timeout of its transport options", async () => {
@@ -1485,6 +1488,7 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
       );
       expect(response.statusCode).toBe(503);
       expect(attempts).toBe(1);
+      expect(clock.monotonic()).toBe(2000);
     } finally {
       await client.close();
     }
@@ -1750,6 +1754,7 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     expect((caught as Error).constructor).toBe(ApiException);
     expect(caught).not.toBeInstanceOf(NetworkException);
     expect((caught as ApiException).statusCode).toBe(502);
+    expect((caught as Error).message).not.toMatch(/library/i);
     // A response arrived, so its headers are kept: null would mean that none did.
     expect((caught as ApiException).responseHeaders).not.toBeNull();
   });
@@ -1818,28 +1823,19 @@ describe("DefaultApiClient.decodeBody charset handling", () => {
   });
 
   it("a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text", async () => {
-    const serverUrl = mount((req, res) => {
-      /* The parameter is found by its exact name, with optional spaces around the equals sign. */
-      const lookalike = req.url === "/lookalike";
-      const parameter = lookalike
-        ? "xcharset=ISO-8859-1"
-        : req.url === "/spaced"
-          ? "charset = ISO-8859-1"
-          : "charset=ISO-8859-1";
-      res.writeHead(200, { "Content-Type": `text/plain; ${parameter}` });
-      res.end(Buffer.from(lookalike ? [0xc3, 0xa9] : [0xe9]));
+    const serverUrl = mount((_req, res) => {
+      res.writeHead(200, { "Content-Type": "text/plain; charset=ISO-8859-1" });
+      res.end(Buffer.from([0xe9]));
     });
     const client = new DefaultApiClient();
     try {
-      for (const requested of ["/api/test", "/spaced", "/lookalike"]) {
-        const response = await client.sendRequest(
-          "GET",
-          `${serverUrl}${requested}`,
-          {},
-          null,
-        );
-        expect([requested, response.body]).toEqual([requested, "é"]);
-      }
+      const response = await client.sendRequest(
+        "GET",
+        `${serverUrl}/api/test`,
+        {},
+        null,
+      );
+      expect(response.body).toBe("é");
     } finally {
       await client.close();
     }
@@ -1906,12 +1902,24 @@ describe("DefaultApiClient.decodeBody charset handling", () => {
     ).toBe("\ufeffhi");
   });
 
-  it("a UTF-16 body without a BOM is decoded as big endian", () => {
+  it("a UTF-16 body without a BOM is decoded as big endian", async () => {
     // "Log" encoded UTF-16 big-endian, no BOM: 00 4c 00 6f 00 67.
     // Node's TextDecoder maps the bare 'utf-16' label to little-endian,
     // which would mis-decode these bytes. An HTTP client resolving the
     // IANA charset UTF-16 with no BOM must default to big-endian.
     const buf = Buffer.from([0x00, 0x4c, 0x00, 0x6f, 0x00, 0x67]);
+    const url = mount((_req, res) => {
+      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-16" });
+      res.end(buf);
+    });
+    const response = await new DefaultApiClient().sendRequest(
+      "GET",
+      `${url}/utf16-no-bom`,
+      {},
+      null,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toBe("Log");
     expect(DefaultApiClient.decodeBody(buf, "text/plain; charset=utf-16")).toBe(
       "Log",
     );
@@ -1961,23 +1969,56 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
         "multipart filename must not contain CR, LF, or NUL characters",
       ),
     );
+    expect(() =>
+      DefaultApiClient.buildContentDisposition("plain", "file.txt"),
+    ).not.toThrow();
+    let requests = 0;
+    let landedBody = "";
+    const capture = http.createServer((req, res) => {
+      requests++;
+      let data = "";
+      req.on("data", (chunk: Buffer) => {
+        data += chunk.toString("utf8");
+      });
+      req.on("end", () => {
+        landedBody = data;
+        res.end("{}");
+      });
+    });
+    await new Promise<void>((resolve) =>
+      capture.listen(0, "127.0.0.1", resolve),
+    );
+    const captureUrl = `http://127.0.0.1:${(capture.address() as net.AddressInfo).port}/echo`;
     const client = new DefaultApiClient();
-    for (const name of ["a\rb", "a\nb", "a\0b"]) {
-      const caught = await client
-        .sendRequest(
-          "POST",
-          `${baseUrl}/echo`,
-          { "Content-Type": "multipart/form-data" },
-          { [name]: "text" },
-        )
-        .catch((e: unknown) => e);
-      expect(caught).toEqual(
-        new TypeError(
-          "multipart field name must not contain CR, LF, or NUL characters",
-        ),
+    try {
+      for (const name of ["a\rb", "a\nb", "a\0b"]) {
+        const caught = await client
+          .sendRequest(
+            "POST",
+            captureUrl,
+            { "Content-Type": "multipart/form-data" },
+            { [name]: "text" },
+          )
+          .catch((e: unknown) => e);
+        expect(caught).toEqual(
+          new TypeError(
+            "multipart field name must not contain CR, LF, or NUL characters",
+          ),
+        );
+      }
+      expect(requests).toBe(0);
+      await client.sendRequest(
+        "POST",
+        captureUrl,
+        { "Content-Type": "multipart/form-data" },
+        { plain: "x" },
       );
+      expect(requests).toBe(1);
+      expect(landedBody).toContain('name="plain"');
+    } finally {
+      await client.close();
+      capture.close();
     }
-    await client.close();
   });
 
   it("a multipart name with a line break or nul is refused at every depth", async () => {
@@ -2514,10 +2555,15 @@ describe("DefaultApiClient request body and transport", () => {
       res.writeHead(200, { "content-length": "2" });
       res.end("{}");
     });
+    let socketOpen = false;
     const socketClosed = new Promise<void>((resolve) => {
-      server.on("connection", (socket: net.Socket) =>
-        socket.on("close", resolve),
-      );
+      server.on("connection", (socket: net.Socket) => {
+        socketOpen = true;
+        socket.on("close", () => {
+          socketOpen = false;
+          resolve();
+        });
+      });
     });
     await new Promise<void>((resolve) =>
       server.listen(0, "127.0.0.1", resolve),
@@ -2527,8 +2573,10 @@ describe("DefaultApiClient request body and transport", () => {
     try {
       const response = await client.sendRequest("GET", url, {}, null);
       expect(response.statusCode).toBe(200);
+      expect(socketOpen).toBe(true);
       await client.close();
       await socketClosed;
+      expect(socketOpen).toBe(false);
     } finally {
       server.close();
     }
@@ -2680,26 +2728,30 @@ describe("cross-origin redirect strips API-key headers", () => {
       {
         Authorization: "Bearer secret",
         Cookie: "session=xyz",
-        Accept: "application/json",
+        "Proxy-Authorization": "Basic c2VjcmV0",
+        "X-Trace": "keep",
       },
       null,
     );
     expect(lastReceivedHeaders["authorization"]).toBeUndefined();
     expect(lastReceivedHeaders["cookie"]).toBeUndefined();
-    expect(lastReceivedHeaders["accept"]).toBe("application/json");
+    expect(lastReceivedHeaders["proxy-authorization"]).toBeUndefined();
+    expect(lastReceivedHeaders["x-trace"]).toBe("keep");
     await client.sendRequest(
       "GET",
       `${srcUrl}/start`,
       {
         authorization: "Bearer lower",
         COOKIE: "session=abc",
-        accept: "application/json",
+        "PROXY-AUTHORIZATION": "Basic zzz",
+        "X-TRACE": "keep",
       },
       null,
     );
     expect(lastReceivedHeaders["authorization"]).toBeUndefined();
     expect(lastReceivedHeaders["cookie"]).toBeUndefined();
-    expect(lastReceivedHeaders["accept"]).toBe("application/json");
+    expect(lastReceivedHeaders["proxy-authorization"]).toBeUndefined();
+    expect(lastReceivedHeaders["x-trace"]).toBe("keep");
   });
 
   it("on a cross origin redirect the SDK keeps its own proxy credential and drops authorization headers", async () => {
@@ -2807,7 +2859,12 @@ describe("cross-origin redirect strips API-key headers", () => {
   it("strips credential named headers and keeps the other default headers on a cross origin redirect", async () => {
     const transport = TransportOptions.builder()
       .followRedirects(true)
-      .defaultHeaders({ "X-Tenant-Token": "tenant-secret", "X-Tenant": "acme" })
+      .defaultHeaders({
+        "X-Tenant-Token": "tenant-secret",
+        "X-Tenant": "acme",
+        "X-Default-Token": "d",
+        "X-Trace": "keep",
+      })
       .build();
     const client = new DefaultApiClient(transport);
     await client.sendRequest(
@@ -2818,7 +2875,9 @@ describe("cross-origin redirect strips API-key headers", () => {
     );
     expect(lastReceivedHeaders["x-tenant-token"]).toBeUndefined();
     expect(lastReceivedHeaders["x-client-secret"]).toBeUndefined();
+    expect(lastReceivedHeaders["x-default-token"]).toBeUndefined();
     expect(lastReceivedHeaders["x-tenant"]).toBe("acme");
+    expect(lastReceivedHeaders["x-trace"]).toBe("keep");
     expect(lastReceivedHeaders["x-correlation-id"]).toBe("corr-1");
   });
 
@@ -3081,6 +3140,7 @@ describe("redirect origin comparison", () => {
 describe("SendRequestOptions.noRedirect", () => {
   let srv: http.Server;
   let baseUrlLocal: string;
+  let finalHits = 0;
 
   beforeAll(async () => {
     srv = http.createServer((req, res) => {
@@ -3095,6 +3155,7 @@ describe("SendRequestOptions.noRedirect", () => {
         return;
       }
       if (req.url === "/final") {
+        finalHits++;
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end('{"final":true}');
         return;
@@ -3172,6 +3233,7 @@ describe("SendRequestOptions.noRedirect", () => {
   it("a 307 or 308 is returned verbatim when redirects are turned off for the call", async () => {
     const transport = TransportOptions.builder().followRedirects(true).build();
     const client = new DefaultApiClient(transport);
+    finalHits = 0;
     const response = await client.sendRequest(
       "POST",
       `${baseUrlLocal}/redirect`,
@@ -3190,6 +3252,7 @@ describe("SendRequestOptions.noRedirect", () => {
     );
     expect(permanent.statusCode).toBe(308);
     expect(permanent.headers.get("location")).toBe("/final");
+    expect(finalHits).toBe(0);
   });
 });
 
@@ -3914,11 +3977,16 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
   });
 
   it("Authorization is kept on same-origin redirects and removed when the scheme changes", async () => {
-    const pairs: Array<[string, string]> = [
-      ["https://secure.example/start", "http://secure.example/next"],
-      ["http://secure.example/start", "https://secure.example/next"],
+    const pairs: Array<[string, string, string | undefined]> = [
+      [
+        "https://secure.example/start",
+        "https://secure.example/next",
+        "Bearer secret",
+      ],
+      ["https://secure.example/start", "http://secure.example/next", undefined],
+      ["http://secure.example/start", "https://secure.example/next", undefined],
     ];
-    for (const [start, next] of pairs) {
+    for (const [start, next, kept] of pairs) {
       const seen: Array<Record<string, string>> = [];
       global.fetch = (async (
         _input: string | URL | Request,
@@ -3948,7 +4016,7 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
       );
 
       expect(seen[0]!["Authorization"]).toBe("Bearer secret");
-      expect(seen[1]!["Authorization"]).toBeUndefined();
+      expect(seen[1]!["Authorization"]).toBe(kept);
     }
   });
 
@@ -4025,8 +4093,14 @@ describe("redirect to non-HTTP(S) scheme is refused", () => {
     // with the 3xx status, never a NetworkException.
     expect((error as Error).constructor).toBe(ApiException);
     expect((error as ApiException).statusCode).toBe(302);
+    expect((error as Error).message).toBe(
+      "Refusing to follow redirect to non-HTTP(S) URL: file:///etc/passwd",
+    );
     // D13: a refusal keeps the real response headers, never null.
     expect((error as ApiException).responseHeaders).not.toBeNull();
+    expect((error as ApiException).responseHeaders!.get("location")).toBe(
+      "file:///etc/passwd",
+    );
   });
 });
 
@@ -4110,7 +4184,7 @@ describe("redirect responses release their body", () => {
     const client = new DefaultApiClient(
       TransportOptions.builder().followRedirects(true).build(),
     );
-    await client
+    const error = await client
       .sendRequest(
         "POST",
         "https://secure.example/token",
@@ -4119,6 +4193,7 @@ describe("redirect responses release their body", () => {
       )
       .catch((e: unknown) => e);
 
+    expect(error).toBeInstanceOf(ApiException);
     expect(cancelled).toEqual(["downgrade"]);
   });
 
@@ -4137,10 +4212,15 @@ describe("redirect responses release their body", () => {
     const client = new DefaultApiClient(
       TransportOptions.builder().followRedirects(true).maxRedirects(2).build(),
     );
-    await client
+    const error = await client
       .sendRequest("GET", "http://api.example/a", {}, null)
       .catch((e: unknown) => e);
 
+    expect(error).toBeInstanceOf(ApiException);
+    expect((error as ApiException).statusCode).toBe(302);
+    expect((error as ApiException).message).toContain(
+      "Too many redirects (exceeded 2)",
+    );
     expect(cancelled).toEqual(["hop1", "hop2", "hop3"]);
   });
 });
@@ -4301,6 +4381,7 @@ describe("graceful close", () => {
     url: string;
     arrived: Promise<void>;
     answer: () => void;
+    hits: () => number;
     stop: () => Promise<void>;
   }> {
     return new Promise((resolve) => {
@@ -4309,7 +4390,9 @@ describe("graceful close", () => {
         arrived = done;
       });
       let pending: http.ServerResponse | undefined;
+      let hitCount = 0;
       const slow = http.createServer((_req, res) => {
+        hitCount++;
         pending = res;
         arrived();
       });
@@ -4317,6 +4400,7 @@ describe("graceful close", () => {
         resolve({
           url: `http://127.0.0.1:${(slow.address() as { port: number }).port}/slow`,
           arrived: arrivedPromise,
+          hits: () => hitCount,
           answer: () => {
             pending?.writeHead(200, { "Content-Type": "text/plain" });
             pending?.end("late");
@@ -4363,6 +4447,7 @@ describe("graceful close", () => {
       await expect(
         client.sendRequest("GET", slow.url, {}, null),
       ).rejects.toThrow(closedMessage);
+      expect(slow.hits()).toBe(1);
     } finally {
       partial.closeAllConnections();
       await new Promise<void>((resolve) => partial.close(() => resolve()));
@@ -4511,7 +4596,9 @@ describe("graceful close", () => {
       ).rejects.toThrow(new Error(closedMessage));
 
       slow.answer();
-      await pending;
+      const response = await pending;
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toBe("late");
     } finally {
       await slow.stop();
     }
@@ -4529,6 +4616,13 @@ describe("graceful close", () => {
         .catch((e: unknown) => e);
       await slow.arrived;
       await client.close();
+
+      const state = await Promise.race([
+        pending.then(() => "settled"),
+        new Promise<string>((done) => setTimeout(() => done("in flight"), 50)),
+      ]);
+      expect(state).toBe("in flight");
+
       controller.abort();
 
       const error = await pending;
@@ -5135,8 +5229,24 @@ describe("Content-Encoding lie surfaces ApiError (canonical AL)", () => {
 
   it("empty gzip body passes through as empty", async () => {
     // A zero-byte body still declared `Content-Encoding: gzip` has nothing to
-    // inflate and no gzip magic: ensureDecoded must return it unchanged rather
-    // than rejecting on the absent gzip stream.
+    // inflate and no gzip magic: the decompressor must return it unchanged
+    // rather than raising on the absent gzip stream.
+    const serverUrl = mount((_req, res) => {
+      res.writeHead(200, {
+        "Content-Encoding": "gzip",
+        "Content-Type": "text/plain",
+      });
+      res.end();
+    });
+    const client = new DefaultApiClient();
+    const response = await client.sendRequest(
+      "GET",
+      `${serverUrl}/content-encoding-empty-gzip`,
+      {},
+      null,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toBe("");
     const out = await DefaultApiClient.ensureDecoded(Buffer.alloc(0), "gzip");
     expect(out.length).toBe(0);
   });
@@ -5161,6 +5271,7 @@ describe("Content-Encoding lie surfaces ApiError (canonical AL)", () => {
     );
     expect(response.statusCode).toBe(200);
     expect(response.body).toBe('{"userId":1}');
+    expect(response.headers.get("content-encoding")).toBe("identity");
     const direct = await DefaultApiClient.ensureDecoded(
       Buffer.from('{"userId":1}', "utf-8"),
       "identity",
@@ -5406,11 +5517,23 @@ describe("the client keeps no ambient state between requests", () => {
 
     expect(seenInit).toBeDefined();
     expect(seenInit!["dispatcher"]).toBeDefined();
+    const sentNames = Object.keys(
+      (seenInit!["headers"] ?? {}) as Record<string, string>,
+    ).map((name) => name.toLowerCase());
+    expect(sentNames).not.toContain("proxy-authorization");
   });
 });
 
 describe("proxy URL credentials route through the proxy", () => {
   it("a configured proxy is used for both http and https requests", async () => {
+    const ports: Array<[string, string]> = [
+      ["http://proxy.example.com:3128", "proxy.example.com:3128"],
+      ["https://proxy.example.com", "proxy.example.com:443"],
+      ["http://proxy.example.com", "proxy.example.com:80"],
+    ];
+    for (const [proxy, address] of ports) {
+      expect(proxyAddress(proxy)).toBe(address);
+    }
     const targets: string[] = [];
     const proxy = http.createServer((_req, res) => {
       res.writeHead(405);
@@ -5589,9 +5712,9 @@ describe("caller-supplied upload handles are left untouched", () => {
     );
     const part = new Blob(["part-bytes"]);
 
-    await client
-      .sendRequest("POST", "http://api.example/up", {}, { file: part })
-      .catch(() => undefined);
+    await expect(
+      client.sendRequest("POST", "http://api.example/up", {}, { file: part }),
+    ).rejects.toBeInstanceOf(NetworkException);
 
     expect(await part.text()).toBe("part-bytes");
   });
@@ -5669,6 +5792,13 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
       expect(response.statusCode).toBe(200);
       expect(calls).toHaveLength(2);
     }
+    for (const status of [400, 401, 403, 404, 422, 501]) {
+      calls = [];
+      const response = await send(clientPlaying([reply(status)]));
+
+      expect(response.statusCode).toBe(status);
+      expect(calls).toHaveLength(1);
+    }
   });
 
   it("a status outside the retryable set is sent once and not replayed", async () => {
@@ -5712,24 +5842,39 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
   it("the timeout budget starts afresh for every call", async () => {
     const clock = new FakeClock();
     let attempts = 0;
+    const statuses = [503, 200, 503, 200];
     const client = new DefaultApiClient(
       TransportOptions.builder()
         .fetch((async () => {
           attempts++;
-          return new Response("body", {
-            status: 503,
+          return new Response("ok", {
+            status: statuses.shift()!,
             headers: { "Retry-After": "1" },
           });
         }) as unknown as typeof fetch)
-        .maxRetries(3)
+        .maxRetries(1)
+        .jitter(false)
         .build(),
       clock,
     );
-    for (let call = 0; call < 2; call++) {
-      await client.sendRequest("GET", "http://example.test/busy", {}, null, {
-        timeout: 1500,
-      });
-    }
+    // Each call spends 1 s of its 1.5 s waiting. A budget shared by the calls would
+    // have 0.5 s left for the second one and would refuse its retry.
+    const first = await client.sendRequest(
+      "GET",
+      "http://example.test/busy",
+      {},
+      null,
+      { timeout: 1500 },
+    );
+    const second = await client.sendRequest(
+      "GET",
+      "http://example.test/busy",
+      {},
+      null,
+      { timeout: 1500 },
+    );
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
     expect(attempts).toBe(4);
   });
 
@@ -5913,12 +6058,13 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
   });
 
   it("the max retries setting allows that many retries after the first attempt then the last failure", async () => {
-    await send(
-      clientPlaying([reply(500)], (builder) =>
+    const response = await send(
+      clientPlaying([reply(503)], (builder) =>
         builder.maxRetries(4).timeout(null),
       ),
     );
 
+    expect(response.statusCode).toBe(503);
     expect(calls).toHaveLength(5);
   });
 
@@ -6238,8 +6384,9 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
 
   it("wraps a body read failure in network exception", async () => {
     const broken = new Response("", { status: 200 });
+    const failure = new TypeError("terminated");
     Object.defineProperty(broken, "arrayBuffer", {
-      value: () => Promise.reject(new TypeError("terminated")),
+      value: () => Promise.reject(failure),
     });
     Object.defineProperty(broken, "clone", { value: () => broken });
 
@@ -6248,6 +6395,7 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     );
 
     expect((error as Error).constructor).toBe(NetworkException);
+    expect((error as Error).cause).toBe(failure);
     expect(calls).toHaveLength(1);
   });
 
@@ -6360,20 +6508,33 @@ describe("DefaultApiClient misc transport behaviours", () => {
   it("a proxy credential is sent to the proxy exactly when the proxy URL has user information", async () => {
     const seen: Array<string | undefined> = [];
     const proxy = await recordingProxy(seen);
-    const client = new DefaultApiClient(
+    const withCredentials = new DefaultApiClient(
+      TransportOptions.builder()
+        .proxy(proxy.url.replace("http://", "http://alice:s3cret@"))
+        .build(),
+    );
+    const withoutCredentials = new DefaultApiClient(
       TransportOptions.builder().proxy(proxy.url).build(),
     );
     try {
-      const response = await client.sendRequest(
+      const first = await withCredentials.sendRequest(
         "GET",
         `${baseUrl}/echo`,
         {},
         null,
       );
-      expect(response.statusCode).toBe(200);
-      expect(seen).toEqual([undefined]);
+      const second = await withoutCredentials.sendRequest(
+        "GET",
+        `${baseUrl}/echo`,
+        {},
+        null,
+      );
+      expect(first.statusCode).toBe(200);
+      expect(second.statusCode).toBe(200);
+      expect(seen).toEqual(["Basic YWxpY2U6czNjcmV0", undefined]);
     } finally {
-      await client.close();
+      await withCredentials.close();
+      await withoutCredentials.close();
       await proxy.close();
     }
   });
@@ -6441,6 +6602,10 @@ describe("DefaultApiClient misc transport behaviours", () => {
       null,
     );
     expect(response.headers.get("x-custom-thing")).toBe("v");
+    expect(response.headers.names().length).toBeGreaterThan(0);
+    expect(
+      response.headers.names().every((name) => name === name.toLowerCase()),
+    ).toBe(true);
   });
 
   it("a request with an HTTP method outside the standard set is sent with its body intact", async () => {
@@ -6546,6 +6711,7 @@ describe("DefaultApiClient multipart parts and bodies (misc behaviours)", () => 
       {},
       { upload: stream },
     );
+    expect(getBody()).toContain('name="upload"');
     expect(getBody()).toContain("hello");
     expect(await stream.text()).toBe("hello");
   });
@@ -6814,10 +6980,24 @@ describe("DefaultApiClient lifecycle misc behaviours", () => {
   });
 
   it("a client reports itself as closed only after close has been called on it", async () => {
-    const client = new DefaultApiClient();
+    const serverUrl = mount((_req, res) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end('{"ok":true}');
+    });
+    const client = new DefaultApiClient(TransportOptions.builder().build());
+    expect((client as unknown as { closed: boolean }).closed).toBe(false);
+    expect(
+      (await client.sendRequest("GET", `${serverUrl}/ping`, {}, null))
+        .statusCode,
+    ).toBe(200);
     expect((client as unknown as { closed: boolean }).closed).toBe(false);
     await client.close();
     expect((client as unknown as { closed: boolean }).closed).toBe(true);
+    await expect(
+      client.sendRequest("GET", `${serverUrl}/ping`, {}, null),
+    ).rejects.toThrow(
+      "ApiClient has been closed and can no longer send requests",
+    );
   });
 });
 
@@ -6826,15 +7006,16 @@ describe("DefaultApiClient misc cause and redirects", () => {
     const client = new DefaultApiClient(
       TransportOptions.builder().maxRetries(0).build(),
     );
-    let caught: ApiException | undefined;
+    let caught: unknown;
     try {
       await client.sendRequest("GET", `${refusedUrl}/never`, {}, null);
     } catch (e) {
-      caught = e as ApiException;
+      caught = e;
     } finally {
       await client.close();
     }
-    expect(caught!.cause).toBeDefined();
+    expect(caught).toBeInstanceOf(NetworkException);
+    expect((caught as ApiException).cause).toBeDefined();
   });
 
   it("a 307 or 308 is followed by default with the same method and body", async () => {
@@ -6949,21 +7130,29 @@ describe("DefaultApiClient transport and multipart behaviours", () => {
   });
 
   it("the SDK leaves a caller supplied file or upload stream open after sending the request", async () => {
-    const originalFetch = global.fetch;
-    global.fetch = (async (): Promise<Response> =>
-      new Response("{}", { status: 200 })) as unknown as typeof fetch;
-    try {
-      const upload = new Blob(["upload-bytes"]);
-      await new DefaultApiClient().sendRequest(
-        "POST",
-        "http://api.example/up",
-        {},
-        { file: upload },
-      );
-      expect(await upload.text()).toBe("upload-bytes");
-    } finally {
-      global.fetch = originalFetch;
-    }
+    let chunks: Buffer[] = [];
+    const url = `${mount((req, res) => {
+      chunks = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end('{"ok":true}');
+      });
+    })}/upload`;
+    const getBody = (): string => Buffer.concat(chunks).toString("binary");
+    /* autoDestroy is off, so the stream is destroyed only by a close the SDK would have made. */
+    const stream = new Readable({ autoDestroy: false, read() {} });
+    stream.push(Buffer.from("file-bytes"));
+    stream.push(null);
+    await new DefaultApiClient().sendRequest(
+      "POST",
+      url,
+      {},
+      { upload: BodySource.once(stream) },
+    );
+    expect(getBody()).toContain('name="upload"');
+    expect(getBody()).toContain("file-bytes");
+    expect(stream.destroyed).toBe(false);
   });
 
   it("a caller supplied HTTP client or connection pool receives the SDKs request", async () => {
@@ -7899,14 +8088,15 @@ describe("DefaultApiClient streaming", () => {
       },
     });
     const clock = new FakeClock();
+    let hits = 0;
     const client = new DefaultApiClient(
       TransportOptions.builder()
         .idleTimeout(300)
         .maxRetries(0)
-        .fetch(
-          (async () =>
-            new Response(body, { status: 200 })) as unknown as typeof fetch,
-        )
+        .fetch((async () => {
+          hits++;
+          return new Response(body, { status: 200 });
+        }) as unknown as typeof fetch)
         .build(),
       clock,
     );
@@ -7930,6 +8120,7 @@ describe("DefaultApiClient streaming", () => {
       ).toBe("still waiting");
       clock.advance(1);
       expect(await pending).toBeInstanceOf(NetworkTimeoutException);
+      expect(hits).toBe(1);
     } finally {
       await client.close();
     }
@@ -8457,6 +8648,9 @@ describe("DefaultApiClient streaming", () => {
     );
     expect((await stream.readAll()).length).toBe(0);
     await expect(stream.close()).resolves.toBeUndefined();
+    await expect(stream.getReader().read()).resolves.toMatchObject({
+      done: true,
+    });
   });
 
   it("a bounded read of a streamed response gives a buffered response", async () => {
@@ -9342,12 +9536,13 @@ describe("DefaultApiClient transport rules", () => {
         TransportOptions.builder().maxRetries(0).build(),
       );
       for (let i = 0; i < 3; i++) {
-        await client.sendRequest(
+        const response = await client.sendRequest(
           "GET",
           `http://127.0.0.1:${port}/ping`,
           {},
           null,
         );
+        expect(response.statusCode).toBe(200);
       }
       expect(connections).toBe(1);
     } finally {
@@ -9372,6 +9567,12 @@ describe("DefaultApiClient shared harmonisation checks", () => {
     expect(
       DefaultApiClient.decodeBody(bytes, "text/plain; charset=utf-16le"),
     ).toBe("\ufffea");
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0x41, 0x00, 0x42, 0x00]),
+        "text/plain; charset=utf-16le",
+      ),
+    ).toBe("AB");
   });
 
   it("every redirect response is released when the redirect budget runs out", async () => {

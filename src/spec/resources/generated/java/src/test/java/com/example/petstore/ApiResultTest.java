@@ -135,6 +135,7 @@ class ApiResultTest {
     source.put("x-evil", java.util.List.of("1"));
 
     assertNull(result.headers().firstValue("x-evil").orElse(null));
+    assertEquals(java.util.Optional.of("abc"), result.headers().firstValue("x-trace"));
   }
 
   @Test

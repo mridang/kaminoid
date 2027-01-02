@@ -176,6 +176,7 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
             status.ToString(System.Globalization.CultureInfo.InvariantCulture),
             TagsOf(span)["error.type"]
         );
+        Assert.Equal(status, TagsOf(span)["http.response.status_code"]);
         Assert.Equal(ActivityStatusCode.Error, span.Status);
         Assert.Null(span.StatusDescription);
     }
@@ -337,7 +338,8 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
 
         Assert.Equal(2, client.Sent.Count);
         _ = Assert.Single(_stopped);
-        Assert.Single(_measurements, m => m.Name == "http.client.request.count");
+        var count = Assert.Single(_measurements, m => m.Name == "http.client.request.count");
+        Assert.Equal(1L, count.Value);
     }
 
     [Fact(
@@ -363,12 +365,12 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     {
         using var hook = new OpenTelemetryCallHook();
 
-        Run(hook, new CallOutcome(200, NoHeaders, null, TimeSpan.Zero));
+        Run(hook, new CallOutcome(200, NoHeaders, null, TimeSpan.FromMilliseconds(250)));
 
         var duration = Assert.Single(_measurements, m => m.Name == "http.client.request.duration");
         Assert.Equal("s", duration.Unit);
         Assert.Null(duration.Description);
-        Assert.True((double)duration.Value >= 0.0);
+        Assert.Equal(0.25, (double)duration.Value);
         Assert.Equal(TagsOf(Assert.Single(_stopped)), duration.Tags);
     }
 
@@ -532,7 +534,12 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         Meter meter = Assert.Single(factory.Created);
         Assert.Equal("PetstoreClient", meter.Name);
         Assert.All(_measurements, m => Assert.Same(meter, m.Meter));
-        Assert.NotEmpty(_measurements);
+        Assert.Contains(_measurements, m => m.Name == "http.client.request.count");
+
+        // The span comes from the process wide ActivitySource: one span, named for the client,
+        // and the handed meter factory did not change where the tracing went.
+        Activity span = Assert.Single(_stopped);
+        Assert.Equal("PetstoreClient", span.Source.Name);
     }
 
     [Fact(
@@ -587,11 +594,24 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     {
         using var hook = new OpenTelemetryCallHook();
 
-        _ = await CallThroughTheSdkAsync(hook, new SecretAuthenticator(), 404);
+        _ = await CallThroughTheSdkAsync(hook, new SecretAuthenticator());
+
+        Activity span = Assert.Single(_stopped);
+        string[] keys = TagsOf(span).Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        Assert.Equal(
+            (System.Collections.Generic.IEnumerable<string>)
+                [
+                    "http.request.method",
+                    "http.response.status_code",
+                    "server.address",
+                    "url.template",
+                ],
+            keys
+        );
 
         var all = new List<string>();
         all.AddRange(
-            TagsOf(Assert.Single(_stopped))
+            TagsOf(span)
                 .Values.Select(v =>
                     Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture)!
                 )

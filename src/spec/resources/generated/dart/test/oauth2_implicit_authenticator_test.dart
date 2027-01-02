@@ -110,6 +110,7 @@ void main() {
       final url = auth.buildAuthorizationUrl('');
 
       expect(url, isNot(contains('state=')));
+      expect(url, equals(auth.buildAuthorizationUrl()));
     });
 
     test('the authorization url carries the state value', () {

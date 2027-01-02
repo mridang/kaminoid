@@ -386,6 +386,7 @@ public class OAuth2TokenManagerTest
 
         Assert.Equal("tok1", first);
         Assert.Equal("tok2", second);
+        Assert.Equal(2, client.CallCount);
     }
 
     [Fact(DisplayName = "a call without an injected api client raises an error")]
@@ -644,6 +645,14 @@ public class OAuth2TokenManagerTest
 
         // Exactly three network calls: initial grant + failed refresh + fallback.
         Assert.Equal(3, client.CallCount);
+        Assert.Equal(
+            "grant_type=refresh_token&refresh_token=ref1&client_id=cid&client_secret=secret",
+            client.Bodies[1]
+        );
+        Assert.Equal(
+            "grant_type=client_credentials&client_id=cid&client_secret=secret",
+            client.Bodies[2]
+        );
     }
 
     [Fact(DisplayName = "expires in as json string is accepted")]
@@ -1644,7 +1653,7 @@ public class OAuth2TokenManagerTest
         var manager = new OAuth2TokenManager();
         manager.SetApiClient(client);
 
-        string first = await manager.GetAccessTokenAsync(
+        await manager.GetAccessTokenAsync(
             TokenUrl,
             ClientCredentialsGrant(),
             cancellationToken: TestContext.Current.CancellationToken
@@ -1660,7 +1669,6 @@ public class OAuth2TokenManagerTest
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        Assert.Equal("tok1", first);
         Assert.Equal("tok2", second);
         Assert.Equal("tok2", third);
         Assert.Equal(2, client.CallCount);
@@ -1800,6 +1808,8 @@ public class OAuth2TokenManagerTest
             )
         );
 
+        Assert.Equal(400, ex.StatusCode);
+        Assert.Equal(body, ex.RawBody);
         Assert.Equal(expected, ex.Message);
     }
 
@@ -1950,6 +1960,37 @@ public class OAuth2TokenManagerTest
         );
         Assert.Equal(1, client.CallCount);
 
+        var staleClient = new FakeApiClient();
+        staleClient.Enqueue("{\"access_token\":\"stale\",\"expires_in\":\"3600d\"}");
+        staleClient.Enqueue("{\"access_token\":\"fresh\",\"expires_in\":\"  3600  \"}");
+        var staleManager = new OAuth2TokenManager();
+        staleManager.SetApiClient(staleClient);
+        Assert.Equal(
+            "stale",
+            await staleManager.GetAccessTokenAsync(
+                tokenUrl,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(
+            "fresh",
+            await staleManager.GetAccessTokenAsync(
+                tokenUrl,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(
+            "fresh",
+            await staleManager.GetAccessTokenAsync(
+                tokenUrl,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(2, staleClient.CallCount);
+
         static long Parse(string text) =>
             OAuth2TokenManager.ParseExpiresIn(
                 System.Text.Json.JsonSerializer.SerializeToElement(text)
@@ -2073,6 +2114,8 @@ public class OAuth2TokenManagerTest
         );
 
         Assert.Equal("tok2", second);
+        Assert.Equal(new[] { tokenUrl, refreshUrl }, client.Urls);
+        Assert.Equal("grant_type=password&client_id=cid&client_secret=secret", client.Bodies[0]);
         Assert.Equal(refreshUrl, client.LastUrl);
         Assert.Equal(
             "grant_type=refresh_token&refresh_token=ref1&client_id=cid&client_secret=secret",

@@ -317,6 +317,21 @@ describe Petstore::Client::DefaultApiClient do
       # And they encode to the canonical Proxy-Authorization Basic value.
       encoded = ['user:pass'].pack('m0')
       _("Basic #{encoded}").must_equal('Basic dXNlcjpwYXNz')
+
+      alice = Petstore::Client::DefaultApiClient.new(
+        Petstore::Client::TransportOptions.builder.proxy('http://alice:s3cret@127.0.0.1:3128').build
+      ).send(:build_connection)
+      _("Basic #{['alice:s3cret'].pack('m0')}").must_equal('Basic YWxpY2U6czNjcmV0')
+      _(alice.proxy.user).must_equal('alice')
+      _(alice.proxy.password).must_equal('s3cret')
+
+      # A proxy URL without user information sends no credential.
+      bare = Petstore::Client::DefaultApiClient.new(
+        Petstore::Client::TransportOptions.builder.proxy('http://127.0.0.1:3128').build
+      ).send(:build_connection)
+      _(bare.proxy).wont_be_nil
+      _(bare.proxy.user).must_be_nil
+      _(bare.proxy.password).must_be_nil
     end
   end
 
@@ -367,17 +382,20 @@ describe Petstore::Client::DefaultApiClient do
     # The SDK has one transport, which speaks HTTP/2 or HTTP/1.1.
     it 'every built in transport sends the same request line, headers and body for one call' do
       builder = -> { Petstore::Client::TransportOptions.builder.ca_cert_path(ENV.fetch('CA_CERT_PATH')).inject_request_id(false) }
-      # @type var calls: Array[[Symbol, String, Hash[String, String], String?]]
-      calls = [
-        [:GET, '?q=a%20b&n=1', {}, nil],
-        [:POST, '', { 'Content-Type' => 'application/json', 'X-Extra' => 'v' }, '{"name":"ü"}'],
-        [:POST, '', {}, nil],
-        [:DELETE, '', {}, nil],
-        [:PUT, '', { 'Content-Type' => 'application/octet-stream' }, 'whole']
-      ]
+      # A streamed body is single-use, so the calls are built afresh for each transport.
+      # @type var calls: ^() -> Array[[Symbol, String, Hash[String, String], untyped]]
+      calls = lambda do
+        [
+          [:GET, '?q=a%20b&n=1', {}, nil],
+          [:POST, '', { 'Content-Type' => 'application/json', 'X-Extra' => 'v' }, '{"name":"ü"}'],
+          [:POST, '', {}, nil],
+          [:DELETE, '', {}, nil],
+          [:PUT, '', { 'Content-Type' => 'application/octet-stream' }, 'whole']
+        ]
+      end
       sent = [builder.call.http1_only(true), builder.call].map do |options|
         client = Petstore::Client::DefaultApiClient.new(options.default_header('X-Team', 'core').build)
-        calls.map do |method, query, headers, body|
+        calls.call.map do |method, query, headers, body|
           response = client.send_request(method, "#{ENV.fetch('HTTP2_URL')}/test/echo#{query}", headers, body)
           echo = JSON.parse(response.body)
           [response.headers.get('x-protocol'), echo.merge('headers' => echo['headers'].except('x-protocol'))]
@@ -386,6 +404,8 @@ describe Petstore::Client::DefaultApiClient do
 
       _(sent.map { |echoes| echoes.map(&:first).uniq }).must_equal([['HTTP/1.1'], ['HTTP/2.0']])
       over_http1, over_http2 = sent.map { |echoes| echoes.map(&:last) }
+      _(over_http1.length).must_equal(5)
+      _(over_http2.length).must_equal(5)
       _(over_http2).must_equal(over_http1)
       _(over_http1.map { |echo| echo['method'] }).must_equal(%w[GET POST POST DELETE PUT])
       _(over_http1.map { |echo| echo['headers']['x-team'] }.uniq).must_equal(['core'])
@@ -1303,6 +1323,7 @@ describe Petstore::Client::DefaultApiClient do
       server, thread, _accepted, closed, url = keep_alive_server
       client = Petstore::Client::DefaultApiClient.new
       _(client.send_request(:GET, url, {}, nil).status_code).must_equal 200
+      _(closed.empty?).must_equal true
       client.close
       _(closed.pop(timeout: 5)).must_equal true
     ensure
@@ -1330,19 +1351,26 @@ describe Petstore::Client::DefaultApiClient do
     end
 
     it 'a 302 from https to http with a body is refused rather than replayed' do
+      posts = 0
+      landed = 0
       stubs = Faraday::Adapter::Test::Stubs.new do |stub|
         stub.post('/r') do
+          posts += 1
           [302, { 'location' => 'http://localhost/landing' }, '']
         end
         stub.get('/landing') do
+          landed += 1
           [200, { 'content-type' => 'text/plain' }, 'ok']
         end
       end
       transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).connection(stub_connection_n1(stubs)).build
       client = Petstore::Client::DefaultApiClient.new(transport)
-      assert_raises(Petstore::Client::Errors::ApiException) do
+      err = assert_raises(Petstore::Client::Errors::ApiException) do
         client.send_request(:POST, 'https://localhost/r', {}, 'secret=payload')
       end
+      _(err.detail_message).must_equal 'Refusing to replay request body across HTTPS->HTTP redirect: https://localhost/r -> http://localhost/landing'
+      _(posts).must_equal 1
+      _(landed).must_equal 0
     end
 
     it 'a request with a body fails with status 307 when a redirect downgrades https to http' do
@@ -1357,6 +1385,7 @@ describe Petstore::Client::DefaultApiClient do
         client.send_request(:POST, 'https://localhost/upload', {}, 'secret=payload')
       end
       _(err.detail_message).must_equal 'Refusing to replay request body across HTTPS->HTTP redirect: https://localhost/upload -> http://insecure.example.com/upload'
+      _(err.status_code).must_equal 307
     end
 
     it 'a 308 from https to http with a body raises an error without resending it' do
@@ -1482,8 +1511,9 @@ describe Petstore::Client::DefaultApiClient do
       end
       conn = Faraday.new { |f| f.adapter :test, stubs }
       client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).follow_redirects(true).build)
-      client.send_request(:GET, 'http://localhost/start', { 'Authorization' => 'Bearer x', 'Cookie' => 'a=b', 'Proxy-Authorization' => 'p', 'X-Api-Secret' => 's' }, nil)
+      client.send_request(:GET, 'http://localhost/start', { 'Authorization' => 'Bearer x', 'Cookie' => 'a=b', 'Proxy-Authorization' => 'p', 'X-Api-Secret' => 's', 'X-Trace' => 't1' }, nil)
       _(seen.first.keys.map(&:downcase) & %w[authorization cookie proxy-authorization x-api-secret]).must_be_empty
+      _(seen.first['X-Trace']).must_equal 't1'
     end
 
     it 'Authorization is kept on same-origin redirects and removed when the scheme changes' do
@@ -1579,11 +1609,14 @@ describe Petstore::Client::DefaultApiClient do
     end
 
     it 'closing the SDK client does not close an HTTP client or session the caller supplied' do
-      conn = injected_connection([], RecordingCloseConnection)
+      seen = [] # : Array[Hash[String, String]]
+      conn = injected_connection(seen, RecordingCloseConnection)
       client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).build)
       client.send_request(:GET, 'http://localhost/ping', {}, nil)
       client.close
       _(conn.closes).must_be_empty
+      _(conn.get('/ping').status).must_equal 200
+      _(seen.size).must_equal 2
     end
 
     it 'after close a new request fails with a closed client error and never reaches the network' do

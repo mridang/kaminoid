@@ -243,6 +243,13 @@ void main() {
       final url = await auth.buildAuthorizationUrl('');
 
       expect(url, isNot(contains('state=')));
+      // Each URL carries its own PKCE challenge and nonce, so everything else must match.
+      String withoutPkce(String u) =>
+          u.replaceAll(RegExp(r'&(code_challenge|nonce)=[A-Za-z0-9_-]+'), '');
+      expect(
+        withoutPkce(url),
+        equals(withoutPkce(await auth.buildAuthorizationUrl())),
+      );
     });
 
     test('the authorization url always requests the openid scope once', () async {
@@ -635,6 +642,26 @@ void main() {
         ),
       );
 
+      final clearTextTokenClient = _FakeApiClient();
+      clearTextTokenClient.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+        '"token_endpoint":"http://auth.example.com/token"}',
+      );
+
+      final clearTextTokenAuth = _createAuthenticator();
+      clearTextTokenAuth.setApiClient(clearTextTokenClient);
+
+      await expectLater(
+        clearTextTokenAuth.buildAuthorizationUrl(),
+        throwsA(
+          isA<SerializationException>().having(
+            (e) => e.message,
+            'message',
+            "OIDC discovery document 'token_endpoint' must be an https URL",
+          ),
+        ),
+      );
+
       final loopbackClient = _FakeApiClient();
       loopbackClient.enqueue(
         '{"issuer":"https://auth.example.com","authorization_endpoint":"http://127.0.0.1:9000/authorize",'
@@ -835,6 +862,10 @@ void main() {
         ).queryParameters;
 
         expect(query['code_challenge_method'], equals('S256'));
+        expect(
+          query['code_challenge'],
+          matches(RegExp(r'^[A-Za-z0-9_-]{43}$')),
+        );
         expect(query['nonce'], matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
       },
     );
@@ -968,7 +999,13 @@ void main() {
 
         await expectLater(
           auth.buildAuthorizationUrl(),
-          throwsA(predicate((e) => !e.toString().contains('tenant'))),
+          throwsA(
+            isA<InternalServerErrorException>().having(
+              (e) => e.requestPath,
+              'requestPath',
+              equals('/.well-known/openid-configuration'),
+            ),
+          ),
         );
       },
     );
@@ -1234,6 +1271,7 @@ void main() {
 
         expect(headers['Authorization'], equals('Bearer tok2'));
         expect(client.lastBody, contains('grant_type=refresh_token'));
+        expect(client.lastBody, contains('refresh_token=ref1'));
       },
     );
 

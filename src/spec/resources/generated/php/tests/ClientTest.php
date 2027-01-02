@@ -385,10 +385,14 @@ test('a caller supplied HTTP client is the one every request is sent through unc
     foreach ($clients as $apiClient) {
         expect($apiClient)->toBeInstanceOf(Psr18ApiClient::class);
         if ($apiClient instanceof Psr18ApiClient) {
-            $apiClient->sendRequest('GET', 'http://example.com/ping', [], null);
+            $apiClient->sendRequest('GET', 'http://example.com/ping', ['X-Caller' => 'kept'], null);
         }
     }
     expect($stub->requests)->toHaveCount(count($clients));
+    foreach ($stub->requests as $request) {
+        expect((string) $request->getUri())->toBe('http://example.com/ping');
+        expect($request->getHeaderLine('X-Caller'))->toBe('kept');
+    }
 });
 
 test('a supplied HTTP client conflicts with sdk proxy and tls settings', function (TransportOptions $options): void {
@@ -535,8 +539,9 @@ test('a caller transport with no close operation is valid and closing repeatedly
 
     $client->close();
     $client->close();
-    $transport->sendRequest('GET', 'http://example.com/ping', [], null);
+    $response = $transport->sendRequest('GET', 'http://example.com/ping', [], null);
 
+    expect($response->statusCode)->toBe(200);
     expect($psr18->requests)->toHaveCount(1);
 });
 
@@ -924,6 +929,8 @@ test('supplying your own HTTP client with SDK proxy or TLS settings is a conflic
             . 'do not combine it with proxy, caCertPath or verifySsl(false)'
         );
     $redirects = TransportOptions::builder()->followRedirects(false)->maxRedirects(3)->build();
+    expect($redirects->followRedirects)->toBeFalse();
+    expect($redirects->maxRedirects)->toBe(3);
     expect(Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $redirects))
         ->toBeInstanceOf(Client::class);
 })->with([
@@ -2124,9 +2131,13 @@ test('the internal helper types are hidden from the public documentation', funct
 });
 
 test('the internal multipart body factory is hidden from the public documentation', function (): void {
-    $factory = new \ReflectionMethod(\PetstoreClient\AbstractApiClient::class, 'encodeMultipart');
+    $composed = new \ReflectionMethod(\PetstoreClient\BodySource::class, 'composed');
+    $of = new \ReflectionMethod(\PetstoreClient\BodySource::class, 'of');
 
-    expect((string) $factory->getDocComment())->toContain('@internal');
+    expect($composed->isPublic())->toBeTrue();
+    expect((string) $composed->getDocComment())->toContain('@internal');
+    expect($of->isPublic())->toBeTrue();
+    expect((string) $of->getDocComment())->not->toContain('@internal');
 });
 
 test('the internal no auth sentinel is hidden from the public api', function (): void {

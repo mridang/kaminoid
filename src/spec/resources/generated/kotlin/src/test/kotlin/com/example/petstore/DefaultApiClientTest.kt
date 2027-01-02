@@ -248,7 +248,31 @@ class DefaultApiClientTest {
         @DisplayName("a configured CA bundle replaces the system trust store instead of adding to it")
         fun aConfiguredCaBundleReplacesTheSystemTrustStoreInsteadOfAddingToIt() {
             val issuers = loadCaCertTrustManager(caCertPath).acceptedIssuers
+            val configured =
+                java.io
+                    .File(caCertPath)
+                    .inputStream()
+                    .use {
+                        java.security.cert.CertificateFactory
+                            .getInstance("X.509")
+                            .generateCertificate(it)
+                    }
             assertEquals(1, issuers.size, "only the configured certificate is trusted, the system roots are not added")
+            assertEquals(configured, issuers.single(), "the configured certificate is the trust anchor")
+            val factory =
+                javax.net.ssl.TrustManagerFactory
+                    .getInstance(
+                        javax.net.ssl.TrustManagerFactory
+                            .getDefaultAlgorithm(),
+                    )
+            factory.init(null as java.security.KeyStore?)
+            val system =
+                factory.trustManagers
+                    .filterIsInstance<javax.net.ssl.X509TrustManager>()
+                    .first()
+                    .acceptedIssuers
+            assertTrue(system.isNotEmpty(), "the platform store has roots to compare against")
+            assertFalse(system.any { root -> issuers.any { it == root } }, "a system root must not be added beside the configured CA")
         }
 
         @Test
@@ -841,6 +865,7 @@ class DefaultApiClientTest {
                         "Cookie" to "s=1",
                         "Proxy-Authorization" to "Basic x",
                         "X-Api-Key" to "k",
+                        "X-Trace" to "keep",
                     ),
                     null,
                 )
@@ -849,6 +874,7 @@ class DefaultApiClientTest {
             for (name in listOf("Authorization", "Cookie", "Proxy-Authorization", "X-Api-Key")) {
                 assertFalse(headers.contains(name), name)
             }
+            assertEquals("keep", headers["X-Trace"], "a header that is not sensitive survives the cross-origin hop")
         }
 
         @Test
@@ -1714,7 +1740,11 @@ class DefaultApiClientTest {
         val secure = ChasmContainer.getHttpsBaseUrl()
         assertEquals(200, get(secure) { caCertPath(caCertPath) }.statusCode)
         assertEquals(200, get(secure) { verifySsl(false) }.statusCode)
-        assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) { get(secure) { maxRetries(2) } }
+        val untrusted = assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) { get(secure) { maxRetries(2) } }
+        assertTrue(
+            generateSequence<Throwable>(untrusted) { it.cause }.any { it is javax.net.ssl.SSLException },
+            "the untrusted certificate must fail as a TLS error, got $untrusted",
+        )
 
         val proxy = SquidContainer.getAuthProxyUrl()
         assertEquals(200, get(ChasmContainer.getInternalHttpUrl()) { proxy(proxy.replace("//", "//user:pass@")) }.statusCode)

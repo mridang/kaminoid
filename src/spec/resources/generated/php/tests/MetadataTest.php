@@ -221,6 +221,7 @@ test('declares a non empty description', function (): void {
     $composer = json_decode((string) $raw, true);
     expect($composer)->toHaveKey('description');
     expect($composer['description'])->toBeString();
+    expect(trim((string) $composer['description']))->not->toBe('');
 });
 
 test('no generated model carries a literal example null doc line', function (): void {
@@ -290,8 +291,10 @@ test('the string form shows the fields and the additional properties map', funct
     $extra = new \Ds\Map(['customField' => 'hello']);
     $dump = print_r((new Metadata())->withAdditionalProperties($extra), true);
 
+    expect($dump)->toContain('createdAt');
     expect($dump)->toContain('additionalProperties');
     expect($dump)->toContain('customField');
+    expect($dump)->toContain('hello');
 });
 
 test('a changed copy of a model keeps the additional properties of the original', function (): void {
@@ -448,6 +451,7 @@ test('a model with an additional properties map keeps those entries and its copy
 
     $copy = $metadata->withCreatedAt(null);
 
+    expect($metadata->additionalProperties->toArray())->toBe(['k' => 'v']);
     expect($copy->additionalProperties->toArray())->toBe(['k' => 'v']);
     expect($copy->equals($metadata))->toBeTrue();
 });

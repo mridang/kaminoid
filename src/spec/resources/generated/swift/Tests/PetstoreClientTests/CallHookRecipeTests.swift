@@ -301,6 +301,7 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
 
     try await call(rig.hook())
 
+    #expect(rig.spans.count == 1)
     let span = try #require(rig.spans.first)
     #expect(span.name == "listItems")
     #expect(span.kind == .client)
@@ -363,6 +364,7 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
 
       let span = try #require(rig.spans.first)
       #expect(span.attributes["error.type"] == .string(token))
+      #expect(span.status == .error(description: ""))
     }
   }
 
@@ -551,6 +553,7 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
         == ["http.request.method", "url.template", "server.address", "http.response.status_code"])
     for value in span.attributes.values {
       #expect(!"\(value)".contains("secret"))
+      #expect(!"\(value)".contains("?"))
     }
   }
 }

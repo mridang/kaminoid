@@ -948,7 +948,15 @@ void main() {
 
         await expectLater(
           client.pet.getPetById(1, null, null),
-          throwsA(isA<StateError>()),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              equals(
+                'ApiClient has been closed and can no longer send requests',
+              ),
+            ),
+          ),
         );
       },
     );
@@ -1763,7 +1771,7 @@ void main() {
 
     test(
       'the top level client interface exposes every group as its group interface plus close',
-      () {
+      () async {
         final client = Client(authenticator: authenticator);
         final viaInterface = client as ClientInterface;
 
@@ -1787,6 +1795,19 @@ void main() {
           viaInterface.close();
           viaInterface.close();
         }, returnsNormally);
+
+        final transport = client.adoptions.apiClient;
+        await expectLater(
+          Future.sync(
+            () => transport.sendRequest(
+              'GET',
+              'https://api.example.com/x',
+              {},
+              null,
+            ),
+          ),
+          throwsA(isA<StateError>()),
+        );
       },
     );
 

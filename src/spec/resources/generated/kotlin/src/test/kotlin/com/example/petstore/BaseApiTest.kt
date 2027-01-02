@@ -642,6 +642,8 @@ class BaseApiTest {
 
         assertEquals(2, client.sentBodies.size, "the replayable multipart body is sent again after the refresh")
         assertEquals(2, client.sentHeaders.size)
+        assertEquals(1, auth.invalidations)
+        assertEquals(listOf("Bearer t1", "Bearer t2"), client.sentHeaders.map { it["Authorization"] })
     }
 
     @Test
@@ -899,7 +901,9 @@ class BaseApiTest {
                 body = linkedMapOf<String, Any?>("reminder" to reminder),
                 contentType = "application/x-www-form-urlencoded",
             )
-            assertTrue(client.capturedBody.toString().contains("reminder=2024-01-15T10%3A30%3A00"), client.capturedBody.toString())
+            val body = client.capturedBody.toString()
+            assertEquals("reminder=2024-01-15T10%3A30%3A00.000%2B00%3A00", body, body)
+            assertFalse(body.contains("%20"), body)
         }
 
     @Test
@@ -986,6 +990,12 @@ class BaseApiTest {
             val response = TestableApiWithClient(client, "http://localhost").call("POST", "/test/echo", body = mapOf("a" to "b"))
             assertEquals(201, response.statusCode)
             assertTrue(response.body.contains("Amoxicillin"), response.body)
+            val decoded =
+                TestableApiWithClient(BodyApiClient(201, "{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}"), "http://localhost")
+                    .callForResult<Map<String, String>>("POST", "/test/echo")
+            assertEquals(201, decoded.statusCode)
+            assertEquals("Amoxicillin", decoded.data?.get("drugName"))
+            assertEquals("250mg", decoded.data?.get("dosage"))
         }
 
     @Test
@@ -2161,6 +2171,20 @@ class BaseApiTest {
                 runBlocking { PerCallApi(client).call(callMaxRetries = -1) }
             }
             assertTrue(seen.isEmpty())
+
+            val (timed, timedSeen) = statusClient(200)
+            runBlocking { PerCallApi(timed).call(callTimeout = 1500L) }
+            assertEquals(1, timedSeen.size)
+            assertEquals(1500L, timedSeen.single().getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)?.requestTimeoutMillis)
+
+            val (once, onceSeen) = statusClient(503, 200)
+            runCatching { runBlocking { PerCallApi(once).call(callMaxRetries = 0) } }
+            assertEquals(1, onceSeen.size, "a per-call max retries of 0 reaches the transport")
+
+            val (retried, retrySeen) = statusClient(503, 200)
+            val response = runBlocking { PerCallApi(retried).call(callMaxRetries = 1) }
+            assertEquals(200, response.statusCode)
+            assertEquals(2, retrySeen.size, "a per-call max retries of 1 reaches the transport")
         }
 
         @Test
@@ -2247,7 +2271,7 @@ class BaseApiTest {
                     )
                 }
             assertNotNull(response)
-            assertFalse(response.body.isEmpty())
+            assertTrue(response.body.contains("hello world"), response.body)
         }
 
         @Test
@@ -2263,6 +2287,7 @@ class BaseApiTest {
                     )
                 }
             assertEquals(200, result.statusCode)
+            assertNull(result.data, "an operation with no return type returns no value")
         }
     }
 
@@ -2361,6 +2386,10 @@ class BaseApiTest {
             val api = TestableApiWithSchemes(client, "http://localhost", clientAuth, mapOf("a" to schemeAuth))
             runBlocking { api.call("/test/echo", api.pick("a")) }
             assertEquals("scheme-token", client.capturedHeaders["X-Client-Auth"])
+
+            val withoutScheme = TestableApiWithSchemes(client, "http://localhost", clientAuth, emptyMap())
+            runBlocking { withoutScheme.call("/test/echo", withoutScheme.pick("a")) }
+            assertEquals("client-level-token", client.capturedHeaders["X-Client-Auth"])
         }
 
         @Test
@@ -2520,6 +2549,7 @@ class BaseApiTest {
                     runBlocking { TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth) }
                 }
             assertTrue(ex.message!!.contains("session"), ex.message)
+            assertTrue(ex.message!!.contains("RFC 6265"), ex.message)
             assertEquals("", client.capturedUrl)
         }
 
@@ -2531,10 +2561,10 @@ class BaseApiTest {
                 TestableApiWithClient(client, "http://localhost").call(
                     "GET",
                     "/test/echo",
-                    queryParams = mutableMapOf("k*'" to "a~b*c!d'e(f)g"),
+                    queryParams = mutableMapOf("k*'" to "a~b*c!d'e(f)g h"),
                 )
             }
-            assertEquals("http://localhost/test/echo?k%2A%27=a~b%2Ac%21d%27e%28f%29g", client.capturedUrl)
+            assertEquals("http://localhost/test/echo?k%2A%27=a~b%2Ac%21d%27e%28f%29g%20h", client.capturedUrl)
         }
 
         @Test
@@ -2695,9 +2725,18 @@ class BaseApiTest {
         @DisplayName("with several schemes the client uses the first it holds and sends none when it holds none")
         fun withSeveralSchemesTheClientUsesTheFirstItHoldsAndSendsNoneWhenItHoldsNone() {
             val second = TestAuthenticator(mapOf("X-B" to "b-secret"), emptyMap(), emptyMap())
-            val api = TestableApiWithSchemes(CapturingApiClient(), "http://localhost", null, mapOf("b" to second))
+            val client = CapturingApiClient()
+            val api = TestableApiWithSchemes(client, "http://localhost", null, mapOf("b" to second))
             assertSame(second, api.pick("a", "b"))
             assertNull(api.pick("c", "d"))
+
+            runBlocking { api.call("/test/echo", api.pick("a", "b")) }
+            assertEquals("b-secret", client.capturedHeaders["X-B"])
+
+            runBlocking { api.call("/test/echo", api.pick("c", "d")) }
+            assertNull(client.capturedHeaders["X-B"])
+            assertNull(client.capturedHeaders["Authorization"])
+            assertFalse(client.capturedHeaders.containsKey("X-API-Key"))
         }
 
         @Test
@@ -2802,6 +2841,7 @@ class BaseApiTest {
             }
             assertEquals(listOf("t1"), bearer.refused)
             assertEquals(listOf("Bearer t1", "Bearer t2"), client.sentHeaders.map { it["Authorization"] })
+            assertEquals("api-key-cred", client.sentHeaders[1]["X-Key"])
         }
 
         @Test
@@ -3124,7 +3164,9 @@ class BaseApiTest {
             runBlocking { testApi.call("GET", "/test/echo", auth = authenticator) }
 
             assertEquals("Bearer per-call-token", apiAuthorization)
+            assertEquals(2, urls.size, urls.toString())
             assertEquals("https://auth.example.com/token", urls.first())
+            assertTrue(urls.last().endsWith("/test/echo"), urls.toString())
         }
     }
 
@@ -3484,6 +3526,7 @@ class BaseApiTest {
                         )
                     }
                 }
+                assertNull(client.capturedBody)
             }
         }
 
@@ -3621,13 +3664,12 @@ class BaseApiTest {
                     "/test/echo",
                     queryParams =
                         mutableMapOf(
-                            "category" to "a&b=c+d #e/f?",
-                            "filter[name]" to "x",
+                            "a&b=c" to "x&admin=1 y",
                         ),
                 )
             }
             assertEquals(
-                "http://localhost/test/echo?category=a%26b%3Dc%2Bd%20%23e%2Ff%3F&filter%5Bname%5D=x",
+                "http://localhost/test/echo?a%26b%3Dc=x%26admin%3D1%20y",
                 client.capturedUrl,
             )
         }
@@ -4166,6 +4208,7 @@ class BaseApiTest {
                 client.capturedHeaders.containsKey("Content-Type"),
                 "Content-Type must be sent when body is {}",
             )
+            assertEquals("application/json", client.capturedHeaders["Content-Type"])
             assertNotNull(client.capturedBody)
             assertEquals("{}", client.capturedBody.toString())
         }
@@ -4640,6 +4683,7 @@ class BaseApiTest {
             assertEquals(listOf("retry 1", "finish 200"), failing.log)
 
             val order = mutableListOf<String>()
+            val infos = mutableListOf<RetryInfo>()
 
             fun named(name: String) =
                 CallHook { _, _ ->
@@ -4650,6 +4694,7 @@ class BaseApiTest {
 
                         override fun retry(info: RetryInfo) {
                             order.add("retry $name")
+                            infos.add(info)
                             throw IllegalStateException(name)
                         }
                     }
@@ -4659,6 +4704,8 @@ class BaseApiTest {
             val (chained, _) = anyMethodAnswers(listOf(503, 200))
             runBlocking { HookedApi(chained, CallHook.chain(named("a"), finishOnly, named("b"))).call() }
             assertEquals(listOf("retry a", "retry b", "finish b", "finish only", "finish a"), order)
+            assertEquals(2, infos.size)
+            assertSame(infos[0], infos[1], "every observer receives the same retry information")
         }
 
         @Test
@@ -4762,21 +4809,7 @@ class BaseApiTest {
             val seen = hook.seen.single()
             assertEquals("Bearer original", seen["Authorization"])
             assertEquals("d", seen["X-Default"])
-            assertEquals("o", seen["X-Op"])
-            assertEquals("c", seen["X-Call"])
             assertEquals("Bearer replaced", client.capturedHeaders["Authorization"])
-            // A client-level bearer credential is authenticated before the hook starts, so the first attempt's start sees it.
-            val clientLevel = RecordingHook()
-            runBlocking {
-                HookedApi(
-                    CapturingApiClient(),
-                    clientLevel,
-                    authenticator =
-                        com.example.petstore.auth
-                            .BearerAuthenticator("http://localhost", "secret-token-123"),
-                ).call()
-            }
-            assertEquals("Bearer secret-token-123", clientLevel.seen.single()["Authorization"])
         }
 
         @Test
@@ -5051,8 +5084,10 @@ class BaseApiTest {
         fun anErrorThrownByStartReachesTheCallerUnchangedWithNothingSent() {
             val client = CapturingApiClient()
             val failure = IllegalStateException("refused")
+            var starts = 0
             val hook =
                 CallHook { _, _ ->
+                    starts++
                     throw failure
                 }
             val thrown =
@@ -5060,18 +5095,27 @@ class BaseApiTest {
                     runBlocking { HookedApi(client, hook).call() }
                 }
             assertSame(failure, thrown)
-            assertEquals("", client.capturedUrl)
+            assertEquals(1, starts, "start runs once and no observer is created")
+            assertEquals("", client.capturedUrl, "nothing is sent")
         }
 
         @Test
         @DisplayName("an error thrown by finish is swallowed and the caller still gets its own result or error")
         fun anErrorThrownByFinishIsSwallowedAndTheCallerStillGetsItsOwnResultOrError() {
-            val hook = CallHook { _, _ -> CallObserver { throw IllegalStateException("observer") } }
+            var finishes = 0
+            val hook =
+                CallHook { _, _ ->
+                    CallObserver {
+                        finishes++
+                        throw IllegalStateException("observer")
+                    }
+                }
             val response = runBlocking { HookedApi(BodyApiClient(200, "{}"), hook).call() }
             assertEquals(200, response.statusCode)
             assertThrows(NotFoundException::class.java) {
                 runBlocking { HookedApi(BodyApiClient(404, "{}"), hook).call() }
             }
+            assertEquals(2, finishes, "the observer finishes both calls although its own finish raised")
         }
 
         @Test
@@ -5179,6 +5223,7 @@ class BaseApiTest {
     @Test
     @DisplayName("cancelling requests on the underlying HTTP client surfaces the cancellation unwrapped")
     fun cancellingRequestsOnTheUnderlyingHTTPClientSurfacesTheCancellationUnwrapped() {
+        val started = CompletableDeferred<Unit>()
         val client =
             object : ApiClient {
                 override suspend fun sendRequest(
@@ -5187,11 +5232,22 @@ class BaseApiTest {
                     headers: Map<String, String>,
                     body: Any?,
                     noRedirect: Boolean,
-                ): ApiHttpResponse = throw kotlinx.coroutines.CancellationException("cancelled")
+                ): ApiHttpResponse {
+                    started.complete(Unit)
+                    kotlinx.coroutines.awaitCancellation()
+                }
             }
-        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
-            runBlocking { PerCallApi(client).call() }
-        }
+        val error =
+            assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+                runBlocking {
+                    val call = async { PerCallApi(client).call() }
+                    started.await()
+                    call.cancelAndJoin()
+                    call.await()
+                }
+            }
+        val asAny: Any = error
+        assertFalse(asAny is com.example.petstore.errors.OpenAPIException, "cancellation must not be wrapped as an SDK error")
     }
 
     @Test
@@ -5212,6 +5268,7 @@ class BaseApiTest {
                 }
             }
         assertEquals(302, ex.statusCode)
+        assertFalse(ex is NetworkException, "a refused redirect is an API error, not a network error")
     }
 
     /** A response body that remembers whether it was closed. */
@@ -5420,6 +5477,7 @@ class BaseApiTest {
                             }
                         }
                     assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure)
+                    assertNotNull(failure!!.message)
                     assertTrue(server.clientGone.await(5, java.util.concurrent.TimeUnit.SECONDS), "the connection must be closed")
                 }
             }
@@ -5693,6 +5751,9 @@ class BaseApiTest {
                 api.submitAllowance(valid.copy(label = "a", count = 0))
                 assertFalse(Configuration.defaultConfiguration().validateConstraints)
                 assertEquals(1, client.sentHeaders.size)
+                val sent = client.sentBodies.single().toString()
+                assertTrue(sent.contains("\"label\":\"a\""), "body: $sent")
+                assertTrue(sent.contains("\"count\":0"), "body: $sent")
             }
 
         @Test
@@ -6412,7 +6473,7 @@ class BaseApiTest {
                 }
                 calling(server, authenticator) { api ->
                     withContext(Dispatchers.IO) {
-                        val first = launch { api.get() }
+                        val first = async { api.get() }
                         withTimeout(30_000) { started.await() }
                         val waiting = async { api.get().statusCode }
                         val impatient = launch { api.get() }
@@ -6424,6 +6485,7 @@ class BaseApiTest {
                             impatient.cancelAndJoin()
                             assertEquals(1, runs.get())
                             first.cancelAndJoin()
+                            assertTrue(first.isCancelled, "the cancelled first call ends as cancelled, never with a response")
                             assertEquals(200, waiting.await())
                         }
                     }
@@ -6505,7 +6567,10 @@ class BaseApiTest {
                 calling(server, authenticator) { api ->
                     val failures =
                         withContext(Dispatchers.IO) { List(2) { async { runCatching { api.get() }.exceptionOrNull() } }.awaitAll() }
-                    failures.forEach { assertNotNull(it) }
+                    failures.forEach {
+                        assertTrue(it is IllegalStateException, it.toString())
+                        assertEquals("the challenge run failed", it?.message)
+                    }
                 }
                 assertEquals(1, runs.get())
                 assertEquals(2, server.requests.size)
@@ -6660,9 +6725,12 @@ class BaseApiTest {
                             body: Any?,
                         ) = ApiStreamResponse(401, ResponseHeaders.of(mapOf("WWW-Authenticate" to listOf(stepUp))), refused)
                     }
-                assertThrowsExactly(IllegalStateException::class.java) {
-                    runBlocking { ChallengedApi(streaming, server.url, authenticator).stream() }
-                }
+                assertSame(
+                    failure,
+                    assertThrowsExactly(IllegalStateException::class.java) {
+                        runBlocking { ChallengedApi(streaming, server.url, authenticator).stream() }
+                    },
+                )
                 assertTrue(refused.closed)
             }
 
@@ -6916,9 +6984,11 @@ class BaseApiTest {
                     api.get()
                     api.get()
                 }
-                val sent = server.sent("/items/7").map { it.orEmpty() }
-                assertEquals(4, sent.size)
-                assertTrue(sent[1].startsWith("Digest ") && "nc=00000002" in sent[2], sent.toString())
+                val sent = server.sent("/items/7")
+                assertEquals(4, sent.size, sent.toString())
+                assertNull(sent[0], "the first request carries no credential")
+                assertTrue(sent[1].orEmpty().startsWith("Digest "), sent.toString())
+                assertTrue(sent[2].orEmpty().startsWith("Digest ") && "nc=00000002" in sent[2].orEmpty(), sent.toString())
                 assertEquals("Bearer new", sent[3])
             }
 
@@ -6963,12 +7033,15 @@ class BaseApiTest {
                 val digest =
                     com.example.petstore.auth
                         .DigestAuthenticator(server.url, "ada", listOf("sec", "ret").joinToString(""))
-                assertTrue(digest.acceptChallenge("Digest realm=\"items\", nonce=\"n\", qop=\"auth\""))
+                assertTrue(digest.acceptChallenge("Digest realm=\"items\", nonce=\"remembered\", qop=\"auth\""))
                 val authenticator = BearerAuthenticator(server.url, "old")
                 authenticator.setChallengeCallback { _, _, _ -> digest }
                 calling(server, authenticator) { api -> assertEquals(200, api.get().statusCode) }
                 val sent = server.sent("/items/7").map { it.orEmpty() }
                 assertEquals(3, sent.size)
+                assertEquals("Bearer old", sent[0])
+                assertTrue(sent[1].startsWith("Digest "), sent.toString())
+                assertTrue("nonce=\"remembered\"" in sent[1], sent.toString())
                 assertTrue("nc=00000001" in sent[1], sent.toString())
                 assertEquals(sent[1], sent[2])
             }

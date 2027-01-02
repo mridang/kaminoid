@@ -204,13 +204,17 @@ import Testing
   @Test("surfaces api error for an unsupported content encoding")
   func testSurfacesApiErrorForAnUnsupportedContentEncoding() async throws {
     let (client, origin) = try makeClient { _ in
-      (Data("payload".utf8), 200, ["Content-Encoding": "compress"])
+      (Data("payload".utf8), 200, ["Content-Encoding": "made-up-codec"])
     }
     let error = await #expect(throws: ApiException.self) {
       _ = try await client.sendRequest(
-        method: "GET", url: origin + "/compressed", headers: [:], body: nil)
+        method: "GET", url: origin + "/unknown-encoding", headers: [:], body: nil)
     }
     #expect(error != nil)
+    #if !os(Linux)
+      #expect(error?.statusCode == 200)
+      #expect((error is NetworkException) == false)
+    #endif
   }
 
   /* A br body has no built-in decoder, so the error names the coding that the caller can register a decoder for. */
@@ -584,8 +588,8 @@ import Testing
     let bodyStr = String(data: body, encoding: .utf8) ?? ""
     /* Both `name=` and `filename=` should carry the escaped form `a\"b.txt`. */
     #expect(
-      bodyStr.contains("a\\\"b.txt"),
-      "expected backslash-escaped quote in body, got: \(bodyStr)")
+      bodyStr.contains("; filename=\"a\\\"b.txt\""),
+      "expected backslash-escaped quote in the filename parameter, got: \(bodyStr)")
   }
 
   /* An ASCII-only filename needs no RFC 5987 parameter: only filename= is sent. */
@@ -626,7 +630,7 @@ import Testing
     "a multipart decimal and secret are text parts a list of integers repeats its part and a map is one json part"
   )
   func testAMultipartDecimalAndSecretAreTextPartsAListOfIntegersRepeatsItsPartAndAMapIsOneJsonPart()
-    throws
+    async throws
   {
     let form: [String: Any] = [
       "price": try #require(ExactDecimal(string: "12.5")),
@@ -648,6 +652,21 @@ import Testing
           "Content-Disposition: form-data; name=\"labels\"\r\nContent-Type: application/json\r\n\r\n{\"a\":1}\r\n"
         ))
     }
+    var wire = ""
+    let (client, origin) = try makeClient { request in
+      wire = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+      return (Data(), 204, [:])
+    }
+    _ = try await client.sendRequest(
+      method: "POST", url: origin + "/upload", headers: [:], body: form)
+    #expect(wire.contains("Content-Disposition: form-data; name=\"price\"\r\n\r\n12.5\r\n"))
+    #expect(wire.contains("Content-Disposition: form-data; name=\"code\"\r\n\r\nabc\r\n"))
+    #expect(wire.contains("Content-Disposition: form-data; name=\"sizes\"\r\n\r\n1\r\n"))
+    #expect(wire.contains("Content-Disposition: form-data; name=\"sizes\"\r\n\r\n300\r\n"))
+    #expect(
+      wire.contains(
+        "Content-Disposition: form-data; name=\"labels\"\r\nContent-Type: application/json\r\n\r\n{\"a\":1}\r\n"
+      ))
   }
 
   @Test(
@@ -796,6 +815,9 @@ import Testing
   func testAWindows1252CharsetLabelDecodesTheBodyWithThatCodePage() {
     let enc = DefaultApiClient.encodingForContentType("text/plain; charset=windows-1252")
     #expect(enc == .windowsCP1252)
+    let text = DefaultApiClient.decodeText(
+      Data([0x80, 0x41]), contentType: "text/plain; charset=windows-1252")
+    #expect(text == "\u{20AC}A")
   }
 
   /* Labels outside the hard-coded table resolve through the IANA charset
@@ -1161,6 +1183,7 @@ import Testing
         method: "GET", url: server.url("/silent"), headers: [:], body: nil)
     }
     #expect(error?.statusCode == 0)
+    #expect(error?.message == "Request timed out after 300 ms")
     #expect((error?.underlyingError as? URLError)?.code == .timedOut)
   }
 
@@ -1603,10 +1626,14 @@ import Testing
     let clock = ManualClock()
     let (client, origin) = try makeClient(
       transport: try TransportOptionsBuilder().timeout(5000).maxRetries(0).clock(clock).build()
-    ) { _ in (Data("{}".utf8), 200, [:]) }
+    ) { _ in
+      clock.advance(by: .seconds(1))
+      return (Data("{}".utf8), 200, [:])
+    }
     let response = try await client.sendRequest(
       method: "GET", url: origin + "/quick", headers: [:], body: nil)
     #expect(response.statusCode == 200)
+    #expect(clock.uptime() == .seconds(1), "the clock moved during the call")
     #expect(clock.uptime() < .seconds(5), "the fake clock never passed the timeout")
   }
 
@@ -1695,6 +1722,7 @@ import Testing
     await #expect(throws: NetworkTimeoutException.self) {
       _ = try await open(server, client: client)
     }
+    #expect(server.hits == 2)
     #expect(clock.sleeps == [.seconds(1)])
     #expect(
       Date().timeIntervalSince(started) < 1.4,
@@ -2183,7 +2211,9 @@ import Testing
     let buffered = try await DefaultApiClient().sendRequest(
       method: "GET", url: server.url("/items/blob"), headers: [:], body: nil)
     #expect(Data(base64Encoded: buffered.body) == content)
-    #expect(try await ByteStream(response: try await open(server)).readAll() == content)
+    let streamed = try await open(server)
+    #expect(streamed.headers.value(forName: "content-encoding") == nil)
+    #expect(try await ByteStream(response: streamed).readAll() == content)
   }
 
   @Test("cancelling through a token or dropping the call sends nothing more")
@@ -3155,8 +3185,10 @@ import Testing
   func testAPerCallTimeoutIsPassedToTheTransportAndNeverExceededByTheRequestDeadline() async throws
   {
     var calls = 0
-    let (client, origin) = try retryClient(maxRetries: 0, timeout: 10000) { _ in
+    var seenTimeout: TimeInterval = 0
+    let (client, origin) = try retryClient(maxRetries: 0, timeout: 10000) { request in
       calls += 1
+      seenTimeout = request.timeoutInterval
       Foundation.Thread.sleep(forTimeInterval: 1.5)
       return (Data(), 200, [:])
     }
@@ -3167,6 +3199,10 @@ import Testing
         noRedirect: false, refreshHeaders: nil, timeout: 500)
     }
     #expect(Date().timeIntervalSince(started) < 1.4)
+    #if canImport(Darwin)
+      #expect(seenTimeout > 0)
+      #expect(seenTimeout <= DefaultApiClient.sessionDeadline(0.5))
+    #endif
     #expect(calls == 1)
   }
 
@@ -3383,8 +3419,12 @@ import Testing
       calls += 1
       return (Data(), 503, ["Retry-After": "0"])
     }
-    _ = try await client.sendRequest(method: "GET", url: origin + "/busy", headers: [:], body: nil)
-    _ = try await client.sendRequest(method: "GET", url: origin + "/busy", headers: [:], body: nil)
+    let first = try await client.sendRequest(
+      method: "GET", url: origin + "/busy", headers: [:], body: nil)
+    let second = try await client.sendRequest(
+      method: "GET", url: origin + "/busy", headers: [:], body: nil)
+    #expect(first.statusCode == 503)
+    #expect(second.statusCode == 503)
     #expect(calls == 6)
   }
 
@@ -3870,11 +3910,23 @@ import Testing
      Set-Cookie. URLSessionConfiguration.default would do both. */
   /* One timeout arms the session's resource budget, which spans every redirect hop of a task. */
   @Test("the timeout is one budget for every redirect hop")
-  func testTheTimeoutIsOneBudgetForEveryRedirectHop() throws {
-    let (session, _) = try DefaultApiClient.buildSession(
-      try TransportOptionsBuilder().timeout(2000).build())
-    #expect(session.configuration.timeoutIntervalForResource == 2)
-    #expect(session.configuration.timeoutIntervalForRequest == 2)
+  func testTheTimeoutIsOneBudgetForEveryRedirectHop() async throws {
+    /* Each hop answers after half a second and redirects to the next, so the four hops together outlast the
+       1200 ms budget that the first hop started. */
+    let server = try RawServer { connection, hit, _ in
+      Foundation.Thread.sleep(forTimeInterval: 0.5)
+      connection.reply(302, "Location: /hop/\(hit + 1)")
+    }
+    defer { server.stop() }
+    let client = try DefaultApiClient(
+      transportOptions: TransportOptionsBuilder().followRedirects(true).timeout(1200).build())
+    let error = await #expect(throws: NetworkTimeoutException.self) {
+      _ = try await client.sendRequest(
+        method: "GET", url: server.url("/hop/1"), headers: [:], body: nil)
+    }
+    #expect(error?.statusCode == 0)
+    /* The chain was followed: more than the first hop reached the server before the budget ran out. */
+    #expect(server.hits >= 2)
   }
 
   @Test("the transport keeps no cookies and no cache between requests")
@@ -3932,6 +3984,7 @@ import Testing
       {
         _ = try DefaultApiClient.buildSession(options)
       }
+      #expect(try await callsInFlightTogether(proxied: false) == 10)
     #else
       #expect(try await callsInFlightTogether(proxied: true) == 10)
     #endif
@@ -4018,7 +4071,7 @@ import Testing
      must be wired for https:// targets too (and the reverse), or half the
      traffic bypasses it. */
   @Test("a configured proxy is used for both http and https requests")
-  func testAConfiguredProxyIsUsedForBothHttpAndHttpsRequests() throws {
+  func testAConfiguredProxyIsUsedForBothHttpAndHttpsRequests() async throws {
     let http = DefaultApiClient.proxyConnectionDictionary(
       try #require(URL(string: "http://proxy.example.com:3128")))
     #expect(http["HTTPEnable"] as? Bool == true)
@@ -4039,6 +4092,23 @@ import Testing
       try #require(URL(string: "http://proxy.example.com")))
     #expect(bare["HTTPPort"] as? Int == 80)
     #expect(bare["HTTPSPort"] as? Int == 80)
+
+    /* Linux refuses a proxy, so the wire check runs on the other platforms only. */
+    #if !os(Linux)
+      // An http request names its whole URL to the proxy and an https one asks it for a tunnel.
+      let proxy = try RawServer { connection, _, _ in connection.reply(502) }
+      defer { proxy.stop() }
+      let client = try DefaultApiClient(
+        transportOptions: try TransportOptionsBuilder().proxy(proxy.origin).maxRetries(0).build())
+      for target in ["http://api.example.invalid/x", "https://api.example.invalid/x"] {
+        _ = try? await client.sendRequest(method: "GET", url: target, headers: [:], body: nil)
+      }
+      #expect(
+        proxy.heads.first?.hasPrefix("GET http://api.example.invalid/x ") == true, "\(proxy.heads)")
+      #expect(
+        proxy.heads.dropFirst().first?.hasPrefix("CONNECT api.example.invalid:443 ") == true,
+        "\(proxy.heads)")
+    #endif
   }
 
   // MARK: - Redirect body-replay guard
@@ -4130,7 +4200,7 @@ import Testing
   /* A minimal custom transport that does not implement close() is still
    * closable: the protocol extension supplies a no-op. */
   @Test("a caller transport with no close operation is valid and closing repeatedly succeeds")
-  func testACallerTransportWithNoCloseOperationIsValidAndClosingRepeatedlySucceeds() {
+  func testACallerTransportWithNoCloseOperationIsValidAndClosingRepeatedlySucceeds() async throws {
     struct MinimalClient: ApiClient {
       func sendRequest(
         method: String, url: String, headers: [String: String], body: Any?
@@ -4141,6 +4211,9 @@ import Testing
     let client: any ApiClient = MinimalClient()
     client.close()
     client.close()
+    let response = try await client.sendRequest(
+      method: "GET", url: "http://api.invalid/", headers: [:], body: nil)
+    #expect(response.statusCode == 204, "the transport still answers after close")
   }
 
   /* F1078: close() is graceful. A request already in flight finishes, the
@@ -4568,16 +4641,19 @@ import Testing
 
     @Test("an unreadable directory or empty CA certificate path fails at build naming the file")
     func testAnUnreadableDirectoryOrEmptyCACertificatePathFailsAtBuildNamingTheFile() throws {
-      let file = FileManager.default.temporaryDirectory
-        .appendingPathComponent("der-\(UUID().uuidString).der")
-      try Data([0x30, 0x03, 0x02, 0x01, 0x05]).write(to: file)
-      defer { try? FileManager.default.removeItem(at: file) }
-      let transport = try TransportOptionsBuilder().caCertPath(file.path).build()
-      #expect(
-        throws: ConfigurationException.invalidCACertificate(
-          DefaultApiClient.tlsOptionsUnsupportedMessage)
-      ) {
-        _ = try DefaultApiClient(transportOptions: transport)
+      let directory = FileManager.default.temporaryDirectory.path
+      let empty = FileManager.default.temporaryDirectory
+        .appendingPathComponent("empty-ca-\(UUID().uuidString).pem")
+      try Data().write(to: empty)
+      defer { try? FileManager.default.removeItem(at: empty) }
+      for path in [directory, empty.path] {
+        let transport = try TransportOptionsBuilder().caCertPath(path).build()
+        let error = #expect(throws: ConfigurationException.self) {
+          _ = try DefaultApiClient(transportOptions: transport)
+        }
+        #expect(
+          String(describing: error).contains(path),
+          "the refusal must name the file: \(String(describing: error))")
       }
     }
   #endif
@@ -4614,8 +4690,19 @@ import Testing
   ])
   func testARedirectRewritesTheMethodOnlyAsRFC9110Section154Allows(
     status: Int, method: String, expected: String
-  ) {
-    #expect(DefaultApiClient.redirectMethod(status: status, method: method) == expected)
+  ) async throws {
+    let server = try LoopbackServer { _, position in
+      position == 1 ? .redirect(status, to: "/landed") : .ok()
+    }
+    defer { server.stop() }
+    let client = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().followRedirects(true).build())
+    _ = try await client.sendRequest(
+      method: method, url: server.origin + "/start", headers: [:],
+      body: method == "GET" ? nil : Data("payload".utf8))
+    let seen = server.requests
+    #expect(seen.count == 2)
+    #expect(seen.last?.method == expected)
   }
 
   /* RFC 9110 15.4: a 303 turns every method except HEAD into GET. */
@@ -4629,11 +4716,31 @@ import Testing
 
   /* A 301 or 302 turns a POST follow-up into a GET, and every other method keeps its own. */
   @Test("a 301 or 302 turns only post into get and drops its body")
-  func testA301Or302TurnsOnlyPostIntoGetAndDropsItsBody() {
+  func testA301Or302TurnsOnlyPostIntoGetAndDropsItsBody() async throws {
     for status in [301, 302] {
       #expect(DefaultApiClient.redirectMethod(status: status, method: "POST") == "GET")
       for method in ["PUT", "PATCH", "DELETE", "HEAD", "GET"] {
         #expect(DefaultApiClient.redirectMethod(status: status, method: method) == method)
+      }
+      for method in ["POST", "PUT", "PATCH", "DELETE", "HEAD", "GET"] {
+        let landing = LockedValue("")
+        let server = try LoopbackServer.mount { _, position in
+          position == 1 ? .redirect(status, to: landing.get() + "/landed") : .ok()
+        }
+        defer { server.stop() }
+        landing.set(server.origin)
+        let api = try DefaultApiClient(
+          transportOptions: TransportOptionsBuilder().followRedirects(true).build())
+        _ = try await api.sendRequest(
+          method: method, url: server.origin + "/start", headers: [:],
+          body: ["GET", "HEAD"].contains(method) ? nil : Data("payload".utf8))
+        let followUp = try #require(server.requests.dropFirst().first)
+        #expect(followUp.method == (method == "POST" ? "GET" : method))
+        if method == "POST" {
+          #expect(followUp.body.isEmpty)
+        } else if ["PUT", "PATCH", "DELETE"].contains(method) {
+          #expect(String(data: followUp.body, encoding: .utf8) == "payload")
+        }
       }
     }
   }
@@ -4856,9 +4963,9 @@ import Testing
   @Test(
     "quotes and backslashes in multipart names are escaped so the part header stays well formed")
   func testQuotesAndBackslashesInMultipartNamesAreEscapedSoThePartHeaderStaysWellFormed() throws {
-    let body = try DefaultApiClient.buildMultipartBody(["a\"b": "value"], boundary: "BOUNDARY")
+    let body = try DefaultApiClient.buildMultipartBody(["a\"b\\c": "value"], boundary: "BOUNDARY")
     let text = String(decoding: body, as: UTF8.self)
-    #expect(text.contains("name=\"a\\\"b\""))
+    #expect(text.contains("name=\"a\\\"b\\\\c\""))
   }
 
   /* A multipart part with no filename is sent as application/octet-stream. */
@@ -4873,9 +4980,14 @@ import Testing
   /* A byte stream given as a multipart part is sent as a file part that carries exactly its bytes. */
   @Test("a stream or binary multipart part is a file part with its exact bytes")
   func testAStreamOrBinaryMultipartPartIsAFilePartWithItsExactBytes() throws {
-    let bytes = Data([0x00, 0xFF, 0x7F])
-    let body = try DefaultApiClient.buildMultipartBody(["blob": bytes], boundary: "BOUNDARY")
-    #expect(body.range(of: bytes) != nil)
+    let bytes = Data([0x00, 0xFF, 0x7F, 0x0D, 0x0A])
+    let part = BodySource.of(bytes).withFilename("data.bin")
+    let body = try DefaultApiClient.buildMultipartBody(["data.bin": part], boundary: "BOUNDARY")
+    let expected =
+      Data(
+        "Content-Disposition: form-data; name=\"data.bin\"; filename=\"data.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+          .utf8) + bytes + Data("\r\n".utf8)
+    #expect(body.range(of: expected) != nil, "the file part must frame its exact bytes")
   }
 
   /// A value of the shape a generated model takes.
@@ -4888,7 +5000,8 @@ import Testing
   func testAModelSentAsAMultipartPartDeclaresTheApplicationJsonMediaType() throws {
     let body = try DefaultApiClient.buildMultipartBody(
       ["crate": Crate(id: 1)], boundary: "BOUNDARY")
-    #expect(String(decoding: body, as: UTF8.self).contains("Content-Type: application/json"))
+    let text = String(decoding: body, as: UTF8.self)
+    #expect(text.contains("name=\"crate\"\r\nContent-Type: application/json\r\n\r\n{"))
   }
 
   /* A CA path that does not exist fails at construction, naming the path and wrapping the read failure. */
@@ -4965,14 +5078,21 @@ import Testing
       bodies.append(String(decoding: request.httpBody ?? Data(), as: UTF8.self))
       return (self.body(), 200, [:])
     }
-    for value in ["multipart/related", "multipart/a b"] {
+    let sent: [([String: String], String)] = [
+      ([:], "multipart/form-data"),
+      (["Content-Type": "multipart/related"], "multipart/related"),
+      (["Content-Type": "multipart/mixed"], "multipart/mixed"),
+      (["Content-Type": "multipart/a b"], "multipart/form-data"),
+    ]
+    for (headers, _) in sent {
       _ = try await client.sendRequest(
-        method: "POST", url: origin + "/upload", headers: ["Content-Type": value],
+        method: "POST", url: origin + "/upload", headers: headers,
         body: ["note": "x"] as [String: Any])
     }
-    #expect(contentTypes.count == 2)
-    #expect(contentTypes[0].hasPrefix("multipart/related; boundary="))
-    #expect(contentTypes[1].hasPrefix("multipart/form-data; boundary="))
+    #expect(contentTypes.count == sent.count)
+    for (type, (_, expected)) in zip(contentTypes, sent) {
+      #expect(type.hasPrefix("\(expected); boundary="), "\(type)")
+    }
     /* The boundary is a lower-case UUID with dashes, as in every SDK. */
     for type in contentTypes {
       let boundary = String(type.split(separator: "=", maxSplits: 1).last ?? "")
@@ -5020,7 +5140,7 @@ import Testing
 
   /* A body held as a one-shot stream is not replayed, while text, bytes and an absent body remain replayable. */
   @Test("a one shot stream body is not replayed on retry while text bytes and absent bodies are")
-  func testAOneShotStreamBodyIsNotReplayedOnRetryWhileTextBytesAndAbsentBodiesAre() {
+  func testAOneShotStreamBodyIsNotReplayedOnRetryWhileTextBytesAndAbsentBodiesAre() async throws {
     #expect(!DefaultApiClient.isReplayable(InputStream(data: Data())))
     #expect(!DefaultApiClient.isReplayable(BodySource.once(InputStream(data: Data()))))
     #expect(DefaultApiClient.isReplayable(BodySource.of(Data())))
@@ -5029,6 +5149,43 @@ import Testing
     #expect(DefaultApiClient.isReplayable("text"))
     #expect(DefaultApiClient.isReplayable(Data()))
     #expect(DefaultApiClient.isReplayable(nil))
+
+    // Each body is sent to a server that answers 503 with Retry-After 0 until it is retried.
+    var streamCalls = 0
+    let (streamClient, streamOrigin) = try makeClient(
+      transport: try TransportOptionsBuilder().timeout(10000).maxRetries(1).build(),
+      handler: { _ in
+        streamCalls += 1
+        return (self.body(), 503, ["Retry-After": "0"])
+      })
+    _ = try? await streamClient.sendRequest(
+      method: "POST", url: streamOrigin + "/write",
+      headers: [:], body: BodySource.once(InputStream(data: Data([1, 2, 3]))), noRedirect: false)
+    #expect(streamCalls == 1, "a one-shot stream must not be replayed, got \(streamCalls) attempts")
+
+    var textCalls = 0
+    let (textClient, textOrigin) = try makeClient(
+      transport: try TransportOptionsBuilder().timeout(10000).maxRetries(1).build(),
+      handler: { _ in
+        textCalls += 1
+        return (self.body(), 503, ["Retry-After": "0"])
+      })
+    _ = try? await textClient.sendRequest(
+      method: "POST", url: textOrigin + "/write",
+      headers: [:], body: "payload", noRedirect: false)
+    #expect(textCalls == 2, "a text body must be replayed once, got \(textCalls) attempts")
+
+    var absentCalls = 0
+    let (absentClient, absentOrigin) = try makeClient(
+      transport: try TransportOptionsBuilder().timeout(10000).maxRetries(1).build(),
+      handler: { _ in
+        absentCalls += 1
+        return (self.body(), 503, ["Retry-After": "0"])
+      })
+    _ = try? await absentClient.sendRequest(
+      method: "POST", url: absentOrigin + "/write",
+      headers: [:], body: nil, noRedirect: false)
+    #expect(absentCalls == 2, "an absent body must be replayed once, got \(absentCalls) attempts")
   }
 
   /* A retry whose wait fits within the remaining timeout budget is sent. */
@@ -5044,8 +5201,9 @@ import Testing
         }
         return (self.body(), 200, [:])
       })
-    _ = try await client.sendRequest(
+    let response = try await client.sendRequest(
       method: "GET", url: origin + "/test", headers: [:], body: nil, noRedirect: false)
+    #expect(response.statusCode == 200)
     #expect(calls == 2)
   }
 
@@ -5161,8 +5319,9 @@ import Testing
         }
         return (self.body(), 200, [:])
       })
-    _ = try await client.sendRequest(
+    let response = try await client.sendRequest(
       method: "QUERY", url: origin + "/search", headers: [:], body: nil, noRedirect: false)
+    #expect(response.statusCode == 200)
     #expect(calls == 2)
   }
 

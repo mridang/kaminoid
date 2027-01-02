@@ -664,9 +664,12 @@ func TestModel_BuildingAModelWithoutARequiredPropertyFailsWithAnErrorNamingIt(t 
 
 func TestModel_AModelBuiltWithoutAValueForAPropertyWithASchemaDefaultHoldsThatDefault(t *testing.T) {
 	t.Parallel()
-	item := models.NewStockItem(models.PriorityNumber1)
-	if item.Availability == nil || *item.Availability != models.AvailabilityOnHold {
-		t.Errorf("expected the default on-hold to be held, got %v", item.Availability)
+	item := models.NewDefaults()
+	if item.Retries == nil || *item.Retries != 3 {
+		t.Errorf("expected the default retries 3 to be held, got %v", item.Retries)
+	}
+	if item.Mode == nil || *item.Mode != models.DefaultsModeEnumMedium {
+		t.Errorf("expected the default mode MEDIUM to be held, got %v", item.Mode)
 	}
 }
 
@@ -692,10 +695,13 @@ func TestModel_AModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyCom
 
 func TestModel_CopyingAModelWithNoChangesYieldsANewInstanceThatComparesEqualToTheOriginal(t *testing.T) {
 	t.Parallel()
-	original := models.NewStockItem(models.PriorityNumber1)
-	copied := *original
-	if &copied == original || !original.Equal(&copied) {
+	original := models.NewStockItem(models.PriorityNumber1).WithAvailability(models.AvailabilitySold)
+	copied := original.WithAvailability(*original.Availability)
+	if !copied.Equal(&original) {
 		t.Error("expected a new instance equal to the original")
+	}
+	if *original.Availability != models.AvailabilitySold {
+		t.Errorf("expected the original untouched, got %v", *original.Availability)
 	}
 }
 

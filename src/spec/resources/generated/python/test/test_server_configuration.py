@@ -93,6 +93,8 @@ class TestServerConfiguration:
         declared["extra"] = ServerVariable(default_value="x")
 
         assert list(config.variables) == ["env"]
+        assert config.variables["env"].default_value == "prod"
+        assert config.get_url() == "https://prod.example.com"
 
 
 class TestGeneratedServers:
@@ -109,6 +111,12 @@ class TestGeneratedServers:
         self,
     ) -> None:
         assert isinstance(ALL, tuple)
+        count = len(ALL)
+        with pytest.raises(TypeError):
+            ALL[0] = ALL[0]  # type: ignore[index]
+        with pytest.raises(AttributeError):
+            ALL.append(ALL[0])  # type: ignore[attr-defined]
+        assert len(ALL) == count
         for server in ALL:
             with pytest.raises(TypeError):
                 server.variables["injected"] = ServerVariable(default_value="x")  # type: ignore[index]
@@ -250,6 +258,10 @@ class TestServerVariableOrderAndResolution:
             },
         )
         assert config.get_url() == "https://prod.api.example.com/v2"
+        assert (
+            config.get_url({"env": "staging", "version": "5"})
+            == "https://staging.api.example.com/v5"
+        )
 
     def test_passing_null_for_an_enum_variable_is_rejected_with_an_error_instead_of_being_substituted(
         self,

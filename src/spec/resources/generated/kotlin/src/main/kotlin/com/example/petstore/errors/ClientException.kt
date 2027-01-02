@@ -31,5 +31,5 @@ open class ClientException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null,
+    requestPath: String? = null
 ) : ApiException(statusCode, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

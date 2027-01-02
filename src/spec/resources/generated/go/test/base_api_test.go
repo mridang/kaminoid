@@ -152,7 +152,21 @@ func TestBaseApi_ANotFoundErrorIsAClientErrorAndAnAPIError(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *NotFoundException, got %T", err)
 	}
-	_ = nfe
+	var client *apierrors.ClientException
+	if !errors.As(err, &client) {
+		t.Error("expected *NotFoundException to match *ClientException")
+	}
+	var apiErr *apierrors.ApiException
+	if !errors.As(err, &apiErr) {
+		t.Error("expected *NotFoundException to match *ApiException")
+	}
+	var root apierrors.OpenAPIException
+	if !errors.As(err, &root) {
+		t.Errorf("expected *NotFoundException to match OpenAPIException, got %T", err)
+	}
+	if got := nfe.StatusCode(); got != 404 {
+		t.Errorf("StatusCode = %d, want 404", got)
+	}
 }
 
 func TestBaseApi_AnInternalServerErrorIsAServerError(t *testing.T) {
@@ -391,9 +405,12 @@ func TestBaseApi_ConcurrentOperationsEachSendTheTraceparentOfTheirOwnCallersSpan
 func TestBaseApi_AnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet(t *testing.T) {
 	registerW3CTracePropagator(t)
 	first := &capturingApiClient{responseBody: `{"name":"Test","photoUrls":[]}`}
-	ctx, _ := startCallerSpan(t, context.Background())
+	ctx, want := startCallerSpan(t, context.Background())
 	if _, err := newTraceTestApi(first).AddPet(ctx, *models.NewPet("Test", []string{}), nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := first.capturedHeaders["traceparent"]; got != want {
+		t.Errorf("traceparent header under the caller span = %q, want %q", got, want)
 	}
 
 	second := &capturingApiClient{responseBody: `{"name":"Test","photoUrls":[]}`}
@@ -402,6 +419,9 @@ func TestBaseApi_AnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPro
 	}
 	if got, ok := second.capturedHeaders["traceparent"]; ok {
 		t.Errorf("traceparent header = %q, want none", got)
+	}
+	if got, ok := second.capturedHeaders["tracestate"]; ok {
+		t.Errorf("tracestate header = %q, want none", got)
 	}
 }
 
@@ -687,11 +707,22 @@ func TestBaseApi_AllHeadersFromSelectorFlowThrough(t *testing.T) {
 	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
 	pet := models.NewPet("TestPet", []string{})
 	_, _ = api.AddPet(context.Background(), *pet, nil)
-	if _, ok := client.capturedHeaders["Accept"]; !ok {
-		t.Error("expected Accept header from selector to flow through")
+	accept, ok := client.capturedHeaders["Accept"]
+	if !ok {
+		t.Fatal("expected Accept header from selector to flow through")
 	}
-	if _, ok := client.capturedHeaders["Content-Type"]; !ok {
-		t.Error("expected Content-Type header from selector to flow through")
+	if accept != "application/json" {
+		t.Errorf("expected Accept 'application/json', got %q", accept)
+	}
+	contentType, ok := client.capturedHeaders["Content-Type"]
+	if !ok {
+		t.Fatal("expected Content-Type header from selector to flow through")
+	}
+	if contentType != "application/json" {
+		t.Errorf("expected Content-Type 'application/json', got %q", contentType)
+	}
+	if client.calls != 1 {
+		t.Errorf("expected one request sent, got %d", client.calls)
 	}
 }
 
@@ -1265,11 +1296,16 @@ func TestBaseApi_ATextPlainBodyIsSerializedAsText(t *testing.T) {
 	client := &bodyCapturingApiClient{}
 	config := petstore.NewConfigurationBuilder().BaseURL("http://localhost").Build()
 	api := petstore.NewPetApi(client, config, nil, petstore.Credentials{})
-	// Use AddPet which sends a body - the body will be JSON but tests the capturing mechanism
-	pet := models.NewPet("TestPet", []string{})
-	_, _ = api.AddPet(context.Background(), *pet, nil)
-	if client.capturedBody == nil {
-		t.Fatal("expected body to be captured")
+	// A plain-text body is a raw byte body: it goes out exactly as written, not re-encoded.
+	if err := api.SetPetAvatarJpeg(context.Background(), int64(1), petstore.BodyFromBytes([]byte("hello world"))); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	body, ok := client.capturedBody.([]byte)
+	if !ok {
+		t.Fatalf("expected the raw body bytes, got %T", client.capturedBody)
+	}
+	if string(body) != "hello world" {
+		t.Errorf("expected the body hello world, got %q", string(body))
 	}
 }
 
@@ -1792,6 +1828,9 @@ func TestBaseApi_ATextPlainBodyForAModelReturnIsRejectedNamingTheContentType(t *
 	if !errors.As(err, &serErr) {
 		t.Fatalf("expected *SerializationException for a plain-text body on a model return, got %T: %v", err, err)
 	}
+	if !strings.Contains(serErr.Message(), "text/plain") {
+		t.Errorf("expected the error to name text/plain, got %q", serErr.Message())
+	}
 	if got != nil {
 		t.Errorf("expected no model for a plain-text body, got %+v", got)
 	}
@@ -1996,6 +2035,8 @@ func TestBaseApi_AListOperationThatReceivesABareJSONNullBodyRaisesAnAPIError(t *
 	var apiErr *apierrors.ApiException
 	if !errors.As(err, &apiErr) {
 		t.Errorf("FindPetsByStatus: expected *ApiException, got %T", err)
+	} else if apiErr.StatusCode() != 200 {
+		t.Errorf("FindPetsByStatus: expected status 200, got %d", apiErr.StatusCode())
 	}
 }
 
@@ -2064,6 +2105,12 @@ func TestBaseApi_TheWithHttpInfoVariantReturnsAResultWithStatusDataHeadersAndRaw
 	}
 	if result.Data == nil || result.Data.Name != "WithInfoPet" {
 		t.Errorf("expected pet name WithInfoPet, got %+v", result.Data)
+	}
+	if want := `{"id":7,"name":"WithInfoPet","photoUrls":[]}`; result.RawBody != want {
+		t.Errorf("expected raw body %q, got %q", want, result.RawBody)
+	}
+	if got := result.Headers.Get("content-type"); got != "application/json" {
+		t.Errorf("expected content-type application/json, got %q", got)
 	}
 }
 
@@ -3244,16 +3291,67 @@ func TestBaseApi_AStatusOutsideTheRetryableSetIsSentOnceAndNotReplayed(t *testin
 
 func TestBaseApi_ARetryThatShouldRetryForcesForA_403GoesBeforeTheChallengeCallback(t *testing.T) {
 	t.Parallel()
-	srv := newScriptedServer(t, scriptedReply{status: 403}, scriptedReply{status: 200})
-	api := retryApi(t, srv, nil, nil)
-
-	_, err := api.AddPet(context.Background(), *models.NewPet("Test", []string{}), nil,
-		petstore.WithShouldRetry(func(petstore.RetryInfo, bool) bool { return true }))
-	if err != nil {
-		t.Fatalf("expected the forced retry of the 403 to succeed, got %v", err)
+	var mu sync.Mutex
+	var events, sent []string
+	record := func(event string) {
+		mu.Lock()
+		defer mu.Unlock()
+		events = append(events, event)
 	}
-	if got := srv.hits.Load(); got != 2 {
-		t.Errorf("expected two requests, got %d", got)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization := r.Header.Get("Authorization")
+		mu.Lock()
+		sent = append(sent, authorization)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if authorization == "Bearer new" {
+			_, _ = io.WriteString(w, `{}`)
+			return
+		}
+		w.Header().Set("WWW-Authenticate", moreScopeChallenge)
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(server.Close)
+
+	authenticator, err := auth.NewBearerAuthenticator(server.URL, "old")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	bearer, err := auth.NewBearerAuthenticator(server.URL, "new")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	authenticator.SetChallengeCallback(func(_ context.Context, _ auth.AuthenticationChallenge, _ petstore.CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
+		record("callback")
+		return bearer, nil
+	})
+	client := petstore.NewClientWithAuthenticator(authenticator, nil)
+	t.Cleanup(func() { _ = client.Close() })
+
+	result, err := client.Request(context.Background(), "GET", "/items/7", nil, nil, nil,
+		petstore.WithShouldRetry(func(retry petstore.RetryInfo, _ bool) bool {
+			record(fmt.Sprintf("retry %d %d", retry.Attempt, retry.StatusCode))
+			return retry.Attempt == 1
+		}))
+	if err != nil || result.StatusCode != 200 {
+		t.Fatalf("expected a 200, got %v (%v)", result, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(events) == 0 || events[0] != "retry 1 403" {
+		t.Errorf("expected the forced retry of the 403 decided first, got %q", events)
+	}
+	callback := -1
+	for i, event := range events {
+		if event == "callback" {
+			callback = i
+		}
+	}
+	if callback <= 0 {
+		t.Errorf("expected the challenge callback after the retry decision, got %q", events)
+	}
+	if len(sent) != 3 || sent[0] != "Bearer old" || sent[1] != "Bearer old" || sent[2] != "Bearer new" {
+		t.Errorf("expected the refused token, the forced retry with it, then the new one, got %q", sent)
 	}
 }
 
@@ -3492,7 +3590,7 @@ func TestBaseApi_TheCallInfoCarriesTheClockTheClientWasBuiltWith(t *testing.T) {
 
 func TestBaseApi_TheRetriesNeverExtendTheEndToEndTimeout(t *testing.T) {
 	t.Parallel()
-	srv := newScriptedServer(t, scriptedReply{status: 503})
+	srv := newScriptedServer(t, scriptedReply{status: 503, retryAfter: "30"}, scriptedReply{status: 200})
 	timeout := 1200
 	api := retryApi(t, srv, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(10).Timeout(&timeout) }, nil)
 
@@ -3504,11 +3602,11 @@ func TestBaseApi_TheRetriesNeverExtendTheEndToEndTimeout(t *testing.T) {
 	if !errors.As(err, &serverErr) {
 		t.Fatalf("expected the last 503 to be returned, got %T: %v", err, err)
 	}
-	if elapsed > 1400*time.Millisecond {
-		t.Errorf("expected the retries to stay inside the 1.2 s timeout, took %v", elapsed)
+	if got := srv.hits.Load(); got != 1 {
+		t.Errorf("expected one request, as the 30 s wait does not fit the 1.2 s budget, got %d", got)
 	}
-	if got := srv.hits.Load(); got > 3 {
-		t.Errorf("expected the retries to stop when the budget ran out, got %d requests", got)
+	if elapsed > 1200*time.Millisecond {
+		t.Errorf("expected the retries to stay inside the 1.2 s timeout, took %v", elapsed)
 	}
 }
 
@@ -3721,6 +3819,9 @@ func TestBaseApi_CancellingACallStopsTheTokenRequestItStarted(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("expected the call to fail")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("expected the context deadline as the cause, got %v", err)
 	}
 	if elapsed := time.Since(started); elapsed > 5*time.Second {
 		t.Errorf("expected the cancelled call to return promptly, took %v", elapsed)
@@ -4137,15 +4238,26 @@ func TestBaseApi_AnOptionalFormFieldThatIsNullIsLeftOutOfTheFormBody(t *testing.
 // when MaxRetries is 1.
 func TestBaseApi_RetriesExactlyTheRetryableStatuses(t *testing.T) {
 	t.Parallel()
-	for _, status := range []int{408, 429, 500, 502, 503, 504, 599} {
-		srv := newScriptedServer(t, scriptedReply{status: status, retryAfter: "0"})
+	for _, status := range []int{408, 409, 429, 500, 502, 503, 504, 599} {
+		srv := newScriptedServer(t, scriptedReply{status: status, retryAfter: "0"}, scriptedReply{status: 200})
+		api := retryApi(t, srv, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(1) }, nil)
+
+		if err := addPetCall(api); err != nil {
+			t.Errorf("status %d: expected the retry to succeed, got %v", status, err)
+		}
+		if got := srv.hits.Load(); got != 2 {
+			t.Errorf("status %d: expected 2 requests, got %d", status, got)
+		}
+	}
+	for _, status := range []int{400, 403, 404, 422, 501} {
+		srv := newScriptedServer(t, scriptedReply{status: status})
 		api := retryApi(t, srv, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(1) }, nil)
 
 		if err := addPetCall(api); err == nil {
 			t.Errorf("status %d: expected an error", status)
 		}
-		if got := srv.hits.Load(); got != 2 {
-			t.Errorf("status %d: expected 2 requests, got %d", status, got)
+		if got := srv.hits.Load(); got != 1 {
+			t.Errorf("status %d: expected 1 request (not retried), got %d", status, got)
 		}
 	}
 }
@@ -4166,6 +4278,9 @@ func TestBaseApi_AMultipartBodyWithASingleUseFilePartIsNotReplayed(t *testing.T)
 	if got := srv.apiHits.Load(); got != 1 {
 		t.Errorf("expected the multipart request sent once, got %d", got)
 	}
+	if got := srv.tokenHits.Load(); got != 1 {
+		t.Errorf("expected only the initial token request, the cached token kept without a renewal, got %d", got)
+	}
 }
 
 // A 401 replays a multipart body whose file parts are all replayable, with a fresh token.
@@ -4180,6 +4295,15 @@ func TestBaseApi_AMultipartBodyOfReplayablePartsIsReplayedAfterA_401Response(t *
 	}
 	if got := srv.apiHits.Load(); got != 2 {
 		t.Errorf("expected the multipart request sent twice, got %d", got)
+	}
+	if got := srv.tokenHits.Load(); got != 2 {
+		t.Errorf("expected the cached token renewed once after the 401, got %d token requests", got)
+	}
+	srv.mu.Lock()
+	sentAuth := append([]string(nil), srv.auth...)
+	srv.mu.Unlock()
+	if want := []string{"Bearer tok1", "Bearer tok2"}; !reflect.DeepEqual(sentAuth, want) {
+		t.Errorf("expected the replayed multipart request to carry the renewed token, sent Authorization %v, want %v", sentAuth, want)
 	}
 }
 
@@ -4851,6 +4975,9 @@ func TestBaseApi_FinishGetsTheStatusHeadersAndTheSameTypedAPIErrorTheCallerRecei
 	if outcome.StatusCode != 404 {
 		t.Errorf("expected the status and the headers, got %+v", outcome)
 	}
+	if got := outcome.Headers.Get("Content-Type"); got != "application/json" {
+		t.Errorf("expected the content-type header application/json, got %q", got)
+	}
 }
 
 func TestBaseApi_TheFinishHookGetsStatus0NoHeadersAndTheNetworkErrorWhenNoResponseArrived(t *testing.T) {
@@ -4943,6 +5070,9 @@ func TestBaseApi_FinishGetsTheSerializationErrorWithTheStatusThatArrivedWhenDeco
 	if outcome.Error != err || outcome.StatusCode != 200 {
 		t.Errorf("expected the caller's error with status 200, got %+v", outcome)
 	}
+	if got := outcome.Headers.Get("Content-Type"); got != "application/json" {
+		t.Errorf("expected the content-type header application/json, got %q", got)
+	}
 }
 
 func TestBaseApi_FinishIsCalledWhenTheRequestBodyCannotBeEncodedAndNothingIsSent(t *testing.T) {
@@ -5015,6 +5145,9 @@ func TestBaseApi_AnErrorThrownByFinishIsSwallowedAndTheCallerStillGetsItsOwnResu
 	var notFound *apierrors.NotFoundException
 	if !errors.As(err, &notFound) {
 		t.Errorf("expected the call's own *NotFoundException, got %T: %v", err, err)
+	}
+	if starts, finishes := hook.counts(); starts != 2 || finishes != 2 {
+		t.Errorf("expected two starts and two finishes, got %d and %d", starts, finishes)
 	}
 }
 
@@ -5379,6 +5512,21 @@ func TestBaseApi_HeadersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForThatR
 	}
 	if got := headered.ResponseHeaders().Get("content-type"); got != "application/json" {
 		t.Errorf("expected the received content-type on the error, got %q", got)
+	}
+
+	badServer := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"bad"}`))
+	}))
+	badApi := retryApi(t, &scriptedServer{URL: badServer.URL}, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(0) }, nil)
+	badErr := addPetCall(badApi)
+	var bre *apierrors.BadRequestException
+	if !errors.As(badErr, &bre) {
+		t.Fatalf("expected a *BadRequestException for a 400, got %T: %v", badErr, badErr)
+	}
+	if got := bre.ResponseHeaders().Get("content-type"); got != "application/json" {
+		t.Errorf("expected the received content-type on the 400 error, got %q", got)
 	}
 }
 
@@ -5954,8 +6102,15 @@ func TestBaseApi_ACallReturningTheFullResponseKeepsTheStatusCodeAndDecodesTheBod
 	if result.Data == nil {
 		t.Fatal("expected the union body to be decoded")
 	}
-	if _, ok := result.Data.ActualInstance().(models.Medication); !ok {
-		t.Errorf("expected the Medication variant, got %T", result.Data.ActualInstance())
+	medication, ok := result.Data.ActualInstance().(models.Medication)
+	if !ok {
+		t.Fatalf("expected the Medication variant, got %T", result.Data.ActualInstance())
+	}
+	if medication.DrugName != "Amoxicillin" {
+		t.Errorf("expected drugName 'Amoxicillin', got %q", medication.DrugName)
+	}
+	if medication.Dosage == nil || *medication.Dosage != "250mg" {
+		t.Errorf("expected dosage '250mg', got %v", medication.Dosage)
 	}
 }
 
@@ -5968,9 +6123,14 @@ func TestBaseApi_ARedirectToANonHTTPSchemeSurfacesAsAnAPIErrorCarryingTheRedirec
 	t.Cleanup(origin.Close)
 	api := retryApi(t, &scriptedServer{URL: origin.URL}, func(b *petstore.TransportOptionsBuilder) { b.FollowRedirects(true) }, nil)
 
+	err := addPetCall(api)
 	var apiErr *apierrors.ApiException
-	if err := addPetCall(api); !errors.As(err, &apiErr) {
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("expected *ApiException for the non-HTTP redirect, got %T: %v", err, err)
+	}
+	var netErr *apierrors.NetworkException
+	if errors.As(err, &netErr) {
+		t.Errorf("a redirect to a non-HTTP scheme is not a network error, got %v", err)
 	}
 	if apiErr.StatusCode() != http.StatusFound {
 		t.Errorf("expected StatusCode 302, got %d", apiErr.StatusCode())
@@ -6216,10 +6376,13 @@ func TestBaseApi_ConstraintValidationIsOffByDefaultSoABodyBreakingAKeywordIsSent
 	if err := api.SubmitAllowance(context.Background(), allowance); err != nil {
 		t.Fatalf("expected the invalid body to be sent, got %v", err)
 	}
+	if config.ValidateConstraints() {
+		t.Error("expected constraint validation to be off by default")
+	}
 	if client.calls != 1 {
 		t.Errorf("expected one call to the transport, got %d", client.calls)
 	}
-	if body, _ := client.capturedBody.([]byte); !strings.Contains(string(body), `"label":"a"`) {
+	if body, _ := client.capturedBody.([]byte); !strings.Contains(string(body), `"label":"a"`) || !strings.Contains(string(body), `"count":0`) {
 		t.Errorf("expected the body to be sent unchanged, got %q", string(body))
 	}
 }
@@ -6325,8 +6488,8 @@ func TestBaseApi_AViolationInsideAHeldModelNamesItsPath(t *testing.T) {
 		message   string
 	}{
 		{"held model", base.WithTier(models.NewAllowanceTier().WithLevel(-1)), "Invalid request body: tier.level must be greater than or equal to 0"},
-		{"first item of a list", base.WithParts([]models.AllowanceTier{models.NewAllowanceTier().WithLevel(-1)}), "Invalid request body: parts[0].level must be greater than or equal to 0"},
 		{"list of models", base.WithParts([]models.AllowanceTier{models.NewAllowanceTier().WithLevel(0), models.NewAllowanceTier().WithLevel(-1)}), "Invalid request body: parts[1].level must be greater than or equal to 0"},
+		{"named model", base.WithTier(models.NewAllowanceTier().WithName("abcd")), "Invalid request body: tier.name must be at most 3 characters long"},
 		{"set of models", base.WithBadges(models.Set[models.AllowanceBadge]{models.NewAllowanceBadge().WithCode("bad")}), "Invalid request body: badges[0].code must match the pattern ^[A-Z]+$"},
 	}
 	for _, row := range rows {

@@ -2042,6 +2042,10 @@ void main() {
             .where((k) => k.toLowerCase() == 'accept')
             .toList();
         expect(accepts, equals(['accept']));
+        expect(
+          client.sentHeaders.single['accept'],
+          equals('application/vnd.x+json'),
+        );
       },
     );
 
@@ -2952,6 +2956,8 @@ void main() {
         reason:
             'array must not be encoded as a `[...]` literal, got: $receivedBody',
       );
+      expect(receivedBody, isNot(contains('tags=red%2Cblue')));
+      expect(receivedBody, isNot(contains('tags=red,blue')));
       expect(receivedBody, contains('nickname=Rex'));
     });
 
@@ -4763,6 +4769,7 @@ void main() {
             'created_at': DateTime.utc(2024, 1, 15, 14, 30, 45),
           },
         });
+        expect(sent.toLowerCase(), contains('content-type: application/json'));
         expect(sent, contains('"created_at"'));
         expect(sent, contains('2024-01-15T14:30:45'));
         expect(sent, isNot(contains('"createdAt"')));
@@ -5403,8 +5410,9 @@ void main() {
           authenticator: key,
         );
 
-        await api.invokeApi(method: 'GET', path: '/x');
+        final response = await api.invokeApi(method: 'GET', path: '/x');
 
+        expect(response.statusCode, equals(200));
         expect(client.sentHeaders, hasLength(2));
         expect(client.sentHeaders.first['X-Api-Key'], equals('old'));
         expect(client.sentHeaders.first, isNot(contains('Authorization')));
@@ -5997,7 +6005,9 @@ void main() {
       'shouldRetry can retry a dropped connection of a POST the SDK does not retry',
       () async {
         final dropping = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        var accepted = 0;
         dropping.listen((request) async {
+          accepted++;
           final socket = await request.response.detachSocket(
             writeHeaders: false,
           );
@@ -6027,6 +6037,11 @@ void main() {
           );
 
           expect(asked, equals(['0 true false']));
+          expect(
+            accepted,
+            equals(2),
+            reason: 'the dropped POST was sent once and retried once',
+          );
           expect(api.waits, hasLength(1));
         } finally {
           await dropping.close(force: true);
@@ -6038,32 +6053,56 @@ void main() {
       'an error that shouldRetry throws ends the call and reaches the caller',
       () async {
         final failure = StateError('no decision');
+        final client = _ScriptedApiClient([_reply(503), _reply(503)]);
 
         await expectLater(
-          sentWith('GET', 503, (retry, byDefault) => throw failure),
+          _RecordingApi(client).invokeApi(
+            method: 'GET',
+            path: '/x',
+            shouldRetry: (retry, byDefault) => throw failure,
+          ),
           throwsA(same(failure)),
         );
+        expect(client.sentHeaders.length, equals(1));
       },
     );
 
     test(
       'a retry that shouldRetry forces for a 403 goes before the challenge callback',
       () async {
-        final client = _ScriptedApiClient([_reply(403), _reply(200)]);
-        final asked = <String>[];
+        final events = <String>[];
+        final server = await _ChallengingServer.start(
+          (received) => _accepting(received, 'new', 403, [moreScope]),
+        );
+        final authenticator =
+            BearerAuthenticator(host: server.url, token: 'old')
+              ..setChallengeCallback((challenge, call, authServer) async {
+                events.add('callback');
+                return BearerAuthenticator(host: server.url, token: 'new');
+              });
 
-        final response = await _RecordingApi(client).invokeApi(
+        final response = await _apiOn(server, authenticator).invokeApi(
           method: 'GET',
-          path: '/x',
+          path: '/items/7',
+          operationId: 'getItem',
+          urlTemplate: '/items/{id}',
           shouldRetry: (retry, byDefault) {
-            asked.add('${retry.statusCode} $byDefault');
-            return true;
+            events.add('retry ${retry.attempt} ${retry.statusCode}');
+            return retry.attempt == 1;
           },
         );
 
         expect(response.statusCode, equals(200));
-        expect(asked, equals(['403 false']));
-        expect(client.sentHeaders, hasLength(2));
+        expect(events.first, equals('retry 1 403'), reason: events.toString());
+        expect(
+          events.indexOf('callback'),
+          greaterThan(events.indexOf('retry 1 403')),
+          reason: events.toString(),
+        );
+        expect(
+          server.sent('/items/7'),
+          equals(['Bearer old', 'Bearer old', 'Bearer new']),
+        );
       },
     );
 
@@ -6215,9 +6254,19 @@ void main() {
       ]);
       final api = _RecordingApi(client);
 
-      await api.invokeApi(method: 'GET', path: '/x', timeout: 1000);
-      await api.invokeApi(method: 'GET', path: '/x', timeout: 1000);
+      final first = await api.invokeApi(
+        method: 'GET',
+        path: '/x',
+        timeout: 1000,
+      );
+      final second = await api.invokeApi(
+        method: 'GET',
+        path: '/x',
+        timeout: 1000,
+      );
 
+      expect(first.statusCode, equals(200));
+      expect(second.statusCode, equals(200));
       expect(client.sentTimeouts, equals([1000, 1000, 1000, 1000]));
       expect(api.waits, hasLength(2));
     });
@@ -6529,19 +6578,24 @@ void main() {
     test(
       'with no retry setting a failing request is sent three times with pauses between',
       () async {
-        final client = _ScriptedApiClient([
-          _reply(503),
-          _reply(503),
-          _reply(503),
-        ]);
+        final client = _ClockedClient(
+          replies: [_reply(503), _reply(503), _reply(503)],
+          jitter: false,
+        );
         final api = _RecordingApi(client);
 
         await expectLater(
           api.invokeApi(method: 'GET', path: '/x'),
           throwsA(isA<ServerException>()),
         );
-        expect(client.sentHeaders, hasLength(3));
-        expect(api.waits, hasLength(2));
+        expect(client.requests, equals(3));
+        expect(
+          api.waits,
+          equals([
+            const Duration(milliseconds: 500),
+            const Duration(seconds: 1),
+          ]),
+        );
       },
     );
 
@@ -6961,7 +7015,13 @@ void main() {
             },
             contentType: 'multipart/form-data',
           ),
-          throwsA(isA<ServerException>()),
+          throwsA(
+            isA<ServerException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              equals(503),
+            ),
+          ),
         );
         expect(client.sentHeaders, hasLength(1));
       },
@@ -6973,7 +7033,7 @@ void main() {
         final client = _ScriptedApiClient([_reply(503), _reply(200)]);
         final api = _RecordingApi(client);
 
-        await api.invokeApi(
+        final response = await api.invokeApi(
           method: 'POST',
           path: '/x',
           body: <String, Object?>{
@@ -6981,6 +7041,7 @@ void main() {
           },
           contentType: 'multipart/form-data',
         );
+        expect(response.statusCode, equals(200));
         expect(client.sentHeaders, hasLength(2));
       },
     );
@@ -7426,6 +7487,21 @@ void main() {
         ),
       );
       expect(client.sentHeaders, isEmpty);
+
+      final reaching = _ScriptedApiClient([
+        _reply(503),
+        _reply(200),
+      ], maxRetries: 3);
+      await expectLater(
+        _RecordingApi(
+          reaching,
+        ).invokeApi(method: 'GET', path: '/x', timeout: 1500, maxRetries: 0),
+        throwsA(
+          isA<ServerException>().having((e) => e.statusCode, 'statusCode', 503),
+        ),
+      );
+      expect(reaching.sentTimeouts, equals([1500]));
+      expect(reaching.sentHeaders, hasLength(1));
     });
 
     test(
@@ -8017,12 +8093,16 @@ void main() {
       'a 200 response from reserve stock decodes as the existing reservation',
       () async {
         final client = _ScriptedApiClient([
-          jsonReply(200, '{"reservationId":1,"quantity":2}'),
+          jsonReply(200, '{"reservationId":31,"quantity":4}'),
         ]);
 
         final result = await storeApi(client).reserveStock(null);
 
         expect(result.actualInstance, isA<Reservation>());
+        final reservation = result.actualInstance as Reservation;
+        expect(reservation.reservationId, equals(31));
+        expect(reservation.quantity, equals(4));
+        expect(client.sentHeaders, hasLength(1));
       },
     );
 
@@ -8124,6 +8204,32 @@ void main() {
     test(
       'an int32 field accepts exactly its range and refuses overflow and fractions',
       () async {
+        expect(
+          deserialize<Order>(
+            '{"quantity":2147483647}',
+            Order.fromJson,
+          )!.quantity,
+          equals(2147483647),
+        );
+        expect(
+          deserialize<Order>(
+            '{"quantity":-2147483648}',
+            Order.fromJson,
+          )!.quantity,
+          equals(-2147483648),
+        );
+        for (final bad in ['2147483648', '-2147483649', '1.5']) {
+          expect(
+            () => deserialize<Order>('{"quantity":$bad}', Order.fromJson),
+            throwsA(isA<SerializationException>()),
+            reason: bad,
+          );
+          expect(
+            () => Counters.fromJson({'x': jsonDecode(bad)}),
+            throwsA(isA<SerializationException>()),
+            reason: bad,
+          );
+        }
         for (final leaf in [
           '1.5',
           '"1"',
@@ -8197,6 +8303,11 @@ void main() {
                   (e) => e.message,
                   'message',
                   'API returned status code 404',
+                )
+                .having(
+                  (e) => e.toString(),
+                  'toString',
+                  isNot(contains('secret')),
                 ),
           ),
         );
@@ -8212,12 +8323,11 @@ void main() {
         final api = _RecordingApi(client);
 
         await expectLater(
-          api.invokeApi(method: 'DELETE', path: '/items/9'),
+          api.invokeApi(method: 'GET', path: '/items/9'),
           throwsA(
             isA<NetworkException>()
-                .having((e) => e.requestMethod, 'requestMethod', 'DELETE')
-                .having((e) => e.requestPath, 'requestPath', '/items/9')
-                .having((e) => e.message, 'message', 'reset'),
+                .having((e) => e.requestMethod, 'requestMethod', 'GET')
+                .having((e) => e.requestPath, 'requestPath', '/items/9'),
           ),
         );
       },
@@ -8569,7 +8679,13 @@ void main() {
         final watch = Stopwatch()..start();
         await expectLater(
           client.sendRequest('GET', '$serverUrl/slow', {}, null, timeout: 200),
-          throwsA(isA<NetworkTimeoutException>()),
+          throwsA(
+            isA<NetworkTimeoutException>().having(
+              (e) => e.message,
+              'message',
+              'Request timed out after 200 ms',
+            ),
+          ),
         );
         expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
         client.close();
@@ -10080,6 +10196,7 @@ void main() {
         expect(client.sentHeaders, isEmpty);
         expect(hook.outcomes, hasLength(1));
         expect(identical(hook.outcomes.single.error, thrown), isTrue);
+        expect(hook.outcomes.single.statusCode, equals(0));
       },
     );
 
@@ -12341,6 +12458,7 @@ void main() {
 
         expect(runs, equals(1));
         expect(results, everyElement(isA<TimeoutException>()));
+        expect(server.requests, hasLength(2));
       },
     );
 

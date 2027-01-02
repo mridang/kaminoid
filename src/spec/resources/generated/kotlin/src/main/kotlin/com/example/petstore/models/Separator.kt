@@ -13,34 +13,32 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /** String enum whose values sanitise to an empty or colliding identifier */
 @Serializable
-enum class Separator(
-    val value: String,
-) {
-    @SerialName(" ")
-    SPACE_1(" "),
+enum class Separator(val value: String) {
+  @SerialName(" ")
+  SPACE_1(" "),
+  @SerialName("@@")
+  VALUE_0040_0040("@@"),
+  @SerialName("a-b")
+  A_B("a-b"),
+  @SerialName("a_b")
+  A_B_2("a_b");
 
-    @SerialName("@@")
-    VALUE_0040_0040("@@"),
+  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+  override fun toString(): String = value.toString()
 
-    @SerialName("a-b")
-    A_B("a-b"),
-
-    @SerialName("a_b")
-    A_B_2("a_b"),
-    ;
-
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-        fun fromValue(value: String): Separator =
-            entries.firstOrNull { it.value == value }
-                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Separator")
-    }
+  companion object {
+    fun fromValue(value: String): Separator =
+      entries.firstOrNull { it.value == value }
+        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Separator")
+  }
 }

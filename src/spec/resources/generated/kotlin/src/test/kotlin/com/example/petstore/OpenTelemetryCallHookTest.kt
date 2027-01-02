@@ -237,9 +237,10 @@ class OpenTelemetryCallHookTest {
             parent.end()
             val clientSpan = telemetry.spans().single { it.name == "getItem" }
             assertEquals(parent.spanContext.spanId, clientSpan.parentSpanId)
+            assertEquals(parent.spanContext.traceId, clientSpan.traceId)
             val sent = client.capturedHeaders.filterKeys { it.equals("traceparent", ignoreCase = true) }
             assertEquals(1, sent.size)
-            assertTrue(sent.values.single().contains(clientSpan.spanId), sent.toString())
+            assertEquals("00-${clientSpan.traceId}-${clientSpan.spanId}-", sent.values.single().dropLast(2), sent.toString())
         } finally {
             GlobalOpenTelemetry.resetForTest()
         }
@@ -362,12 +363,11 @@ class OpenTelemetryCallHookTest {
                 }
             }
         runCall(slow, OpenTelemetryCallHook.create(telemetry.sdk))
-        val point =
-            telemetry
-                .metric("http.client.request.duration")
-                .histogramData.points
-                .single()
+        val metric = telemetry.metric("http.client.request.duration")
+        assertEquals("s", metric.unit)
+        val point = metric.histogramData.points.single()
         assertEquals(1L, point.count)
+        assertEquals(0.25, point.sum)
         assertEquals(
             telemetry
                 .spans()

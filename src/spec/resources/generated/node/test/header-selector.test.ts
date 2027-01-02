@@ -23,6 +23,10 @@ describe("HeaderSelector", () => {
     expect(
       headerSelector.isJsonMime("APPLICATION/vnd.api+JSON; version=1"),
     ).toBe(true);
+    expect(headerSelector.isJsonMime("TEXT/PLAIN ; charset=utf-8")).toBe(false);
+    expect(
+      headerSelector.isJsonMime("Application/Octet-Stream; charset=utf-8"),
+    ).toBe(false);
   });
 
   describe("isJsonMime", () => {

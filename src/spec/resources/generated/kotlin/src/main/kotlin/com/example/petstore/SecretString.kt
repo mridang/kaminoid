@@ -18,9 +18,8 @@ import java.security.MessageDigest
  * into text, a hash or structure prints the placeholder, so a secret that reaches a log, an error
  * message, a debugger or a serialiser does not reveal its value.
  */
-class SecretString(
-    private val value: String,
-) {
+class SecretString(private val value: String) {
+
     /** Returns the raw value. This is the only call that reveals it. */
     fun expose(): String = value
 

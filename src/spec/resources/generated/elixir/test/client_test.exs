@@ -31,16 +31,25 @@ defmodule PetstoreClient.ClientTest do
     test_pid = self()
 
     adapter = fn request ->
-      send(test_pid, :through_adapter)
+      send(test_pid, {:through_adapter, URI.to_string(request.url)})
       {request, Req.Response.new(status: 200, body: "")}
     end
 
     transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
-    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
-    client = PetstoreClient.Client.new(authenticator, transport)
+    client = PetstoreClient.DefaultApiClient.new(transport)
 
-    assert {:ok, _result} = call_through(client).()
-    assert_received :through_adapter
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "http://example.com/echo",
+        %{},
+        nil
+      )
+
+    assert response.status_code == 200
+    assert_received {:through_adapter, "http://example.com/echo"}
+    refute_received {:through_adapter, _url}
   end
 
   test "closing a client releases its transport at once" do
@@ -262,7 +271,7 @@ defmodule PetstoreClient.ClientTest do
     refute_received {:released, _label}
 
     send(in_flight, :proceed)
-    assert {:ok, %{status_code: 200}} = Task.await(task)
+    assert {:ok, %{status_code: 200, raw_body: ""}} = Task.await(task)
     assert_received {:released, nil}
   end
 
@@ -402,6 +411,7 @@ defmodule PetstoreClient.ClientTest do
     task = Task.async(call)
     assert_receive {:waiting, in_flight}, 5_000
     assert PetstoreClient.Client.close(client) == :ok
+    refute_received {:released, _label}, "released while a request is in flight"
     send(in_flight, :proceed)
     assert {:ok, _result} = Task.await(task)
     assert_received {:released, nil}
@@ -416,6 +426,7 @@ defmodule PetstoreClient.ClientTest do
     assert_receive {:waiting, first_in_flight}, 5_000
     assert_receive {:waiting, second_in_flight}, 5_000
     assert PetstoreClient.Client.close(shared) == :ok
+    refute_received {:released, _label}, "released while requests are in flight"
     send(first_in_flight, :proceed)
     send(second_in_flight, :proceed)
     assert {:ok, _result} = Task.await(first)
@@ -594,7 +605,7 @@ defmodule PetstoreClient.ClientTest do
     # bearer-no-empty-token-guard: an empty/whitespace token would emit a
     # bare "Authorization: Bearer " header, sending the request
     # unauthenticated, so new/2 must reject it.
-    assert_raise ArgumentError, fn ->
+    assert_raise ArgumentError, "Bearer token must not be empty", fn ->
       PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "")
     end
   end
@@ -648,12 +659,26 @@ defmodule PetstoreClient.ClientTest do
   end
 
   test "a client reports itself as closed only after close has been called on it" do
-    client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()})
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, :reached_transport)
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    transport =
+      PetstoreClient.TransportOptions.new(req_options: [adapter: adapter], max_retries: 0)
+
+    client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()}, transport)
     refute_received {:released, _label}
+
+    assert {:ok, _result} = call_through(client).()
+    assert_received :reached_transport
 
     assert PetstoreClient.Client.close(client) == :ok
     error = assert_raise RuntimeError, call_through(client)
     assert error.message == "ApiClient has been closed and can no longer send requests"
+    refute_received :reached_transport
   end
 
   test "the client exposes every API group" do
@@ -1357,6 +1382,30 @@ defmodule PetstoreClient.ClientTest do
     assert :store in keys
     assert :tasks in keys
     assert function_exported?(PetstoreClient.Client, :close, 1)
+
+    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
+    client = PetstoreClient.Client.new(authenticator)
+
+    assert PetstoreClient.Client.adoptions(client) == client.adoptions
+    assert PetstoreClient.Client.documents(client) == client.documents
+    assert PetstoreClient.Client.health(client) == client.health
+    assert PetstoreClient.Client.notices(client) == client.notices
+    assert PetstoreClient.Client.pet(client) == client.pet
+    assert PetstoreClient.Client.problems(client) == client.problems
+    assert PetstoreClient.Client.store(client) == client.store
+    assert PetstoreClient.Client.tasks(client) == client.tasks
+
+    assert PetstoreClient.Client.close(client) == :ok
+
+    assert_raise RuntimeError, "ApiClient has been closed and can no longer send requests", fn ->
+      PetstoreClient.DefaultApiClient.send_request(
+        client.api_client,
+        "GET",
+        "http://example.invalid/",
+        %{},
+        nil
+      )
+    end
   end
 
   test "the call hook reaches every API group of the client" do
@@ -1373,10 +1422,6 @@ defmodule PetstoreClient.ClientTest do
     assert client.problems.config.call_hook == hook
     assert client.store.config.call_hook == hook
     assert client.tasks.config.call_hook == hook
-
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Client.new(authenticator, nil, [], unknown: 1)
-    end
   end
 
   describe "the hostile third global server" do

@@ -42,10 +42,7 @@ namespace {
     test('a cookie parameter carrying a json model is fully percent encoded colons and dots included', function (): void {
         $rendered = ValueSerializer::encodeContentCookie('{"a":1.5}');
 
-        expect($rendered)->toContain('%7B');
-        expect($rendered)->toContain('%3A');
-        expect($rendered)->toContain('%2E');
-        expect($rendered)->not->toContain(':');
+        expect($rendered)->toBe('%7B%22a%22%3A1%2E5%7D');
     });
 
     test('a content cookie keeps only unreserved characters literal and encodes the dot too', function (): void {
@@ -453,9 +450,16 @@ namespace {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     test('a querystring parameter repeats a key per item applies the encodings and refuses a nested object', function (): void {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        $fields = ['term' => 'a b', 'tags' => ['x', 'y'], 'states' => ['on', 'off'], 'extra' => [1, 2], 'unset' => null, 'none' => []];
-        expect(ValueSerializer::serializeQueryString('q', $fields, ['states' => '|', 'extra' => 'json']))
-        ->toBe(['extra' => '[1,2]', 'states' => 'on|off', 'tags' => ['x', 'y'], 'term' => 'a b']);
+        $fields = ['term' => 'a b', 'tags' => ['x', 'y'], 'states' => ['on', 'off'], 'path' => 'a/b', 'extra' => [1, 2], 'unset' => null, 'none' => []];
+        $result = ValueSerializer::serializeQueryString('q', $fields, ['states' => '|', 'extra' => 'json']);
+        expect(array_keys($result))->toBe(['extra', 'path', 'states', 'tags', 'term']);
+        expect($result)->toBe([
+        'extra' => '[1,2]',
+        'path' => ValueSerializer::encodeQueryAllowingReserved('a/b'),
+        'states' => 'on|off',
+        'tags' => ['x', 'y'],
+        'term' => 'a b',
+        ]);
         expect(fn (): array => ValueSerializer::serializeQueryString('q', ['inner' => ['deeper' => 1]], []))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
     });
@@ -509,6 +513,19 @@ namespace {
 
     test('a request url holding non ascii text is percent encoded on the wire', function (): void {
         expect(ValueSerializer::serialize('café', 'path', 'string'))->toBe('caf%C3%A9');
+
+        $seen = '';
+        $mock = new \Symfony\Component\HttpClient\MockHttpClient(
+            function (string $method, string $url) use (&$seen): \Symfony\Component\HttpClient\Response\MockResponse {
+                $seen = $url;
+                return new \Symfony\Component\HttpClient\Response\MockResponse('ok', ['http_code' => 200]);
+            }
+        );
+        $client = new \PetstoreClient\Test\StubbedDefaultApiClient($mock);
+        $response = $client->sendRequest('GET', 'http://example.com/café', [], null);
+
+        expect($response->statusCode)->toBe(200);
+        expect($seen)->toBe('http://example.com/caf%C3%A9');
     });
 
     test('a pipe delimited array of enum values joins the wire values with pipes', function (): void {
@@ -558,6 +575,13 @@ namespace {
         expect(ValueSerializer::serializeStyled('id', 'a,b', 'path', 'string', null, 'simple', false))->toBe('a,b');
         expect(ValueSerializer::serializeStyled('id', 'a:b', 'path', 'string', null, 'simple', false))->toBe('a:b');
         expect(ValueSerializer::serializeStyled('id', 'a@b', 'path', 'string', null, 'simple', false))->toBe('a@b');
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(ValueSerializer::serializeStyled('id', 'a-b.c_d~e!$&\'()*,;=:@', 'path', 'string', null, 'simple', false))
+        ->toBe('a-b.c_d~e!$&\'()*,;=:@');
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(ValueSerializer::serializeStyled('id', 'a/b?c', 'path', 'string', null, 'simple', false))->toBe('a%2Fb%3Fc');
+        expect(ValueSerializer::serializeStyled('id', 'a/b?c#d[e]f g%', 'path', 'string', null, 'simple', false))
+        ->toBe('a%2Fb%3Fc%23d%5Be%5Df%20g%25');
     });
 
     test('a matrix style path value is written with its prefix and percent-encoded', function (): void {
@@ -708,6 +732,8 @@ namespace {
     });
 
     test('a value is marked allow-reserved only when the parameter allows reserved characters', function (): void {
+        expect(ValueSerializer::encodeQueryAllowingReserved('plain'))->toBe('plain');
+        expect(ValueSerializer::encodeQueryAllowingReserved('v1/beta'))->toBe('v1/beta');
         expect(ValueSerializer::encodeQueryAllowingReserved(''))->toBe('');
     });
 
@@ -992,6 +1018,17 @@ namespace {
                 expect(fn (): mixed => ValueSerializer::serializeStyled('filter', $value, 'query', 'array', 'multi', null, false))
                 ->toThrow($refused);
                 expect(fn (): mixed => ValueSerializer::cookiePairs('filter', $value, true))->toThrow($refused);
+                /* The unstyled form takes no parameter name and calls the parameter 'value'. */
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                foreach ([['query', null], ['query', 'multi'], ['query', 'csv'], ['query', 'pipes'], ['path', null], ['header', null]] as [$location, $format]) {
+                    expect(fn (): mixed => ValueSerializer::serialize($value, $location, 'array', $format))
+                    ->toThrow(function (\Exception $e) use ($index): void {
+                        expect($e::class)->toBe(\PetstoreClient\Errors\SerializationException::class);
+                        expect($e->getMessage())
+                            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                            ->toBe("Parameter 'value' has a nested value under '$index', which cannot be written in this style");
+                    });
+                }
             }
         }
 

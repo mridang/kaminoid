@@ -61,8 +61,11 @@ func TestOAuth2ImplicitAuthenticator_BuildsAuthorizationUrlWithScopes(t *testing
 
 	url := auth.BuildAuthorizationURL("")
 
-	if !strings.Contains(url, "scope=read") {
-		t.Errorf("expected URL to contain scope with read, got %q", url)
+	if !strings.Contains(url, "scope=read%20write") {
+		t.Errorf("expected URL to contain the encoded scope read%%20write, got %q", url)
+	}
+	if strings.Contains(url, "+") {
+		t.Errorf("expected no '+' for the scope separator, got %q", url)
 	}
 }
 
@@ -225,6 +228,14 @@ func TestOAuth2ImplicitAuthenticator_AnEmptyAccessTokenIsRefused(t *testing.T) {
 	}
 	if _, err := auth.AuthHeadersOrError(); !errors.Is(err, oauth.ErrAccessTokenNotSet) {
 		t.Errorf("an invalid token must not be stored, got %v", err)
+	}
+	if err := auth.SetAccessToken(""); err != nil {
+		t.Fatalf("an empty token is accepted as no token, got %v", err)
+	}
+	if _, err := auth.AuthHeadersOrError(); !errors.Is(err, oauth.ErrAccessTokenNotSet) {
+		t.Errorf("an empty token must be refused at the request, got %v", err)
+	} else if want := "must set the access token before making API requests"; err.Error() != want {
+		t.Errorf("expected message %q, got %q", want, err.Error())
 	}
 }
 

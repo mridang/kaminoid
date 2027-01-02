@@ -87,6 +87,8 @@ class OAuth2TokenManagerTest {
     private class HangingApiClient : ApiClient {
         var cancelled = false
             private set
+        var requests = 0
+            private set
 
         override suspend fun sendRequest(
             method: String,
@@ -94,12 +96,14 @@ class OAuth2TokenManagerTest {
             headers: Map<String, String>,
             body: Any?,
             noRedirect: Boolean,
-        ): ApiHttpResponse =
-            try {
+        ): ApiHttpResponse {
+            requests++
+            return try {
                 kotlinx.coroutines.awaitCancellation()
             } finally {
                 cancelled = true
             }
+        }
     }
 
     @Test
@@ -415,6 +419,9 @@ class OAuth2TokenManagerTest {
         runBlocking {
             val arrived = kotlinx.coroutines.CompletableDeferred<Unit>()
             val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val requests =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
             val client =
                 object : ApiClient {
                     override suspend fun sendRequest(
@@ -424,6 +431,7 @@ class OAuth2TokenManagerTest {
                         body: Any?,
                         noRedirect: Boolean,
                     ): ApiHttpResponse {
+                        requests.incrementAndGet()
                         if (body.toString().contains("bad")) {
                             arrived.complete(Unit)
                             release.await()
@@ -441,10 +449,12 @@ class OAuth2TokenManagerTest {
             arrived.await()
             val waiter = async { manager.getAccessToken(url, mapOf("grant_type" to "client_credentials")) }
             delay(50)
+            assertEquals(2, requests.get(), "the call must wait for the exchange")
             release.complete(Unit)
 
             assertTrue(failing.await().isFailure, "the failed exchange raises its own error")
             assertEquals("tok1", waiter.await(), "the waiting call is served the kept session")
+            assertEquals(2, requests.get(), "the waiting call sends no request")
             assertEquals("ref1", manager.getRefreshToken())
         }
     }
@@ -550,6 +560,7 @@ class OAuth2TokenManagerTest {
             runCatching { waiter.await() }
 
             assertTrue(waiter.isCancelled, "the waiting call leaves when its own cancellation fires")
+            assertEquals(1, client.requests, "the waiting call sends no token request of its own")
             assertFalse(first.isCompleted, "the request in flight is still running")
             assertFalse(client.cancelled, "the waiting call does not cancel the request in flight")
             first.cancel()
@@ -877,9 +888,12 @@ class OAuth2TokenManagerTest {
         val refreshUrl = "https://auth.example.com/refresh"
 
         runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
-        runBlocking { manager.getAccessToken("https://auth.example.com/token", params, emptyMap(), refreshUrl) }
+        val token = runBlocking { manager.getAccessToken("https://auth.example.com/token", params, emptyMap(), refreshUrl) }
+        assertEquals("tok2", token)
         assertEquals(refreshUrl, client.lastUrl)
+        assertEquals("grant_type=refresh_token&refresh_token=ref1&client_id=cid", client.lastBody)
         assertEquals(2, client.bodies.size)
+        assertEquals("grant_type=client_credentials&client_id=cid", client.bodies[0])
     }
 
     @Test
@@ -982,6 +996,7 @@ class OAuth2TokenManagerTest {
 
         assertEquals("tok1", first)
         assertEquals("tok2", second)
+        assertEquals(2, client.urls.size, "the invalidated token must be fetched again")
     }
 
     @Test
@@ -1559,7 +1574,7 @@ class OAuth2TokenManagerTest {
     @DisplayName("a token with a 60 second lifetime is reused and not fetched on every call")
     fun aTokenWithA60SecondLifetimeIsReusedAndNotFetchedOnEveryCall() {
         // F854/F895: the margin is min(60 s, expires_in / 2) and is applied once, at store, so a
-        // token valid for 90 s (which two stacked margins used to make permanently stale) is reused.
+        // token valid for 60 s is served from cache on the second call.
         val networkCalls = AtomicInteger(0)
         val client =
             object : ApiClient {
@@ -1571,7 +1586,7 @@ class OAuth2TokenManagerTest {
                     noRedirect: Boolean,
                 ): ApiHttpResponse {
                     networkCalls.incrementAndGet()
-                    return ApiHttpResponse(200, """{"access_token":"ninety","expires_in":90}""", ResponseHeaders.of(emptyMap()))
+                    return ApiHttpResponse(200, """{"access_token":"short","expires_in":60}""", ResponseHeaders.of(emptyMap()))
                 }
             }
         val manager = OAuth2TokenManager()
@@ -1580,10 +1595,11 @@ class OAuth2TokenManagerTest {
         val params = mapOf("grant_type" to "client_credentials")
         val tokenUrl = "https://auth.example.com/token"
 
-        runBlocking { manager.getAccessToken(tokenUrl, params) }
+        val first = runBlocking { manager.getAccessToken(tokenUrl, params) }
         val second = runBlocking { manager.getAccessToken(tokenUrl, params) }
 
-        assertEquals("ninety", second)
+        assertEquals("short", first)
+        assertEquals("short", second)
         assertEquals(1, networkCalls.get())
     }
 
@@ -1817,6 +1833,7 @@ class OAuth2TokenManagerTest {
         // object, the code alone, and the code with its description.
         val raw = oauth2ErrorFor("upstream exploded")
         assertEquals("upstream exploded", raw.message)
+        assertEquals("API returned status code 400", oauth2ErrorFor("<html>bad gateway</html>").message)
 
         val codeOnly = oauth2ErrorFor("""{"error":"invalid_grant"}""")
         assertEquals("invalid_grant", codeOnly.message)
@@ -1968,10 +1985,10 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.apiClient = client
         val params = mapOf("grant_type" to "client_credentials")
-        runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
+        assertEquals("a1", runBlocking { manager.getAccessToken("https://auth.example.com/token", params) })
         manager.invalidateAccessToken()
-        runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
-        repeat(2) { runBlocking { manager.getAccessToken("https://auth.example.com/token", params) } }
+        assertEquals("a2", runBlocking { manager.getAccessToken("https://auth.example.com/token", params) })
+        assertEquals("a2", runBlocking { manager.getAccessToken("https://auth.example.com/token", params) })
         assertEquals(2, client.bodies.size)
     }
 
@@ -2015,7 +2032,9 @@ class OAuth2TokenManagerTest {
             val manager = OAuth2TokenManager()
             manager.apiClient = client
             val seen = mutableListOf<String>()
+            val received = mutableListOf<OAuth2Token>()
             manager.setTokenListener { token ->
+                received.add(token)
                 val lifetime = token.expiresAt?.let { (it.toEpochMilliseconds() - start) / 1000 }
                 seen.add("${token.accessToken.expose()} ${token.refreshToken?.expose()} $lifetime")
             }
@@ -2026,6 +2045,10 @@ class OAuth2TokenManagerTest {
             }
 
             assertEquals(listOf("tok1 ref1 3540", "tok2 ref1 null"), seen)
+            assertEquals(2, received.size)
+            assertNull(received[1].expiresAt)
+            assertFalse(received.toString().contains("tok1"), "the text form hides the secrets")
+            assertFalse(received.toString().contains("ref1"), "the text form hides the refresh token")
         }
 
     @Test

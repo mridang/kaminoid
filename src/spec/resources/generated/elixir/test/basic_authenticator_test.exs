@@ -330,6 +330,14 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
   end
 
   test "a construction error for rejected credentials never includes the rejected value" do
+    bearer_error =
+      assert_raise ArgumentError, fn ->
+        BearerAuthenticator.new("https://api.example.com", "tok\r\nInjected: yes")
+      end
+
+    refute Exception.message(bearer_error) =~ "tok\r\nInjected"
+    refute Exception.message(bearer_error) =~ "Injected"
+
     error =
       assert_raise ArgumentError, fn ->
         PetstoreClient.Auth.BasicAuthenticator.new(

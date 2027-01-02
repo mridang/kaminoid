@@ -159,6 +159,12 @@ void main() {
       final url = auth.buildAuthorizationUrl('');
 
       expect(url, isNot(contains('state=')));
+      // Each URL carries its own random PKCE challenge, so compare without it.
+      String withoutPkce(String u) => u.split('&code_challenge=').first;
+      expect(
+        withoutPkce(url),
+        equals(withoutPkce(auth.buildAuthorizationUrl())),
+      );
     });
 
     test('the authorization url carries the state value', () {
@@ -299,12 +305,12 @@ void main() {
 
         await auth.exchangeCode('code-a');
         await auth.exchangeCode('code-b');
-        try {
-          await auth.authHeadersAsync();
-        } catch (_) {
-          // With no refresh token the authenticator cannot refresh; the refusal is not under test.
-        }
 
+        await expectLater(
+          auth.authHeadersAsync(),
+          throwsA(isA<OAuth2TokenException>()),
+        );
+        expect(client.bodies, hasLength(2));
         expect(
           client.bodies.where((b) => b.startsWith('grant_type=refresh_token')),
           isEmpty,
@@ -325,7 +331,8 @@ void main() {
           throwsA(
             isA<OAuth2ServerException>()
                 .having((e) => e.statusCode, 'statusCode', equals(400))
-                .having((e) => e.code, 'code', equals('invalid_grant')),
+                .having((e) => e.code, 'code', equals('invalid_grant'))
+                .having((e) => e.rawBody, 'rawBody', contains('invalid_grant')),
           ),
         );
       },
@@ -466,7 +473,13 @@ void main() {
         await auth.exchangeCode('code-a');
         await expectLater(
           auth.authHeadersAsync(),
-          throwsA(isA<OAuth2ServerException>()),
+          throwsA(
+            isA<OAuth2ServerException>().having(
+              (e) => e.code,
+              'code',
+              equals('invalid_grant'),
+            ),
+          ),
         );
         expect(client.bodies, hasLength(2));
       },
@@ -709,9 +722,13 @@ void main() {
         await auth.exchangeCode('one');
         await auth.exchangeCode('two');
 
+        final verifier = Uri.splitQueryString(
+          client.bodies[0],
+        )['code_verifier']!;
+        expect(verifier, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
         expect(
-          Uri.splitQueryString(client.bodies[0]),
-          contains('code_verifier'),
+          OAuth2AuthorizationCodeAuthenticator.pkceChallenge(verifier),
+          equals(second),
         );
         expect(client.bodies[1], isNot(contains('code_verifier')));
       },
@@ -978,14 +995,22 @@ void main() {
       'the authorization URL and token request bodies keep one fixed parameter order and encoding',
       () {
         final auth = _createAuthenticator();
-        final first = Uri.parse(
-          auth.buildAuthorizationUrl('s'),
-        ).queryParameters.keys.toList();
-        final second = Uri.parse(
-          auth.buildAuthorizationUrl('s'),
-        ).queryParameters.keys.toList();
+        final url = auth.buildAuthorizationUrl('s');
 
-        expect(second, equals(first));
+        expect(
+          url.split('&code_challenge=').first,
+          equals(
+            'https://auth.example.com/authorize?response_type=code&client_id=my-client-id&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&scope=read%20write&state=s',
+          ),
+        );
+        expect(
+          url,
+          matches(
+            RegExp(
+              r'&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$',
+            ),
+          ),
+        );
       },
     );
 
@@ -1032,11 +1057,12 @@ void main() {
           '{"error":"invalid_grant","error_description":42,"error_uri":["x"]}',
           statusCode: 400,
         );
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+        final manager = OAuth2TokenManager()..setApiClient(client);
 
         await expectLater(
-          auth.exchangeCode('bad-code'),
+          manager.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
           throwsA(
             isA<OAuth2ServerException>()
                 .having((e) => e.code, 'code', equals('invalid_grant'))
@@ -1046,11 +1072,12 @@ void main() {
         );
 
         client.enqueue('{"error":7,"error_description":"x"}', statusCode: 400);
-        final again = _createAuthenticator();
-        again.setApiClient(client);
+        final numeric = OAuth2TokenManager()..setApiClient(client);
 
         await expectLater(
-          again.exchangeCode('bad-code'),
+          numeric.getAccessToken('https://auth.example.com/token', {
+            'grant_type': 'client_credentials',
+          }),
           throwsA(
             isA<OAuth2ServerException>().having((e) => e.code, 'code', isNull),
           ),

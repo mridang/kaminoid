@@ -700,7 +700,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
                 }
             }
         val auth = OAuth2ClientCredentialsAuthenticator("http://localhost", "id", "sec", "http://localhost/token", emptyList())
-        auth.setTokenListener { if (it.accessToken.expose() == "tok2") throw IllegalStateException("the disk is full") }
+        val failure = IllegalStateException("the disk is full")
+        auth.setTokenListener { if (it.accessToken.expose() == "tok2") throw failure }
         val client = Client(auth, TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build())
 
         val raised =
@@ -708,6 +709,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
                 runBlocking { client.request("GET", "/v1/things") }
             }
 
+        assertSame(failure, raised)
         assertEquals("the disk is full", raised.message)
     }
 

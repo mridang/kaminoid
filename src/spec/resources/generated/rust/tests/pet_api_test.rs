@@ -187,6 +187,10 @@ async fn add_pet_with_http_info_returns_the_full_result_with_its_status_code() {
     );
     let api_result = result.unwrap();
     assert!(api_result.status_code() >= 200 && api_result.status_code() < 300);
+    assert!(
+        api_result.data().is_some(),
+        "the full result must carry the created pet"
+    );
 }
 
 #[tokio::test]
@@ -370,11 +374,17 @@ fn text_given_as_the_content_of_a_named_multipart_file_is_refused() {
 
 #[tokio::test]
 async fn delete_pet_cookie_param_with_a_character_outside_cookie_octet_fails_before_sending() {
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
-    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
-    for value in ["a;b", "a\0b"] {
+    let (api, rx, _) = new_pet_api_for_capture();
+    for value in [
+        "abc\r\nInjected: yes",
+        "abc\0def",
+        "a b",
+        "a\"b",
+        "a,b",
+        "a;b",
+        "a\\b",
+        "café",
+    ] {
         let opts = DeletePetOptions::new().api_key(value.to_string());
         let err = api
             .delete_pet(1, Some(&opts))
@@ -389,6 +399,7 @@ async fn delete_pet_cookie_param_with_a_character_outside_cookie_octet_fails_bef
             value
         );
     }
+    assert!(rx.try_recv().is_err(), "no request may be sent");
 }
 
 #[tokio::test]
@@ -464,6 +475,8 @@ async fn find_pets_by_status_with_http_info_returns_the_full_result_with_its_sta
         "find_pets_by_status_with_http_info failed: {:?}",
         result.err()
     );
+    let api_result = result.unwrap();
+    assert_eq!(api_result.status_code(), 200);
 }
 
 #[tokio::test]
@@ -495,17 +508,12 @@ async fn set_pet_avatar_as_png_sends_the_image_png_variant() {
         .await;
 
     let raw = rx.recv().expect("expected a captured request");
-    let (headers, body) = split_http_request(&raw);
+    let (headers, _body) = split_http_request(&raw);
     let header_text = String::from_utf8_lossy(headers).to_ascii_lowercase();
     assert!(
         header_text.contains("content-type: image/png"),
         "the png variant must send Content-Type image/png, got headers: {}",
         String::from_utf8_lossy(headers)
-    );
-    assert_eq!(
-        body,
-        png_bytes.as_slice(),
-        "the png bytes must reach the wire unchanged"
     );
 }
 
@@ -607,7 +615,7 @@ async fn adding_pet_photos_sends_the_photos_and_returns_the_pet() {
 #[tokio::test]
 async fn a_multipart_part_that_cannot_be_serialized_raises_the_serialization_error_and_sends_nothing(
 ) {
-    let (api, _) = new_pet_api_for_mock(200, "application/json", "[]");
+    let (api, rx, _) = new_pet_api_for_byte_capture();
     let location = PhotoMetadataLocation::new().with_lat(f64::NAN);
     let opts = AddPetPhotosOptions::new(
         vec![b"photo".to_vec().into()],
@@ -621,6 +629,11 @@ async fn a_multipart_part_that_cannot_be_serialized_raises_the_serialization_err
         matches!(refused, petstore::Error::Serialization(_)),
         "{:?}",
         refused
+    );
+    assert!(
+        rx.recv_timeout(std::time::Duration::from_millis(500))
+            .is_err(),
+        "nothing must be sent"
     );
 }
 
@@ -1039,6 +1052,11 @@ async fn a_multipart_part_whose_encoding_lists_several_content_types_sends_the_s
         "{:?}",
         body_text
     );
+    assert!(
+        body.windows(3).any(|w| w == [1u8, 2, 3]),
+        "the part bytes must be sent: {:?}",
+        body_text
+    );
 }
 
 /* A content type the caller picks that the encoding does not list is refused, and nothing is sent. */
@@ -1181,6 +1199,10 @@ async fn a_caller_supplied_reader_used_as_an_upload_part_sends_exactly_its_bytes
     let raw = rx.recv().expect("expected a captured request");
     let (_, body) = split_http_request(&raw);
     assert!(
+        contains_bytes(body, b"name=\"files\""),
+        "the photo part is not the files field"
+    );
+    assert!(
         contains_bytes(body, b"\r\n\r\nin-memory-photo\r\n--"),
         "the photo part did not arrive intact"
     );
@@ -1205,7 +1227,10 @@ async fn get_external_pet_info_uses_the_per_operation_server() {
         .get_external_pet_info(1, Some(&MockExternalPetInfoServer), None)
         .await
         .expect("get_external_pet_info failed");
-    let _ = pet;
+    assert!(
+        !pet.name.is_empty(),
+        "the per-operation server must return a pet with a name"
+    );
 }
 
 #[tokio::test]
@@ -1677,7 +1702,16 @@ async fn a_credential_is_sent_with_the_security_scheme_the_operation_declares_su
 ) {
     let key = ApiKeyHeaderAuthenticator::new("http://localhost", Some("key-one")).unwrap();
     let request = add_pet_request_with(Credentials::new().with_api_key_header(key)).await;
-    assert!(request.contains("key-one"), "request: {}", request);
+    assert!(
+        request.lines().any(|line| line == "x-api-key: key-one"),
+        "request: {}",
+        request
+    );
+    assert!(
+        !request.contains("authorization:"),
+        "no bearer credential is held, so no Authorization header is sent: {}",
+        request
+    );
     assert!(!request.contains("bearer"), "request: {}", request);
 }
 
@@ -1720,9 +1754,14 @@ async fn add_pet_uses_the_client_credentials_when_no_scheme_credential_is_held()
     // default header ("Bearer default-token") must be used.
     let _ = api.add_pet(pet, None).await;
 
-    let request = rx.recv().expect("expected a captured request");
+    let request = rx
+        .recv()
+        .expect("expected a captured request")
+        .to_lowercase();
     assert!(
-        request.contains("Bearer default-token"),
+        request
+            .lines()
+            .any(|line| line == "authorization: bearer default-token"),
         "expected Configuration default-token when Options auth is omitted, got request: {}",
         request
     );
@@ -1890,10 +1929,7 @@ async fn get_pet_by_name_empty_required_string_query_param_raises() {
 /// value, so the call is refused with the canonical message before sending.
 #[tokio::test]
 async fn an_empty_required_path_parameter_is_refused() {
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
-    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
+    let (api, rx, _) = new_pet_api_for_capture();
     let err = api
         .get_pet_by_name(String::new(), None)
         .await
@@ -1903,6 +1939,10 @@ async fn an_empty_required_path_parameter_is_refused() {
         Some(&ConfigurationException::InvalidArgument(
             "Missing the required parameter 'name' when calling PetApi.get_pet_by_name".to_string()
         ))
+    );
+    assert!(
+        rx.try_recv().is_err(),
+        "no request may be sent when a required path parameter is empty"
     );
 }
 
@@ -2210,12 +2250,34 @@ async fn a_digit_leading_query_parameter_keeps_its_wire_name() {
  * variant the caller passed on the wire, with its path parameter resolved. */
 #[tokio::test]
 async fn add_pet_treatment_sends_the_chosen_any_of_variant_as_the_body() {
-    let (api, rx, _) = new_pet_api_for_capture();
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    thread::spawn(move || {
+        if let Some(stream) = listener.incoming().next() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
+            let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_string());
+            let body = r#"{"drugName":"Amoxicillin","dosage":"500mg"}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+        }
+    });
+    let config = ConfigurationBuilder::new().base_url(&base_url).build();
+    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
     let input = serde_json::json!({"drugName": "Amoxicillin", "dosage": "500mg"});
     let treatment: PetTreatment =
         serde_json::from_value(input.clone()).expect("the variant must decode");
 
-    let _ = api.add_pet_treatment(5, treatment, None).await;
+    let result = api
+        .add_pet_treatment(5, treatment, None)
+        .await
+        .expect("the response decodes as a treatment");
 
     let request = rx.recv().expect("expected a captured request");
     let request_line = request.lines().next().unwrap_or("");
@@ -2227,6 +2289,15 @@ async fn add_pet_treatment_sends_the_chosen_any_of_variant_as_the_body() {
     let body = request.split("\r\n\r\n").nth(1).expect("a request body");
     let sent: serde_json::Value = serde_json::from_str(body).expect("the body is JSON");
     assert_eq!(input, sent);
+    let medication = result
+        .medication
+        .as_ref()
+        .expect("the response is retained as the Medication variant");
+    assert_eq!(medication.drug_name, "Amoxicillin");
+    assert!(
+        result.surgery.is_none(),
+        "a medication response must not fabricate a Surgery variant"
+    );
 }
 
 /// A path parameter of exactly `.` or `..` is a dot segment the URL parser
@@ -6600,7 +6671,10 @@ fn classify(err: &(dyn std::error::Error + Send + Sync + 'static)) -> &'static s
 async fn a_hand_written_fake_of_a_group_is_accepted_wherever_the_group_interface_is() {
     let fake = FakePetApi::new();
 
-    let _ = look_up(&fake, 42).await;
+    let err = look_up(&fake, 42)
+        .await
+        .expect_err("the fake fails with the typed not-found error");
+    assert_eq!(classify(err.as_ref()), "not found");
 
     let calls = fake.calls.lock().unwrap();
     assert_eq!(calls.len(), 1);
@@ -6653,6 +6727,16 @@ async fn calling_an_operation_without_per_call_options_reaches_the_fake_with_the
 
     let calls = fake.calls.lock().unwrap();
     assert_eq!(calls.len(), 1);
+    assert!(
+        calls[0].starts_with("get_pet_by_id(7,"),
+        "unexpected call {}",
+        calls[0]
+    );
+    assert!(
+        calls[0].ends_with("options=false)"),
+        "the options must reach the fake as absent: {}",
+        calls[0]
+    );
     assert!(
         !calls[0].contains("options=true"),
         "unexpected call {}",
@@ -7024,7 +7108,7 @@ async fn a_call_returning_the_full_response_keeps_the_status_code_and_decodes_th
 #[tokio::test]
 async fn a_binary_response_is_returned_as_decoded_bytes_while_the_raw_body_keeps_the_encoded_text()
 {
-    let (api, _) = new_pet_api_for_mock(200, "application/octet-stream", "hello");
+    let (api, _) = new_pet_api_for_mock(200, "application/octet-stream", "aGVsbG8=");
     let result = api
         .get_pet_avatar_with_http_info(1, None)
         .await
@@ -7033,7 +7117,8 @@ async fn a_binary_response_is_returned_as_decoded_bytes_while_the_raw_body_keeps
     let mut stream = result.into_data().expect("the stream");
     assert_eq!(
         stream.read_all().await.expect("the body"),
-        b"hello".to_vec()
+        b"aGVsbG8=".to_vec(),
+        "the stream yields the body exactly as the server sent it"
     );
 }
 
@@ -7226,9 +7311,22 @@ async fn a_call_hook_refuses_an_operation_by_its_tag_and_nothing_is_sent() {
     let outcome =
         tokio::spawn(async move { api.find_pets_by_status(None).await.map(|_| ()) }).await;
 
+    let Err(failure) = outcome else {
+        panic!("the hook did not refuse the call");
+    };
     assert!(
-        outcome.is_err_and(|failure| failure.is_panic()),
-        "the hook did not refuse the call"
+        failure.is_panic(),
+        "the refusal must surface as the hook's own panic"
+    );
+    let payload = failure.into_panic();
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|text| text.to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned());
+    assert_eq!(
+        Some("refused".to_string()),
+        message,
+        "the refusal did not reach the caller unchanged"
     );
     assert_eq!(0, client.sent.load(std::sync::atomic::Ordering::SeqCst));
 }

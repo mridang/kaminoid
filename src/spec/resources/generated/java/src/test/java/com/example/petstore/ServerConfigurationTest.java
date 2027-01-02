@@ -36,6 +36,11 @@ class ServerConfigurationTest {
   void theGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation() {
     org.junit.jupiter.api.Assertions.assertThrows(
         UnsupportedOperationException.class, () -> Servers.ALL.add(Servers.ALL.get(0)));
+    ServerConfiguration server = Servers.ALL.get(0);
+    org.junit.jupiter.api.Assertions.assertThrows(
+        UnsupportedOperationException.class,
+        () -> server.getVariables().put("extra", new ServerVariable("x", null, List.of())));
+    org.junit.jupiter.api.Assertions.assertFalse(server.getVariables().containsKey("extra"));
   }
 
   @Test

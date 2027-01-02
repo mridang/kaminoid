@@ -13,73 +13,70 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /** Read the name through {@link java} and {@code system}, as the prose says. */
 @Serializable
 data class PackageRoots(
-    /**
-     * The `java` property.
-     */
-    @SerialName("java")
-    val java: String,
-    /**
-     * The `system` property.
-     */
-    @SerialName("system")
-    val system: String,
-    /**
-     * The `kind` property.
-     */
-    @SerialName("kind")
-    val kind: KindEnum? = null,
-    /**
-     * The `uiControl` property.
-     */
-    @SerialName("ui:control")
-    val uiControl: UiControlEnum? = UiControlEnum.INPUT,
+  /**
+   * The `java` property.
+   */
+  @SerialName("java")
+  val java: String,
+  /**
+   * The `system` property.
+   */
+  @SerialName("system")
+  val system: String,
+  /**
+   * The `kind` property.
+   */
+  @SerialName("kind")
+  val kind: KindEnum? = null,
+  /**
+   * The `uiControl` property.
+   */
+  @SerialName("ui:control")
+  val uiControl: UiControlEnum? = UiControlEnum.INPUT,
 ) {
-    @Serializable
-    enum class KindEnum(
-        val value: String,
-    ) {
-        @SerialName("alpha")
-        ALPHA("alpha"),
 
-        @SerialName("beta")
-        BETA("beta"),
+  @Serializable
+  enum class KindEnum(val value: String) {
+    @SerialName("alpha")
+    ALPHA("alpha"),
+    @SerialName("beta")
+    BETA("beta"),
+    @SerialName("node")
+    NODE("node");
 
-        @SerialName("node")
-        NODE("node"),
-        ;
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
-
-        companion object {
-            fun fromValue(value: String): KindEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum KindEnum")
-        }
+    companion object {
+      fun fromValue(value: String): KindEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum KindEnum")
     }
+  }
 
-    @Serializable
-    enum class UiControlEnum(
-        val value: String,
-    ) {
-        @SerialName("input")
-        INPUT("input"),
-        ;
+  @Serializable
+  enum class UiControlEnum(val value: String) {
+    @SerialName("input")
+    INPUT("input");
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-        companion object {
-            fun fromValue(value: String): UiControlEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum UiControlEnum")
-        }
+    companion object {
+      fun fromValue(value: String): UiControlEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum UiControlEnum")
     }
+  }
 }

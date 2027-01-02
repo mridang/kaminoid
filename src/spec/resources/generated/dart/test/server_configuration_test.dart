@@ -213,7 +213,9 @@ void main() {
           isA<ArgumentError>().having(
             (e) => e.message,
             'message',
-            startsWith("Invalid value 'dev' for server variable 'env'."),
+            equals(
+              "Invalid value 'dev' for server variable 'env'. Allowed values: [prod, staging]",
+            ),
           ),
         ),
       );
@@ -334,6 +336,7 @@ void main() {
           throwsUnsupportedError,
         );
         expect(config.variables.containsKey('other'), isFalse);
+        expect(config.url(), equals('https://prod.example.com'));
       },
     );
 

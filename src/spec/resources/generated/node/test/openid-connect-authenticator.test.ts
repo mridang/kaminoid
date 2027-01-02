@@ -178,7 +178,12 @@ describe("OpenIdConnectAuthenticator", () => {
       },
     ];
 
-    await expect(authenticator.buildAuthorizationUrl()).rejects.toThrow(
+    const error = await authenticator
+      .buildAuthorizationUrl()
+      .catch((e: unknown) => e);
+
+    expect((error as Error).constructor).toBe(SerializationException);
+    expect((error as Error).message).toBe(
       "OIDC discovery document issuer does not match the discovery URL",
     );
   });
@@ -197,6 +202,7 @@ describe("OpenIdConnectAuthenticator", () => {
       .catch((e: unknown) => e);
 
     expect((error as Error).constructor).toBe(NotFoundException);
+    expect((error as ApiException).statusCode).toBe(404);
   });
 
   test("a discovered endpoint that is not https is rejected", async () => {
@@ -307,24 +313,30 @@ describe("OpenIdConnectAuthenticator", () => {
       .catch((e: unknown) => e);
 
     expect((error as Error).constructor).toBe(InternalServerErrorException);
+    expect((error as InternalServerErrorException).statusCode).toBe(500);
   });
 
   test("omits an empty state from the authorization url", async () => {
-    mockClient.responses = [
-      {
-        statusCode: 200,
-        body: JSON.stringify({
-          issuer: "https://auth.example.com",
-          authorization_endpoint: "https://auth.example.com/authorize",
-          token_endpoint: "https://auth.example.com/token",
-        }),
-        headers: new ResponseHeaders({ "content-type": "application/json" }),
-      },
-    ];
+    const discovery = {
+      statusCode: 200,
+      body: JSON.stringify({
+        issuer: "https://auth.example.com",
+        authorization_endpoint: "https://auth.example.com/authorize",
+        token_endpoint: "https://auth.example.com/token",
+      }),
+      headers: new ResponseHeaders({ "content-type": "application/json" }),
+    };
+    mockClient.responses = [discovery, discovery];
 
     const url = await authenticator.buildAuthorizationUrl("");
 
     expect(new URL(url).searchParams.has("state")).toBe(false);
+    /* Each URL carries its own PKCE challenge and nonce, so everything else must match. */
+    const withoutPkceAndNonce = (value: string): string =>
+      value.replace(/&(code_challenge|nonce)=[^&]+/g, "");
+    expect(withoutPkceAndNonce(url)).toBe(
+      withoutPkceAndNonce(await authenticator.buildAuthorizationUrl()),
+    );
   });
 
   test("the authorization url always requests the openid scope once", async () => {
@@ -754,9 +766,16 @@ describe("OpenIdConnectAuthenticator", () => {
     });
 
     test("a max age beyond one year is clamped to one year", async () => {
-      const [, second] = await urlsAfter(31_536_001, "max-age=99999999999");
+      const [first, kept] = await urlsAfter(31_535_999, "max-age=99999999999");
 
-      expect(second).toContain("https://auth.example.com/authorize-2?");
+      expect(first).toContain("https://auth.example.com/authorize-1?");
+      expect(kept).toContain("https://auth.example.com/authorize-1?");
+      expect(mockClient.callCount).toBe(1);
+
+      testClock.advance(2000);
+      expect(await authenticator.buildAuthorizationUrl()).toContain(
+        "https://auth.example.com/authorize-2?",
+      );
       expect(mockClient.callCount).toBe(2);
     });
 
@@ -909,8 +928,14 @@ describe("OpenIdConnectAuthenticator", () => {
         document(2),
         tokenResponse("after-rediscovery"),
       ];
-      await authenticator.buildAuthorizationUrl();
+      expect(await authenticator.buildAuthorizationUrl()).toContain(
+        "https://auth.example.com/authorize-1?",
+      );
       testClock.advance(61_000);
+      expect(await authenticator.buildAuthorizationUrl()).toContain(
+        "https://auth.example.com/authorize-2?",
+      );
+      expect(mockClient.callCount).toBe(2);
       await authenticator.exchangeCode("my-auth-code");
 
       expect(mockClient.lastUrl).toBe("https://auth.example.com/token-2");
@@ -1028,6 +1053,25 @@ describe("OpenIdConnectAuthenticator", () => {
         `OIDC discovery document '${field}' must be an https URL`,
       );
     }
+
+    const loopback = new OpenIdConnectAuthenticator(
+      "https://api.example.com",
+      "https://auth.example.com/.well-known/openid-configuration",
+      "my-client-id",
+      "my-client-secret",
+      "https://myapp.example.com/callback",
+      [],
+    );
+    loopback.setApiClient(mockClient);
+    mockClient.callCount = 0;
+    mockClient.responses = discoveryDocument({
+      issuer: "https://auth.example.com",
+      authorization_endpoint: "http://localhost:8080/authorize",
+      token_endpoint: "http://127.0.0.1:8080/token",
+    });
+    expect(await loopback.buildAuthorizationUrl()).toMatch(
+      /^http:\/\/localhost:8080\/authorize\?/,
+    );
   });
 
   const authenticatorAt = (

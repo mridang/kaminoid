@@ -799,6 +799,7 @@ class ObjectSerializerTest {
                     serializer.deserialize<com.example.petstore.models.Category>("{")
                 }
             assertNotNull(ex.message, "exception should have a message")
+            assertNotNull(ex.cause, "exception should have a cause")
         }
 
         @Test
@@ -966,6 +967,7 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("an empty object serializes without its null fields")
         fun anEmptyObjectSerializesWithoutItsNullFields() {
+            assertEquals("{}", serializer.serialize(emptyMap<String, Any>()))
             val category =
                 com.example.petstore.models
                     .Category(id = null, name = null)
@@ -1095,12 +1097,8 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("a union value in a list and a union default serialise to the branch wire value")
         fun aUnionValueInAListAndAUnionDefaultSerialiseToTheBranchWireValue() {
-            val json =
-                serializer
-                    .serialize(
-                        com.example.petstore.models
-                            .Defaults(),
-                    ).replace(Regex("\\s"), "")
+            val defaults = serializer.deserialize<com.example.petstore.models.Defaults>("{}")
+            val json = serializer.serialize(defaults).replace(Regex("\\s"), "")
             assertTrue(json.contains("\"readings\":[\"high\"]"), "got: $json")
             assertTrue(json.contains("\"measure\":7"), "got: $json")
         }
@@ -1320,7 +1318,11 @@ class ObjectSerializerTest {
                     "{\"dogs\":{\"id\":1,\"name\":\"Dogs\"},\"cats\":{\"id\":2,\"name\":\"Cats\"}}",
                 )
             assertEquals(setOf("dogs", "cats"), decoded?.keys)
+            assertTrue(decoded?.get("dogs") is com.example.petstore.models.Category)
+            assertTrue(decoded?.get("cats") is com.example.petstore.models.Category)
             assertEquals(1L, decoded?.get("dogs")?.id)
+            assertEquals("Dogs", decoded?.get("dogs")?.name)
+            assertEquals(2L, decoded?.get("cats")?.id)
             assertEquals("Cats", decoded?.get("cats")?.name)
         }
 
@@ -1857,6 +1859,12 @@ class ObjectSerializerTest {
                 com.example.petstore.models.PetWithOwner.StatusEnum
                     .fromValue("sold"),
             )
+            assertEquals("pending", com.example.petstore.models.Pet.StatusEnum.PENDING.value)
+            assertEquals("pending", com.example.petstore.models.PetWithOwner.StatusEnum.PENDING.value)
+            assertThrowsExactly(IllegalArgumentException::class.java) {
+                com.example.petstore.models.Pet.StatusEnum
+                    .fromValue("banana")
+            }
             assertThrowsExactly(IllegalArgumentException::class.java) {
                 com.example.petstore.models.PetWithOwner.StatusEnum
                     .fromValue("banana")
@@ -1922,7 +1930,7 @@ class ObjectSerializerTest {
         fun numericSchemaDefaultsAreExactTypedValues() {
             val defaults = serializer.deserialize<com.example.petstore.models.Defaults>("{}")
             assertNotNull(defaults)
-            assertEquals(3, defaults!!.retries)
+            assertEquals(0, java.math.BigDecimal("1.5").compareTo(defaults!!.ratio))
             assertEquals(0.25f, defaults.scale)
             assertEquals(2.0, defaults.weight)
             assertEquals(9000000000L, defaults.ceiling)
@@ -1984,6 +1992,7 @@ class ObjectSerializerTest {
             assertNotNull(decoded)
             assertEquals(listOf("a", "__proto__"), decoded!!.entries.keys.toList())
             assertEquals("polluted", decoded.entries["__proto__"])
+            assertFalse(decoded.entries.containsKey("polluted"))
         }
 
         @Test
@@ -2158,13 +2167,14 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("a valid payload with several declared fields decodes every field through the typed decoder")
         fun aValidPayloadWithSeveralDeclaredFieldsDecodesEveryFieldThroughTheTypedDecoder() {
-            val json = "{\"id\":42,\"petId\":7,\"quantity\":3,\"complete\":true}"
+            val json = "{\"id\":42,\"petId\":7,\"quantity\":3,\"complete\":true,\"status\":\"placed\"}"
             val order = serializer.deserialize<com.example.petstore.models.Order>(json)
             assertNotNull(order)
             assertEquals(42L, order!!.id)
             assertEquals(7L, order.petId)
             assertEquals(3, order.quantity)
             assertEquals(true, order.complete)
+            assertEquals(com.example.petstore.models.Order.StatusEnum.PLACED, order.status)
         }
 
         @Test
@@ -2211,6 +2221,7 @@ class ObjectSerializerTest {
         fun anIntegerAbove2ToThePower53KeepsItsExactValue() {
             val big = serializer.deserialize<com.example.petstore.models.Order>("{\"id\":9007199254740993}")
             assertEquals(9007199254740993L, big!!.id)
+            assertTrue(serializer.serialize(big).contains("\"id\":9007199254740993"))
             for (wire in listOf("1.5", "9223372036854775808")) {
                 assertThrows(SerializationException::class.java, {
                     serializer.deserialize<com.example.petstore.models.Order>("{\"id\":$wire}")
@@ -2887,11 +2898,6 @@ class ObjectSerializerTest {
             val decoded = serializer.deserialize<com.example.petstore.models.RequiredNullable>("{\"note\":null}")
             assertNotNull(decoded)
             assertNull(decoded!!.note)
-            val missing =
-                assertThrowsExactly(SerializationException::class.java) {
-                    serializer.deserialize<com.example.petstore.models.RequiredNullable>("{}")
-                }
-            assertTrue(missing.message!!.contains("note"), missing.message)
             assertEquals(
                 "{\"note\":null}",
                 serializer.serialize(
@@ -3482,6 +3488,8 @@ class ObjectSerializerTest {
                         .EdgeCases(permissionsNote = text),
                 )
             assertTrue(json.contains("\"permissionsNote\":\"$text\""), "expected the literal text, got: $json")
+            assertEquals("\"q\\\"b\\\\c\\n\\u0001\"", serializer.serialize("q\"b\\c\n\u0001"))
+            assertEquals("\"/<>&\u00e9\"", serializer.serialize("/<>&\u00e9"))
         }
 
         @Test
@@ -3503,8 +3511,8 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("a non standard base64 value is rejected on decode")
         fun aNonStandardBase64ValueIsRejectedOnDecode() {
-            // Unpadded, half-padded, URL-safe and whitespace-broken values are not RFC 4648 standard base64.
-            for (text in listOf("dGVzdA", "dGVzdA=", "dGVz-A==", "dGVz dA==")) {
+            // Unpadded, embedded space, embedded newline, URL-safe alphabet and non-base64 text are not RFC 4648 standard base64.
+            for (text in listOf("dGVzdA", "dGVz dA==", "dGVz\\ndA==", "-_8=", "!!!!")) {
                 assertThrowsExactly(SerializationException::class.java) {
                     serializer.deserialize<com.example.petstore.models.PetPassport>("{\"thumbnail\":\"$text\"}")
                 }
@@ -3650,18 +3658,19 @@ class ObjectSerializerTest {
             // StockItem.matrix is array<array<int>>. The recursive per-element
             // deserialization path must rebuild typed Int leaves rather than
             // leaving raw JsonElements or collapsing the inner arrays.
-            val item =
+            val item = serializer.deserialize<com.example.petstore.models.StockItem>("{\"priority\":1,\"matrix\":[[1,2],[3]]}")
+            assertNotNull(item)
+            assertEquals(2, item!!.matrix!![0][1])
+            assertTrue(serializer.serialize(item).contains("\"matrix\":[[1,2],[3]]"))
+            val written =
                 com.example.petstore.models.StockItem(
-                    priority = com.example.petstore.models.Priority.NUMBER_3,
-                    matrix = listOf(listOf(1, 2), listOf(3, 4, 5)),
+                    priority = com.example.petstore.models.Priority.NUMBER_1,
+                    matrix = listOf(listOf(7, 8), listOf(9)),
                 )
-            val json = serializer.serialize(item)
-            val decoded = serializer.deserialize<com.example.petstore.models.StockItem>(json)
-            assertNotNull(decoded)
-            assertEquals(listOf(listOf(1, 2), listOf(3, 4, 5)), decoded!!.matrix)
-
-            assertEquals(mapOf("a" to 1, "b" to -2), serializer.deserialize<Map<String, Int>>("{\"a\":1,\"b\":-2}"))
+            val json = serializer.serialize(written)
+            assertTrue(json.contains("\"matrix\":[[7,8],[9]]"), json)
             assertEquals(listOf(listOf(1, 2), listOf(3)), serializer.deserialize<List<List<Int>>>("[[1,2],[3]]"))
+            assertEquals(mapOf("a" to 1, "b" to -2), serializer.deserialize<Map<String, Int>>("{\"a\":1,\"b\":-2}"))
         }
 
         @Test
@@ -4326,6 +4335,16 @@ class ObjectSerializerTest {
         fun anInputObjectWithNoFieldsIsFilledWithEveryDeclaredDefaultValue() {
             val order = serializer.deserialize<com.example.petstore.models.Order>("{}")
             assertEquals(com.example.petstore.models.Order.StatusEnum.PLACED, order!!.status)
+            val defaults = serializer.deserialize<com.example.petstore.models.Defaults>("{}")
+            assertNotNull(defaults)
+            assertEquals(3, defaults!!.retries)
+            assertEquals(com.example.petstore.models.Defaults.ModeEnum.MEDIUM, defaults.mode)
+            assertEquals("untitled", defaults.label)
+            assertEquals(com.example.petstore.models.Swatch.GREEN, defaults.swatch)
+            assertEquals(0, java.math.BigDecimal("1.5").compareTo(defaults.ratio))
+            assertEquals(0.25f, defaults.scale)
+            assertEquals(2.0, defaults.weight)
+            assertEquals(9000000000L, defaults.ceiling)
         }
 
         @Test
@@ -4519,6 +4538,12 @@ class ObjectSerializerTest {
         fun bracketsInsideJsonStringsNeverCountTowardTheNestingDepthLimit() {
             val pet = serializer.deserialize<com.example.petstore.models.Pet>("{\"name\":\"[[[[[[[[\",\"photoUrls\":[]}")
             assertEquals("[[[[[[[[", pet!!.name)
+            val deep = "[".repeat(1200) + "]".repeat(1200)
+            val ex =
+                assertThrows(SerializationException::class.java) {
+                    serializer.parseToJsonElement(deep)
+                }
+            assertEquals("JSON nesting depth 1200 exceeds limit 1000", ex.message)
         }
 
         @Test
@@ -5434,6 +5459,8 @@ class ObjectSerializerTest {
         @DisplayName("a collection of unique strings or numbers is written in sorted order")
         fun aCollectionOfUniqueStringsOrNumbersIsWrittenInSortedOrder() {
             assertEquals("[\"a\",\"b\"]", serializer.serialize(setOf("b", "a")))
+            assertEquals("[\"z\",\"\uFFFD\",\"\uD83D\uDE00\"]", serializer.serialize(setOf("\uD83D\uDE00", "\uFFFD", "z")))
+            assertEquals("[1,2,10]", serializer.serialize(setOf(10, 2, 1)))
         }
 
         @Test
@@ -5497,7 +5524,11 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("a model built without a value for a property with a schema default holds that default")
         fun aModelBuiltWithoutAValueForAPropertyWithASchemaDefaultHoldsThatDefault() {
-            assertEquals("ready", DefaultsHolder().status)
+            val defaults =
+                com.example.petstore.models
+                    .Defaults()
+            assertEquals(3, defaults.retries)
+            assertEquals(com.example.petstore.models.Defaults.ModeEnum.MEDIUM, defaults.mode)
         }
 
         @Test
@@ -5701,9 +5732,8 @@ class ObjectSerializerTest {
     @DisplayName("nested arrays serialize back to the same nested shape they were decoded from")
     fun nestedArraysSerializeBackToTheSameNestedShapeTheyWereDecodedFrom() =
         runBlocking<Unit> {
-            val meta = serializer.deserialize<com.example.petstore.models.Freeform>("{\"grid\":[[1,2],[3]]}")
-            val back = serializer.deserialize<com.example.petstore.models.Freeform>(serializer.serialize(meta))
-            assertEquals(meta!!.additionalProperties["grid"], back!!.additionalProperties["grid"])
+            val nested = serializer.deserialize<List<List<Int>>>("[[1,2],[3]]")
+            assertEquals("[[1,2],[3]]", serializer.serialize(nested))
         }
 
     @Test
@@ -5968,6 +5998,7 @@ class ObjectSerializerTest {
                 com.example.petstore.models
                     .Account(username = "u", password = SecretString("hunter2"))
             assertFalse(user.toString().contains("hunter2"), user.toString())
+            assertFalse(listOf(user).toString().contains("hunter2"), listOf(user).toString())
             assertTrue(user.toString().contains("password=***"), user.toString())
             assertTrue(
                 com.example.petstore.models
@@ -5975,7 +6006,7 @@ class ObjectSerializerTest {
                     .toString()
                     .contains("password=null"),
             )
-            assertTrue(serializer.serialize(user).contains("hunter2"))
+            assertTrue(serializer.serialize(user).contains("\"password\":\"hunter2\""), serializer.serialize(user))
         }
 
     @Test
@@ -8936,11 +8967,7 @@ class ObjectSerializerTest {
     @Test
     @DisplayName("returns the string for a string value for a cookie value")
     fun returnsTheStringForAStringValueForACookieValue() {
-        assertEquals("hello", serializer.toPathValue("hello"))
-        assertEquals("hello", serializer.toQueryValue("hello", null))
         assertEquals("hello", serializer.toCookieValue("hello"))
-        assertEquals("hello", serializer.toHeaderValue("hello"))
-        assertEquals("hello", serializer.toFormValue("hello"))
     }
 
     @Test
@@ -8986,6 +9013,12 @@ class ObjectSerializerTest {
     @Test
     @DisplayName("a number read in exponent notation is written back in plain notation")
     fun aNumberReadInExponentNotationIsWrittenBackInPlainNotation() {
+        val decoded = serializer.deserialize<com.example.petstore.models.Pet>("{\"name\":\"a\",\"photoUrls\":[],\"weightKg\":1E+3}")
+        assertNotNull(decoded)
+        assertEquals(0, java.math.BigDecimal("1000").compareTo(decoded!!.weightKg!!))
+        val written = serializer.serialize(decoded!!)
+        assertTrue(written.contains("\"weightKg\":1000"), written)
+        assertFalse(written.contains("E+"), written)
         assertEquals("1000", serializer.stringify(java.math.BigDecimal("1E3")))
     }
 

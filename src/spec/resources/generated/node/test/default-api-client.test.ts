@@ -470,6 +470,14 @@ describe("DefaultApiClient", () => {
 
       const transport = TransportOptions.builder().verifySsl(false).build();
 
+      const unverified = await new DefaultApiClient(transport).sendRequest(
+        "GET",
+        `${chasmUrl}/test/echo`,
+        {},
+        null,
+      );
+      expect(unverified.statusCode).toBe(200);
+
       const manager = new OAuth2TokenManager();
       manager.setApiClient(new DefaultApiClient(transport));
 
@@ -488,6 +496,12 @@ describe("DefaultApiClient", () => {
       /* Verification is on by default. The self-signed certificate is not in the
        * system trust store, so the token POST fails at the TLS layer, which is a
        * different error than the missing access_token above. */
+      await expect(
+        new DefaultApiClient(
+          TransportOptions.builder().maxRetries(0).build(),
+        ).sendRequest("GET", `${chasmUrl}/test/echo`, {}, null),
+      ).rejects.toBeInstanceOf(NetworkException);
+
       const verifying = new OAuth2TokenManager();
       verifying.setApiClient(new DefaultApiClient());
       const error = await verifying
@@ -1238,6 +1252,7 @@ describe("DefaultApiClient retry misc behaviours", () => {
     const error = await clientFor(transport.fetch)
       .sendRequest("GET", url, {}, null)
       .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(NetworkException);
     expect(transport.methods).toHaveLength(1);
   });
@@ -1325,7 +1340,7 @@ describe("DefaultApiClient retry misc behaviours", () => {
       null,
     );
     expect(response.statusCode).toBe(200);
-    expect(transport.methods).toHaveLength(2);
+    expect(transport.methods).toEqual(["GET", "GET"]);
   });
 });
 
@@ -1394,6 +1409,9 @@ describe("HTTP/2", () => {
     for (const name of ["x-protocol", "X-Protocol", "X-PROTOCOL"]) {
       expect(response.headers.get(name)).toBe("HTTP/2.0");
     }
+    expect(
+      response.headers.names().filter((name) => name.startsWith(":")),
+    ).toEqual([]);
     await client.close();
   }, 30000);
 

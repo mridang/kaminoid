@@ -125,7 +125,8 @@ class TestApiExceptionShape:
         err = ApiException(status_code=500, message="boom")
 
         assert isinstance(err, Exception)
-        assert str(err) != ""
+        assert err.message == "boom"
+        assert str(err) == "boom\nHTTP status code: 500"
 
     def test_an_error_with_no_message_whether_null_or_empty_renders_a_default_message_text(
         self,
@@ -149,6 +150,8 @@ class TestApiExceptionShape:
     ) -> None:
         err = BadRequestException(message="bad request")
 
+        assert err.status_code == 400
+        assert err.message == "bad request"
         assert err.response_headers is None
         assert err.response_body is None
         assert err.error_body is None
@@ -265,11 +268,13 @@ class TestErrorTreeExports:
     def test_every_error_lives_in_the_errors_package_and_the_package_root_exports_it(
         self,
     ) -> None:
+        root = getattr(petstore_client.errors, ERROR_TREE[0])
         for name in ERROR_TREE:
             assert name in petstore_client.errors.__all__
             assert getattr(petstore_client.errors, name).__module__.startswith(
                 "petstore_client.errors"
             )
+            assert issubclass(getattr(petstore_client.errors, name), root)
             assert name in petstore_client.__all__
             assert getattr(petstore_client, name) is getattr(
                 petstore_client.errors, name
@@ -507,7 +512,8 @@ class TestApiErrorTypedBody:
             message="bad request",
             response_body='{"id":42,"name":"Dogs"}',
         )
-        assert err.error_body is None
+        assert err.error_body is None, "no typed body is held until a body is decoded"
+        assert err.response_body == '{"id":42,"name":"Dogs"}'
         typed = err.get_typed_error_body(Category)
         assert isinstance(typed, Category)
         assert typed.id == 42

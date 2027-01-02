@@ -329,6 +329,9 @@ test('invalidate access token drops the cached token so the next call fetches a 
     $authenticator->setApiClient($client);
 
     $first = $authenticator->getAuthHeaders();
+    expect($authenticator->getAuthHeaders())->toBe($first);
+    expect($client->capturedRequests)->toHaveCount(1);
+
     $authenticator->invalidateAccessToken();
     $second = $authenticator->getAuthHeaders();
 
@@ -423,19 +426,31 @@ test('an OAuth2 credential read from the environment without a line break is acc
         $wrappers++;
         $constants = (new \ReflectionClass($class))->getConstant('ENV_VARS');
         \assert(is_array($constants));
-        $variables = [];
-        foreach ($constants as $name) {
-            \assert(is_string($name));
-            $variables[] = $name;
-        }
         $saved = [];
-        foreach ($variables as $variable) {
+        foreach ($constants as $field => $variable) {
+            \assert(is_string($field) && is_string($variable));
             $saved[$variable] = getenv($variable);
-            putenv($variable . '=set-value');
+            $value = match ($field) {
+                'clientId' => 'from-env',
+                'clientSecret' => 'from-env-secret',
+                default => 'set-value',
+            };
+            putenv($variable . '=' . $value);
         }
         try {
             $authenticator = (new \ReflectionClass($class))->newInstance('https://api.example.com');
-            expect($authenticator)->toBeInstanceOf($class);
+            $client = new MockTokenApiClient();
+            $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
+                'access_token' => 'tok',
+                'expires_in' => 3600,
+            ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
+            $authenticator->setApiClient($client);
+
+            $authenticator->getAuthHeaders();
+
+            expect($client->capturedRequests)->toHaveCount(1);
+            expect($client->capturedRequests[0]['body'] ?? '')->toContain('client_id=from-env');
+            expect($client->capturedRequests[0]['body'] ?? '')->toContain('client_secret=from-env-secret');
         } finally {
             foreach ($saved as $variable => $value) {
                 putenv($value === false ? $variable : $variable . '=' . $value);

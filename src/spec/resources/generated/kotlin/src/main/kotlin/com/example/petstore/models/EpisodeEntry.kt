@@ -13,43 +13,45 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class EpisodeEntry(
-    /**
-     * The `legacyCode` property.
-     *
-     * Example: `lc-1`
-     *
-     * @deprecated This property is deprecated.
-     */
-    @Deprecated("This property is deprecated.")
-    @SerialName("legacyCode")
-    val legacyCode: String,
-    /**
-     * The `type` property.
-     */
-    @SerialName("type")
-    val type: TypeEnum = TypeEnum.EPISODE,
+  /**
+   * The `legacyCode` property.
+   *
+   * Example: `lc-1`
+   *
+   * @deprecated This property is deprecated.
+   */
+  @Deprecated("This property is deprecated.")
+  @SerialName("legacyCode")
+  val legacyCode: String,
+  /**
+   * The `type` property.
+   */
+  @SerialName("type")
+  val type: TypeEnum = TypeEnum.EPISODE,
 ) {
-    @Serializable
-    enum class TypeEnum(
-        val value: String,
-    ) {
-        @SerialName("episode")
-        EPISODE("episode"),
-        ;
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
+  @Serializable
+  enum class TypeEnum(val value: String) {
+    @SerialName("episode")
+    EPISODE("episode");
 
-        companion object {
-            fun fromValue(value: String): TypeEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum TypeEnum")
-        }
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
+
+    companion object {
+      fun fromValue(value: String): TypeEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum TypeEnum")
     }
+  }
 }

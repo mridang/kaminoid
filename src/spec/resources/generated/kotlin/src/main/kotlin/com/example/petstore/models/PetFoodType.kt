@@ -13,27 +13,27 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
-enum class PetFoodType(
-    val value: String,
-) {
-    @SerialName("dry")
-    DRY("dry"),
+enum class PetFoodType(val value: String) {
+  @SerialName("dry")
+  DRY("dry"),
+  @SerialName("wet")
+  WET("wet");
 
-    @SerialName("wet")
-    WET("wet"),
-    ;
+  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+  override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-        fun fromValue(value: String): PetFoodType =
-            entries.firstOrNull { it.value == value }
-                ?: throw IllegalArgumentException("Unexpected value '$value' for enum PetFoodType")
-    }
+  companion object {
+    fun fromValue(value: String): PetFoodType =
+      entries.firstOrNull { it.value == value }
+        ?: throw IllegalArgumentException("Unexpected value '$value' for enum PetFoodType")
+  }
 }

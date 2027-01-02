@@ -149,6 +149,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert String.contains?(url, "client_id=id~%2A%21%27%28%29")
       assert String.contains?(url, "scope=read%20a%2Ab%28c%29")
       assert String.contains?(url, "state=s%20t%27a%21te")
+      assert String.contains?(url, "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback")
     end
 
     test "the authorization url carries the state value" do
@@ -541,6 +542,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       auth =
         PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.exchange_code(auth, "b")
 
+      assert length(FakeApiClient.requests(fake_client)) == 2
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.refresh_token(auth.token_manager) == nil
 
       assert_raise PetstoreClient.Errors.OAuth2TokenException,
@@ -933,11 +935,20 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
 
     test "exchange code rejects whitespace only code" do
+      fake_client = FakeApiClient.new([])
       auth = create_authenticator()
+
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.set_api_client(
+          auth,
+          fake_client
+        )
 
       assert_raise ArgumentError, fn ->
         PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.exchange_code(auth, "   ")
       end
+
+      assert FakeApiClient.requests(fake_client) == []
     end
 
     test "an oauth authenticator with no token refuses to produce headers" do
@@ -1087,6 +1098,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert shown =~ ~s(client_id: "my-client-id")
       assert shown =~ ~s(authorization_url: "https://auth.example.com/authorize")
       assert shown =~ ~s(redirect_uri: "https://app.example.com/callback")
+      assert shown =~ ~s(client_secret: "***")
+      refute shown =~ "my-client-secret"
     end
 
     test "the PKCE S256 challenge matches the RFC 7636 appendix b value" do

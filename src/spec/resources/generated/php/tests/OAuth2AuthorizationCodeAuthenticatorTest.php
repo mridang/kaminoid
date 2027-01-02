@@ -945,6 +945,13 @@ test('the authorization code flow builds the exact authorize URL with the declar
         . '&redirect_uri=' . rawurlencode('https://app.example.com/callback')
         . '&scope=read%20write&state=csrf-state'
     );
+
+    $client = makeOAuth2AuthCodeMockClient('at');
+    $authenticator->setApiClient($client);
+    $authenticator->exchangeCode('code-1');
+
+    expect($client->capturedRequests)->toHaveCount(1);
+    expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/token');
 });
 
 test('exchanging a code discards any refresh token previously held', function (): void {

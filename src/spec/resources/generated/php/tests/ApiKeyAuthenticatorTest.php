@@ -91,8 +91,9 @@ test('rejects a CR in a header API key value at construction', function (): void
 });
 
 test('HEADER location rejects a non ASCII key', function (): void {
-    expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', 'kéy', ApiKeyLocation::HEADER))
-        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', 'kéy', ApiKeyLocation::HEADER))
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        ->toThrow(\InvalidArgumentException::class, "API key for header 'X-API-Key' must contain only printable ASCII characters (RFC 7230 §3.2.6)");
 });
 
 test('a valid cookie API key is added to the request cookies', function (): void {
@@ -112,6 +113,7 @@ test('the redacted repr shows the non secret fields and masks the key', function
     expect($printR)->toContain('[keyParamName] => X-API-Key');
     expect($printR)->toContain('[apiKey] => ***');
     expect($printR)->toContain('[location] => HEADER');
+    expect($printR)->not->toContain('abc123');
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -178,6 +180,12 @@ test('generated scheme wrappers emit their key at their spec location', function
     $expected = [
         \PetstoreClient\Auth\ApiKeyHeaderAuthenticator::class,
     ];
+    $specified = [
+        \PetstoreClient\Auth\ApiKeyHeaderAuthenticator::class => ['header', 'X-API-Key', 'k1'],
+        \PetstoreClient\Auth\InternalApiKeyAuthenticator::class => ['header', 'X-Internal-Key', 'k2'],
+        \PetstoreClient\Auth\ApiKeyQueryAuthenticator::class => ['query', 'api_key', 'k3'],
+        \PetstoreClient\Auth\SessionCookieAuthenticator::class => ['cookie', 'SESSION_ID', 'k4'],
+    ];
     $wrappers = 0;
     $seen = [];
     foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
@@ -189,7 +197,8 @@ test('generated scheme wrappers emit their key at their spec location', function
         $seen[] = $class;
         $reflection = new \ReflectionClass($class);
 
-        $auth = $reflection->newInstance('https://api.example.com', 'wrapper-key-1');
+        $sample = $specified[$class][2] ?? 'k1';
+        $auth = $reflection->newInstance('https://api.example.com', $sample);
         $keyParamName = (new \ReflectionProperty(ApiKeyAuthenticator::class, 'keyParamName'))->getValue($auth);
         $location = (new \ReflectionProperty(ApiKeyAuthenticator::class, 'location'))->getValue($auth);
         assert($location instanceof ApiKeyLocation);
@@ -200,15 +209,19 @@ test('generated scheme wrappers emit their key at their spec location', function
             ApiKeyLocation::COOKIE => 'cookie',
         };
         expect($keyParamName)->not->toBe('');
+        if (isset($specified[$class])) {
+            [$specSlot, $specName] = $specified[$class];
+            expect([$slot, $keyParamName])->toBe([$specSlot, $specName]);
+        }
         $emitted = array_filter([
             'header' => $auth->getAuthHeaders(),
             'query' => $auth->getQueryParams(),
             'cookie' => $auth->getCookieParams(),
         ]);
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        expect($emitted)->toBe([$slot => [$keyParamName => 'wrapper-key-1']], "$class must emit its key under its own name at its location");
+        expect($emitted)->toBe([$slot => [$keyParamName => $sample]], "$class must emit its key under its own name at its location");
         expect($auth->getHost())->toBe('https://api.example.com');
-        expect(print_r($auth, true))->not->toContain('wrapper-key-1');
+        expect(print_r($auth, true))->not->toContain($sample);
         expect(fn () => $reflection->newInstance('https://api.example.com', ''))
             ->toThrow(\InvalidArgumentException::class);
     }
@@ -439,6 +452,7 @@ test('the string form of an API key authenticator masks the key', function (): v
     $auth = new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', 'key-secret-xyz', ApiKeyLocation::HEADER);
     expect(json_encode($auth))->not->toContain('key-secret-xyz');
     expect(print_r($auth, true))->not->toContain('key-secret-xyz');
+    expect(print_r($auth, true))->toContain('***');
 });
 
 test('a valid query API key is exposed in the query parameters and not in the headers', function (): void {

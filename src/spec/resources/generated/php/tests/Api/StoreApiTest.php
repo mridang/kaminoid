@@ -28,7 +28,7 @@ use PetstoreClient\Errors\UnprocessableEntityException;
 use PetstoreClient\Errors\NotFoundException;
 use PetstoreClient\Errors\BadGatewayException;
 use PetstoreClient\Errors\SerializationException;
-use PetstoreClient\Errors\ServerException;
+use PetstoreClient\Errors\InternalServerErrorException;
 use PetstoreClient\Models\Category;
 use PetstoreClient\Models\Order;
 use PetstoreClient\Models\OrderStatusEnum;
@@ -339,7 +339,10 @@ test('placing an order that fails with a server error raises the server error', 
 
     $api = newStoreApiForMock(500, 'application/json', '{"message":"Internal server error"}');
 
-    expect(fn () => $api->placeOrder($order))->toThrow(ServerException::class);
+    expect(fn () => $api->placeOrder($order))->toThrow(function (\Exception $e): void {
+        expect($e::class)->toBe(InternalServerErrorException::class);
+        expect($e->getCode())->toBe(500);
+    });
 });
 
 test('a null required argument raises an argument error naming it and sends nothing', function (): void {
@@ -378,7 +381,8 @@ test('getOrderById picks the status specific error class for each typed status r
 
 test('reserve stock decodes a 201 body as the new receipt', function (
     int $status,
-    string $expected
+    string $expected,
+    ?string $receiptCode
 ): void {
     /* The body satisfies both schemas, so only the status can pick the variant. */
     $body = '{"reservationId":7,"quantity":2,"receiptCode":"r-1","expiresAt":"2024-01-01T00:00:00.000+00:00"}';
@@ -389,9 +393,10 @@ test('reserve stock decodes a 201 body as the new receipt', function (
     expect($union)->toBeInstanceOf(ReserveStockResponse::class);
     assert(class_exists($expected));
     expect($union->getActualInstance())->toBeInstanceOf($expected);
+    expect($union->asReservationReceipt()?->receiptCode)->toBe($receiptCode);
 })->with([
-    'the 200 body is a Reservation' => [200, Reservation::class],
-    'the 201 body is a ReservationReceipt' => [201, ReservationReceipt::class],
+    'the 200 body is a Reservation' => [200, Reservation::class, null],
+    'the 201 body is a ReservationReceipt' => [201, ReservationReceipt::class, 'r-1'],
 ]);
 
 test('a 200 response from reserve stock decodes as the existing reservation', function (): void {
@@ -470,7 +475,7 @@ test('deleting an order that is not found raises the not found error', function 
  *
  * @return array{0: StoreApi, 1: \stdClass}
  */
-function newCapturingStoreApi(): array
+function newCapturingStoreApi(string $reply = '{"id":1,"name":"sample"}'): array
 {
     $captured = new \stdClass();
     $captured->url = '';
@@ -479,8 +484,8 @@ function newCapturingStoreApi(): array
     $hdrs = [];
     $captured->headers = $hdrs;
 
-    $client = new readonly class ($captured) implements \PetstoreClient\ApiClient {
-        public function __construct(private \stdClass $captured)
+    $client = new readonly class ($captured, $reply) implements \PetstoreClient\ApiClient {
+        public function __construct(private \stdClass $captured, private string $reply)
         {
         }
 
@@ -496,7 +501,7 @@ function newCapturingStoreApi(): array
             $this->captured->body = is_string($body) ? $body : '';
             return new \PetstoreClient\ApiHttpResponse(
                 200,
-                '{"id":1,"name":"sample"}',
+                $this->reply,
                 new ResponseHeaders(['Content-Type' => 'application/json'])
             );
         }
@@ -601,20 +606,17 @@ test('getOrderByTrackingId rejects a malformed uuid before sending a request', f
 });
 
 test('create account sends the write only password and decodes the read only id', function (): void {
-    [$api, $captured] = newCapturingStoreApi();
+    [$api, $captured] = newCapturingStoreApi('{"id":7,"username":"u","password":"p"}');
 
-    try {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        $api->createAccount(new \PetstoreClient\Models\Account('ada', null, new \PetstoreClient\SecretString('hunter2')));
-    } catch (\Throwable) {
-        // The canned reply has no username, so decoding it may fail; only the request matters.
-    }
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $created = $api->createAccount(new \PetstoreClient\Models\Account('u', null, new \PetstoreClient\SecretString('p')));
 
     expect($captured->url)->toBe('http://api.invalid/store/account');
     expect($captured->headers['Content-Type'] ?? null)->toBe('application/json');
     expect($captured->headers)->not->toHaveKey('Authorization');
-    expect($captured->body)->toContain('"username":"ada"');
-    expect($captured->body)->toContain('"password":"hunter2"');
+    expect($captured->body)->toContain('"password":"p"');
+    expect($created->id)->toBe(7);
+    expect($created->password?->expose())->toBe('p');
 });
 
 // -- response-shape operations: the generated method picks the return type --
@@ -703,11 +705,11 @@ test('an operation with no parameters can be called with no argument and returns
 });
 
 test('test get defaults applies the schema defaults to missing fields', function (): void {
-    $api = newStoreApiForMock(200, 'application/json', '{"retries":9}');
+    $api = newStoreApiForMock(200, 'application/json', '{}');
 
     $defaults = $api->getDefaults();
 
-    expect($defaults->retries)->toBe(9);
+    expect($defaults->retries)->toBe(3);
     expect($defaults->ratio)->toBe(1.5);
     expect($defaults->ceiling)->toBe(9000000000);
     expect($defaults->label)->toBe('untitled');
