@@ -4943,7 +4943,7 @@ async fn a_call_whose_cancel_signal_is_already_aborted_rejects_at_once_and_sends
     let client = DefaultApiClient::new(None);
     let token = CancellationToken::new();
     token.cancel();
-    let options = RequestOptions::new().cancellation_token(token);
+    let options = RequestOptions::new().cancellation_token(Some(token));
     let err = client
         .send_request_with_options(
             "GET",

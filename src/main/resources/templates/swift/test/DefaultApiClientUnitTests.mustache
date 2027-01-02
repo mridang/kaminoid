@@ -4416,7 +4416,7 @@ import Security
                     transportOptions: TransportOptionsBuilder().followRedirects(true).build())
                 _ = try await api.sendRequest(
                     method: method, url: server.origin + "/start", headers: [:],
-                    body: Data("payload".utf8))
+                    body: ["GET", "HEAD"].contains(method) ? nil : Data("payload".utf8))
                 let followUp = try #require(server.requests.dropFirst().first)
                 #expect(followUp.method == (method == "POST" ? "GET" : method))
                 if method == "POST" {
