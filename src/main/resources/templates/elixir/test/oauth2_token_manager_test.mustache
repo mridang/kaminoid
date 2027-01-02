@@ -30,7 +30,7 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
     end
 
     @impl true
-    def monotonic_ms, do: Agent.get(__MODULE__, & &1.elapsed_ms)
+    def monotonic, do: Agent.get(__MODULE__, & &1.elapsed_ms)
 
     @impl true
     def sleep(milliseconds) do
@@ -710,8 +710,8 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
     end
 
     test "the expiry clock never goes backwards between two reads" do
-      first = {{moduleName}}.Clock.System.monotonic_ms()
-      second = {{moduleName}}.Clock.System.monotonic_ms()
+      first = {{moduleName}}.Clock.System.monotonic()
+      second = {{moduleName}}.Clock.System.monotonic()
 
       assert is_integer(first)
       assert second >= first
@@ -720,9 +720,9 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
     # The Erlang runtime keeps the wall clock and the monotonic clock apart, and token expiry reads the second.
     test "the default clock stays near the wall clock and never steps back" do
       clock = {{moduleName}}.Clock.for_client(nil)
-      first = clock.monotonic_ms()
+      first = clock.monotonic()
       now = clock.now()
-      second = clock.monotonic_ms()
+      second = clock.monotonic()
 
       assert second >= first
       assert abs(DateTime.to_unix(now, :millisecond) - System.os_time(:millisecond)) < 1_000

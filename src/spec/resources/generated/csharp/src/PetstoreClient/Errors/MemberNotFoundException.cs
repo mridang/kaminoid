@@ -37,13 +37,27 @@ public class MemberNotFoundException : NotFoundException
     /// <param name="responseHeaders">The HTTP response headers, if available.</param>
     /// <param name="responseBody">The raw HTTP response body, if available.</param>
     /// <param name="errorBody">The response body decoded as <see cref="MemberNotFound"/>, if available.</param>
+    /// <param name="innerException">The underlying cause, if any.</param>
+    /// <param name="requestMethod">The HTTP method of the request, if known.</param>
+    /// <param name="requestPath">The path of the request, without its query string, if known.</param>
     public MemberNotFoundException(
         string message,
         ResponseHeaders? responseHeaders = null,
         string? responseBody = null,
-        MemberNotFound? errorBody = null
+        MemberNotFound? errorBody = null,
+        Exception? innerException = null,
+        string? requestMethod = null,
+        string? requestPath = null
     )
-        : base(message, responseHeaders, responseBody, errorBody) { }
+        : base(
+            message,
+            responseHeaders,
+            responseBody,
+            errorBody,
+            innerException,
+            requestMethod,
+            requestPath
+        ) { }
 
     /// <summary>
     /// The response body decoded as <see cref="MemberNotFound"/>, or null when it is not available.

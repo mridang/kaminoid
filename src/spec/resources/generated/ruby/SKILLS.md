@@ -270,7 +270,7 @@ def stubbed_client(authenticator)
     end
   end
   connection = Faraday.new { |f| f.adapter canned_adapter }
-  transport = Petstore::Client::TransportOptions.builder.connection(connection).build
+  transport = Petstore::Client::TransportOptions.builder.http_client(connection).build
   Petstore::Client::Petstore.new(authenticator, transport)
 end
 ```
@@ -356,7 +356,7 @@ transport = Petstore::Client::TransportOptions.builder.max_retries(0).build
 
 `TransportOptions.builder.idempotency_header('Idempotency-Key')` (off by default) adds one generated key to every call whose method is not GET, HEAD, OPTIONS or TRACE; every retry of the call sends the same value, and a key you send yourself is kept.
 
-The `clock:` keyword of the client's `new` injects the clock the SDK reads time from and waits on: an object that responds to `now`, `monotonic` and `sleep(seconds)` (by default `SystemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder.jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
+`TransportOptions.builder.clock(clock)` injects the clock the SDK reads time from and waits on: an object that responds to `now`, `monotonic` and `sleep(seconds)` (by default `SystemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder.jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
 
 `TransportOptions.builder.content_decoder(name, decoder)` registers a response decoder for a `Content-Encoding` the SDK has no codec for: on a buffered call the name is advertised in `Accept-Encoding` after the built-in codecs and a body sent with it is decoded through the decoder, a function from the encoded body bytes to the decoded bytes.
 
@@ -441,7 +441,7 @@ require 'petstore_client'
 
 def client_with_connection(authenticator)
   connection = Faraday.new { |f| f.adapter :net_http }
-  transport = Petstore::Client::TransportOptions.builder.connection(connection).build
+  transport = Petstore::Client::TransportOptions.builder.http_client(connection).build
 
   Petstore::Client::Petstore.new(authenticator, transport)
 end

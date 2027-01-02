@@ -19,7 +19,7 @@ namespace PetstoreClient.Auth;
 /// dispatch hands it the method and the request target of every request, which the plain
 /// <see cref="IAuthenticator"/> contract does not carry.
 /// </summary>
-internal interface IChallengeAuthenticator
+public interface IChallengeAuthenticator
 {
     /// <summary>
     /// The <c>Authorization</c> header value that answers the remembered challenge, or null

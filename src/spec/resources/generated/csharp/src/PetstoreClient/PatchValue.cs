@@ -24,9 +24,7 @@ public readonly struct PatchValue<T> : IEquatable<PatchValue<T>>
 {
     private readonly bool _present;
 
-    /// <summary>Creates a property that is written as the value, or as <c>null</c> when it is null.</summary>
-    /// <param name="value">The value.</param>
-    public PatchValue(T? value)
+    internal PatchValue(T? value)
     {
         _present = true;
         Value = value;
@@ -46,7 +44,7 @@ public readonly struct PatchValue<T> : IEquatable<PatchValue<T>>
     [global::System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Usage",
         "CA2225:Operator overloads have named alternates",
-        Justification = "The constructor is the named alternate."
+        Justification = "Absent, Of and OfNull of the companion class are the named alternates."
     )]
     public static implicit operator PatchValue<T>(T? value) => new(value);
 
@@ -75,6 +73,23 @@ public readonly struct PatchValue<T> : IEquatable<PatchValue<T>>
 
     /// <summary>The value as text, <c>null</c> or <c>absent</c>.</summary>
     public override string ToString() => _present ? ObjectSerializer.Describe(Value) : "absent";
+}
+
+/// <summary>Creates the three states of a <see cref="PatchValue{T}"/>.</summary>
+public static class PatchValue
+{
+    /// <summary>A property that is left out of the body.</summary>
+    /// <typeparam name="T">The nullable type of the value.</typeparam>
+    public static PatchValue<T> Absent<T>() => default;
+
+    /// <summary>A property that is written as the value.</summary>
+    /// <typeparam name="T">The nullable type of the value.</typeparam>
+    /// <param name="value">The value.</param>
+    public static PatchValue<T> Of<T>(T value) => new(value);
+
+    /// <summary>A property that is written as <c>null</c>.</summary>
+    /// <typeparam name="T">The nullable type of the value.</typeparam>
+    public static PatchValue<T> OfNull<T>() => new(default);
 }
 
 /// <summary>Reads and writes the value, or <c>null</c>; an absent property never reaches it.</summary>

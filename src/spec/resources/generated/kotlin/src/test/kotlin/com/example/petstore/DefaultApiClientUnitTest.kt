@@ -7702,7 +7702,7 @@ class DefaultApiClientUnitTest {
                         listOf(
                             BodySource.of(data),
                             BodySource.ofFile(file),
-                            BodySource.fromSupplier(data.size.toLong()) { java.io.ByteArrayInputStream(data) },
+                            BodySource.fromFactory(data.size.toLong()) { java.io.ByteArrayInputStream(data) },
                             BodySource.once(java.io.ByteArrayInputStream(data), data.size.toLong()),
                             BodySource.once(
                                 io.ktor.utils.io
@@ -7723,7 +7723,7 @@ class DefaultApiClientUnitTest {
                     }
                     assertEquals("BodySource[bytes, 100000 bytes]", sources[0].toString())
                     assertEquals("BodySource[single use, 100000 bytes]", sources[3].toString())
-                    assertEquals("BodySource[factory, length unknown]", BodySource.fromSupplier { java.io.ByteArrayInputStream(data) }.toString())
+                    assertEquals("BodySource[factory, length unknown]", BodySource.fromFactory { java.io.ByteArrayInputStream(data) }.toString())
                 }
         } finally {
             java.nio.file.Files
@@ -7749,7 +7749,7 @@ class DefaultApiClientUnitTest {
 
                 val opened = java.util.concurrent.CopyOnWriteArrayList<CountingStream>()
                 val factory =
-                    BodySource.fromSupplier {
+                    BodySource.fromFactory {
                         val stream = CountingStream(patterned(5000))
                         opened.add(stream)
                         stream
@@ -7800,7 +7800,7 @@ class DefaultApiClientUnitTest {
         assertEquals(2, replayed.size)
 
         // A stream of unknown length may hold a body, so it is refused like a body that has one.
-        val bodies = listOf("x".toByteArray(), BodySource.fromSupplier { java.io.ByteArrayInputStream(ByteArray(0)) })
+        val bodies = listOf("x".toByteArray(), BodySource.fromFactory { java.io.ByteArrayInputStream(ByteArray(0)) })
         for (body in bodies) {
             val refused = mutableListOf<io.ktor.client.request.HttpRequestData>()
             val failure =
@@ -7911,7 +7911,7 @@ class DefaultApiClientUnitTest {
                     java.util.concurrent.atomic
                         .AtomicInteger()
                 val replayable =
-                    BodySource.fromSupplier {
+                    BodySource.fromFactory {
                         opens.incrementAndGet()
                         java.io.ByteArrayInputStream(data)
                     }
@@ -7941,11 +7941,11 @@ class DefaultApiClientUnitTest {
     fun aSingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError() {
         val body = BodySource.once(java.io.ByteArrayInputStream("payload".toByteArray()))
         var sent = 0
-        runBlocking { body.chunks().collect { sent += it.size } }
+        runBlocking { body.open().collect { sent += it.size } }
         assertEquals(7, sent)
         val failure =
             assertThrows(IllegalStateException::class.java) {
-                runBlocking { body.chunks().collect { sent += it.size } }
+                runBlocking { body.open().collect { sent += it.size } }
             }
         assertEquals("A single use request body can be sent only once", failure.message)
         assertEquals(7, sent, "the refused second send writes no bytes")
@@ -7957,11 +7957,11 @@ class DefaultApiClientUnitTest {
         val body = BodySource.once(java.io.ByteArrayInputStream("payload".toByteArray()))
         val copy = body.withFilename("a.bin")
         var sent = 0
-        runBlocking { copy.chunks().collect { sent += it.size } }
+        runBlocking { copy.open().collect { sent += it.size } }
         assertEquals(7, sent)
         val failure =
             assertThrows(IllegalStateException::class.java) {
-                runBlocking { body.chunks().collect { sent += it.size } }
+                runBlocking { body.open().collect { sent += it.size } }
             }
         assertEquals("A single use request body can be sent only once", failure.message)
         assertEquals(7, sent, "the refused second send writes no bytes")
@@ -8001,7 +8001,7 @@ class DefaultApiClientUnitTest {
                                         "PUT",
                                         origin.url("/items/blob"),
                                         emptyMap(),
-                                        BodySource.fromSupplier { java.io.ByteArrayInputStream(data) },
+                                        BodySource.fromFactory { java.io.ByteArrayInputStream(data) },
                                     )
                                 }
                             assertEquals(200, followed.statusCode, "$status: a replayable body follows it")

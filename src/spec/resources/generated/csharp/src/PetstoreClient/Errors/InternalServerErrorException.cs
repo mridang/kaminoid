@@ -28,7 +28,19 @@ public class InternalServerErrorException : ServerException
         string message,
         ResponseHeaders? responseHeaders = null,
         string? responseBody = null,
-        object? errorBody = null
+        object? errorBody = null,
+        Exception? innerException = null,
+        string? requestMethod = null,
+        string? requestPath = null
     )
-        : base(500, message, responseHeaders, responseBody, errorBody) { }
+        : base(
+            500,
+            message,
+            responseHeaders,
+            responseBody,
+            errorBody,
+            innerException,
+            requestMethod,
+            requestPath
+        ) { }
 }

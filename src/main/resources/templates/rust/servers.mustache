@@ -61,7 +61,7 @@ pub fn server_{{serverIndex}}() -> ServerConfiguration {
 {{/rustClient.serverFactories}}
 
 /// All server configurations in declaration order.
-pub fn all_servers() -> Vec<ServerConfiguration> {
+pub fn all() -> Vec<ServerConfiguration> {
     vec![
 {{#decided.clientServerConfigs}}
         server_{{serverIndex}}(),
@@ -76,7 +76,7 @@ pub fn all_servers() -> Vec<ServerConfiguration> {
 /// Returns [`ConfigurationException::InvalidArgument`] when no server has that
 /// name; the message lists the known names.
 pub fn by_name(name: &str) -> Result<ServerConfiguration, ConfigurationException> {
-    let servers = all_servers();
+    let servers = all();
     let known: Vec<&str> = servers
         .iter()
         .map(ServerConfiguration::name)

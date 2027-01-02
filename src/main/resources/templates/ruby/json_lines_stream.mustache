@@ -51,6 +51,7 @@ module {{moduleName}}
 
     # The boundary parameter of a Content-Type, quoted or bare.
     BOUNDARY_PARAMETER = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^;\s]*))/i
+    private_constant :RECORD_SEPARATOR, :MULTIPART_MIXED, :RECORD_MEDIA_TYPE, :LINE_MEDIA_TYPE, :BOUNDARY_PARAMETER
 
     # @param source [ByteStream] the open body; this stream closes it
     # @param decoder [#call, nil] decodes one line, or one record, into an item, or nil to hand each line over as a string

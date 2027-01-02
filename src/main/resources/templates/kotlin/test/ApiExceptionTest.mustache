@@ -875,6 +875,8 @@ class ApiExceptionTest {
         assertEquals(409, ConflictException().statusCode)
         assertEquals(422, UnprocessableEntityException().statusCode)
         assertEquals(429, TooManyRequestsException().statusCode)
+        assertEquals(null, TooManyRequestsException().retryAfter)
+        assertEquals(kotlin.time.Duration.parse("2s"), TooManyRequestsException(retryAfter = kotlin.time.Duration.parse("2s")).retryAfter)
         assertEquals(500, InternalServerErrorException().statusCode)
     }
 

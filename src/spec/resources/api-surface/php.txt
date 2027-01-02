@@ -2300,6 +2300,8 @@ PetstoreClient\Api\TasksApiInterface::abstract public function getCurrentTask(?P
 PetstoreClient\Api\TasksApiInterface::abstract public function getCurrentTaskAsRequest(?PetstoreClient\Api\Options\GetCurrentTaskOptions $options = NULL): PetstoreClient\BuiltRequest [doc $options: PetstoreClient\Api\Options\GetCurrentTaskOptions|null; throws PetstoreClient\Errors\ApiException]
 PetstoreClient\Api\TasksApiInterface::abstract public function getCurrentTaskWithHttpInfo(?PetstoreClient\Api\Options\GetCurrentTaskOptions $options = NULL): PetstoreClient\ApiResult [doc $options: PetstoreClient\Api\Options\GetCurrentTaskOptions|null; return PetstoreClient\ApiResult<PetstoreClient\Models\Task>; throws PetstoreClient\Errors\ApiException; throws PetstoreClient\Errors\CancelledException]
 PetstoreClient\Api\TasksApiInterface::abstract public function getCurrentTaskWithStreamingResponse(?PetstoreClient\Api\Options\GetCurrentTaskOptions $options = NULL): PetstoreClient\ByteStream [doc $options: PetstoreClient\Api\Options\GetCurrentTaskOptions|null; throws PetstoreClient\Errors\ApiException; throws PetstoreClient\Errors\CancelledException]
+PetstoreClient\Auth\AccessTokenInvalidating::abstract public function invalidateAccessToken(): void
+PetstoreClient\Auth\AccessTokenInvalidating::abstract public function invalidateRefusedToken(string $refusedToken): void [doc $refusedToken: string]
 PetstoreClient\Auth\AdminBasicAuthenticator::protected const ENV_VARS = [ 'username' => 'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME', 'password' => 'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD']
 PetstoreClient\Auth\ApiKeyAuthenticator::public function __construct(string $host, string $keyParamName, PetstoreClient\SecretString|string|null $apiKey, PetstoreClient\Auth\ApiKeyLocation $location, ?Closure $apiKeyProvider = NULL) [doc $host: string; $keyParamName: string; $apiKey: string|null; $location: PetstoreClient\Auth\ApiKeyLocation; $apiKeyProvider: Closure|null; throws InvalidArgumentException]
 PetstoreClient\Auth\ApiKeyAuthenticator::public function __debugInfo(): array [doc return array<string,string>]
@@ -2358,6 +2360,8 @@ PetstoreClient\Auth\BearerAuthenticator::public function __construct(string $hos
 PetstoreClient\Auth\BearerAuthenticator::public function __debugInfo(): array [doc return array<string,string>]
 PetstoreClient\Auth\BearerAuthenticator::public function getAuthHeaders(?PetstoreClient\CancellationToken $cancellationToken = NULL): array [doc return array<string,string>]
 PetstoreClient\Auth\BearerAuthenticator::public function getHost(): string
+PetstoreClient\Auth\ChallengeAuthenticator::abstract public function acceptChallenge(string $wwwAuthenticate): bool [doc $wwwAuthenticate: string; return bool]
+PetstoreClient\Auth\ChallengeAuthenticator::abstract public function authorization(string $method, string $requestTarget): ?string [doc $method: string; $requestTarget: string]
 PetstoreClient\Auth\CompositeAuthenticator::public function __construct(array $authenticators) [doc $authenticators: list<PetstoreClient\Auth\Authenticator>; throws InvalidArgumentException]
 PetstoreClient\Auth\CompositeAuthenticator::public function getAuthHeaders(?PetstoreClient\CancellationToken $cancellationToken = NULL): array [doc return array<string,string>]
 PetstoreClient\Auth\CompositeAuthenticator::public function getCookieParams(): array [doc return array<string,string>]
@@ -2402,7 +2406,6 @@ PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::public cons
 PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::public function __construct(string $host, ?string $clientId = NULL, ?string $clientSecret = NULL)
 PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator::public function __construct(string $host, string $clientId, string $clientSecret, string $authorizationUrl, string $tokenUrl, string $redirectUri, array $scopes, ?string $refreshUrl = NULL, ?PetstoreClient\Auth\OAuth\OAuth2TokenManager $tokenManager = NULL) [doc $host: string; $clientId: string; $clientSecret: string; $authorizationUrl: string; $tokenUrl: string; $redirectUri: string; $scopes: string[]; $refreshUrl: string|null]
 PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator::public function __debugInfo(): array [doc return array<string,mixed>]
-PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator::public function adoptPkceVerifier(PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator $previous): void
 PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator::public function buildAuthorizationUrl(?string $state = NULL): string [doc $state: string|null; return string]
 PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator::public function exchangeCode(string $code, ?Closure $idTokenCheck = NULL): void [doc $code: string; $idTokenCheck: callable|null]
 PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator::public function getAuthHeaders(?PetstoreClient\CancellationToken $cancellationToken = NULL): array [doc return array<string,string>; throws LogicException]
@@ -2513,11 +2516,11 @@ PetstoreClient\Auth\ServiceTokenAuthenticator::protected const ENV_VARS = [ 'tok
 PetstoreClient\Auth\SessionCookieAuthenticator::protected const ENV_VARS = [ 'apiKey' => 'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY']
 PetstoreClient\Auth\SessionCookieAuthenticator::public function __construct(string $host, PetstoreClient\SecretString|string|null $apiKey = NULL)
 PetstoreClient\BodySource::public function __toString(): string
-PetstoreClient\BodySource::public function chunks(int $size = 65536): Generator [doc $size: int; return Generator<int,string>; throws LogicException; throws InvalidArgumentException]
 PetstoreClient\BodySource::public function contentType(): ?string
 PetstoreClient\BodySource::public function filename(): ?string
 PetstoreClient\BodySource::public function isReplayable(): bool [doc return bool]
 PetstoreClient\BodySource::public function length(): ?int [doc return int|null; throws InvalidArgumentException]
+PetstoreClient\BodySource::public function open(int $size = 65536): Generator [doc $size: int; return Generator<int,string>; throws LogicException; throws InvalidArgumentException]
 PetstoreClient\BodySource::public function withContentType(string $contentType): PetstoreClient\BodySource [doc $contentType: string]
 PetstoreClient\BodySource::public function withFilename(string $filename): PetstoreClient\BodySource [doc $filename: string]
 PetstoreClient\BodySource::public static function fromFactory(callable $factory, ?int $length = NULL): PetstoreClient\BodySource [doc $factory: callable; $length: int|null; throws InvalidArgumentException]
@@ -2545,7 +2548,6 @@ PetstoreClient\ByteStream::public function isSeekable(): bool
 PetstoreClient\ByteStream::public function isWritable(): bool
 PetstoreClient\ByteStream::public function read(int $length): string [doc $length: int; return string; throws LogicException; throws RuntimeException; throws PetstoreClient\Errors\StreamException; throws PetstoreClient\Errors\NetworkTimeoutException]
 PetstoreClient\ByteStream::public function readAll(): string [doc throws PetstoreClient\Errors\StreamException; throws PetstoreClient\Errors\NetworkTimeoutException]
-PetstoreClient\ByteStream::public function readBounded(int $maxBytes): PetstoreClient\ApiHttpResponse [doc $maxBytes: int; return PetstoreClient\ApiHttpResponse; throws PetstoreClient\Errors\CancelledException]
 PetstoreClient\ByteStream::public function rewind(): void
 PetstoreClient\ByteStream::public function seek(int $offset, int $whence = PetstoreClient\SEEK_SET): void
 PetstoreClient\ByteStream::public function tell(): int
@@ -2715,7 +2717,8 @@ PetstoreClient\Errors\ServiceUnavailableException::public function __construct(s
 PetstoreClient\Errors\StateConflictException::public function __construct(int $statusCode = 0, string $message = '', ?PetstoreClient\ResponseHeaders $responseHeaders = NULL, ?string $responseBody = NULL, ?PetstoreClient\Models\StateConflict $errorBody = NULL, ?Throwable $previous = NULL, ?string $requestMethod = NULL, ?string $requestPath = NULL) [doc $responseHeaders: PetstoreClient\ResponseHeaders|null; $errorBody: PetstoreClient\Models\StateConflict|null; $requestMethod: string|null; $requestPath: string|null]
 PetstoreClient\Errors\StateConflictException::public function getErrorBody(): ?PetstoreClient\Models\StateConflict
 PetstoreClient\Errors\StateConflictException::public static function fromErrorResponse(int $statusCode, ?PetstoreClient\ResponseHeaders $responseHeaders, ?string $responseBody, ?string $requestMethod = NULL, ?string $requestPath = NULL): PetstoreClient\Errors\ApiException [doc $responseHeaders: PetstoreClient\ResponseHeaders|null; $requestMethod: string|null; $requestPath: string|null]
-PetstoreClient\Errors\TooManyRequestsException::public function __construct(string $message = '', ?PetstoreClient\ResponseHeaders $responseHeaders = NULL, ?string $responseBody = NULL, mixed $errorBody = NULL, ?Throwable $previous = NULL, ?string $requestMethod = NULL, ?string $requestPath = NULL)
+PetstoreClient\Errors\TooManyRequestsException::public function __construct(string $message = '', ?PetstoreClient\ResponseHeaders $responseHeaders = NULL, ?string $responseBody = NULL, mixed $errorBody = NULL, ?Throwable $previous = NULL, ?string $requestMethod = NULL, ?string $requestPath = NULL, ?DateInterval $retryAfter = NULL) [doc $retryAfter: DateInterval|null]
+PetstoreClient\Errors\TooManyRequestsException::public function getRetryAfter(): ?DateInterval
 PetstoreClient\Errors\UnauthorizedException::public function __construct(string $message = '', ?PetstoreClient\ResponseHeaders $responseHeaders = NULL, ?string $responseBody = NULL, mixed $errorBody = NULL, ?Throwable $previous = NULL, ?string $requestMethod = NULL, ?string $requestPath = NULL)
 PetstoreClient\Errors\UnexpectedFailureException::public function __construct(int $statusCode = 0, string $message = '', ?PetstoreClient\ResponseHeaders $responseHeaders = NULL, ?string $responseBody = NULL, ?PetstoreClient\Models\UnexpectedFailure $errorBody = NULL, ?Throwable $previous = NULL, ?string $requestMethod = NULL, ?string $requestPath = NULL) [doc $responseHeaders: PetstoreClient\ResponseHeaders|null; $errorBody: PetstoreClient\Models\UnexpectedFailure|null; $requestMethod: string|null; $requestPath: string|null]
 PetstoreClient\Errors\UnexpectedFailureException::public function getErrorBody(): ?PetstoreClient\Models\UnexpectedFailure
@@ -5582,7 +5585,6 @@ PetstoreClient\OperationMetadata::public readonly string $method
 PetstoreClient\OperationMetadata::public readonly string $operationId
 PetstoreClient\OperationMetadata::public readonly string $summary
 PetstoreClient\OperationMetadata::public readonly string $urlTemplate
-PetstoreClient\OperationMetadata::public static function fromArray(array $operation): PetstoreClient\OperationMetadata [doc $operation: array{operationId: string, method: string, urlTemplate: string, tags: list<string>, summary: string, deprecated: bool, security: list<list<array{scheme: string, scopes: list<string>}>>, extensions: array<string,string>}]
 PetstoreClient\Page::public function __construct(promoted array $items, promoted mixed $nextCursor, promoted PetstoreClient\ApiResult $result) [doc $items: list<PetstoreClient\T>; $nextCursor: PetstoreClient\C|null; $result: PetstoreClient\ApiResult<mixed>]
 PetstoreClient\Page::public function __debugInfo(): array [doc return array<string,int>]
 PetstoreClient\Page::public function __toString(): string
@@ -5666,7 +5668,6 @@ PetstoreClient\StreamOptions::public readonly ?string $lastEventId
 PetstoreClient\StreamingApiClient::abstract public function sendStreaming(string $method, string $url, array $headers, mixed $body, ?int $timeoutMs = NULL, ?int $maxRetries = NULL, ?int $idleTimeoutMs = NULL): PetstoreClient\ByteStream [doc $method: string; $url: string; $headers: array<string,string>; $body: mixed; $timeoutMs: int|null; $maxRetries: int|null; $idleTimeoutMs: int|null; return PetstoreClient\ByteStream; throws PetstoreClient\Errors\ApiException]
 PetstoreClient\SystemClock::public function __construct()
 PetstoreClient\SystemClock::public function now(): DateTimeImmutable
-PetstoreClient\SystemClock::public static function of(object $apiClient): Psr\Clock\ClockInterface
 PetstoreClient\SystemSleeper::public function sleep(float $seconds): void
 PetstoreClient\TransportOptions::public function __construct(promoted bool $verifySsl = true, promoted ?string $caCertPath = NULL, promoted ?string $proxy = NULL, promoted ?int $timeout = 60000, promoted bool $followRedirects = true, promoted ?int $maxRedirects = NULL, promoted ?string $userAgent = 'petstoreclient/2.4.1 (php)', promoted array $defaultHeaders = [), promoted bool $injectRequestId = false, promoted int $maxRetries = 2, ?int $idleTimeout = 60000, promoted ?int $maxResponseBytes = NULL, array $contentDecoders = [), promoted ?PetstoreClient\CancellationToken $cancellationToken = NULL, promoted ?Psr\Clock\ClockInterface $clock = NULL, promoted ?PetstoreClient\Sleeper $sleeper = NULL, promoted bool $jitter = true, promoted ?string $idempotencyHeader = NULL, promoted ?string $attemptHeader = NULL, promoted bool $compressRequests = false, promoted bool $http1Only = false) [doc $verifySsl: bool; $caCertPath: string|null; $proxy: string|null; $timeout: int|null; $followRedirects: bool; $maxRedirects: int|null; $userAgent: string|null; $defaultHeaders: array<string,string>; $injectRequestId: bool; $maxRetries: int; $idleTimeout: int|null; $maxResponseBytes: int|null; $contentDecoders: array<string,callable>; $cancellationToken: PetstoreClient\CancellationToken|null; $idempotencyHeader: string|null; $attemptHeader: string|null; $compressRequests: bool; $http1Only: bool]
 PetstoreClient\TransportOptions::public function __debugInfo(): array [doc return array<string,mixed>]
@@ -5854,13 +5855,13 @@ class PetstoreClient\Api\TasksApi extends PetstoreClient\Api\BaseApi implements 
 class PetstoreClient\Auth\ApiKeyAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator
 class PetstoreClient\Auth\BasicAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator
 class PetstoreClient\Auth\BearerAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator
-class PetstoreClient\Auth\DigestAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator
-class PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-class PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-class PetstoreClient\Auth\OAuth\OAuth2DeviceAuthorizationAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+class PetstoreClient\Auth\DigestAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\ChallengeAuthenticator
+class PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+class PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+class PetstoreClient\Auth\OAuth\OAuth2DeviceAuthorizationAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 class PetstoreClient\Auth\OAuth\OAuth2ImplicitAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-class PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-class PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+class PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+class PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator extends PetstoreClient\Auth\BaseAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 class PetstoreClient\BuiltRequest implements Stringable
 class PetstoreClient\Client implements PetstoreClient\ClientInterface
 class PetstoreClient\DefaultApiClient extends PetstoreClient\AbstractApiClient implements PetstoreClient\ApiClient, PetstoreClient\StreamingApiClient
@@ -6216,21 +6217,21 @@ final class PetstoreClient\Auth\AdminBasicAuthenticator extends PetstoreClient\A
 final class PetstoreClient\Auth\ApiKeyHeaderAuthenticator extends PetstoreClient\Auth\ApiKeyAuthenticator implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\ApiKeyQueryAuthenticator extends PetstoreClient\Auth\ApiKeyAuthenticator implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\ApiKeySchemeAuthenticator extends PetstoreClient\Auth\ApiKeyAuthenticator implements PetstoreClient\Auth\Authenticator
-final class PetstoreClient\Auth\ArchiveDigestAuthenticator extends PetstoreClient\Auth\DigestAuthenticator implements PetstoreClient\Auth\Authenticator
+final class PetstoreClient\Auth\ArchiveDigestAuthenticator extends PetstoreClient\Auth\DigestAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\ChallengeAuthenticator
 final class PetstoreClient\Auth\CompositeAuthenticator implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\InternalApiKeyAuthenticator extends PetstoreClient\Auth\ApiKeyAuthenticator implements PetstoreClient\Auth\Authenticator
-final class PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-final class PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 final class PetstoreClient\Auth\OAuth\BrowserAuthImplicitAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ImplicitAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-final class PetstoreClient\Auth\OAuth\DeviceAuthDeviceAuthorizationAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2DeviceAuthorizationAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-final class PetstoreClient\Auth\OAuth\LegacyAuthPasswordAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-final class PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\DeviceAuthDeviceAuthorizationAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2DeviceAuthorizationAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\LegacyAuthPasswordAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 final class PetstoreClient\Auth\OAuth\OAuth2TokenManager
-final class PetstoreClient\Auth\OAuth\PartnerAuthClientCredentialsAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-final class PetstoreClient\Auth\OAuth\PkceAuthAuthorizationCodeAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\PartnerAuthClientCredentialsAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\PkceAuthAuthorizationCodeAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 final class PetstoreClient\Auth\OAuth\PkceAuthImplicitAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ImplicitAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-final class PetstoreClient\Auth\OAuth\SsoAuthAuthenticator extends PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
-final class PetstoreClient\Auth\OAuth\UserAuthAuthorizationCodeAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\SsoAuthAuthenticator extends PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
+final class PetstoreClient\Auth\OAuth\UserAuthAuthorizationCodeAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator implements PetstoreClient\Auth\AccessTokenInvalidating, PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 final class PetstoreClient\Auth\PetStoreBasicAuthenticator extends PetstoreClient\Auth\BasicAuthenticator implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\PetStoreBearerAuthenticator extends PetstoreClient\Auth\BearerAuthenticator implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\ServiceTokenAuthenticator extends PetstoreClient\Auth\BearerAuthenticator implements PetstoreClient\Auth\Authenticator
@@ -6283,7 +6284,9 @@ interface PetstoreClient\Api\PetApiInterface
 interface PetstoreClient\Api\ProblemsApiInterface
 interface PetstoreClient\Api\StoreApiInterface
 interface PetstoreClient\Api\TasksApiInterface
+interface PetstoreClient\Auth\AccessTokenInvalidating extends PetstoreClient\Auth\Authenticator
 interface PetstoreClient\Auth\Authenticator
+interface PetstoreClient\Auth\ChallengeAuthenticator extends PetstoreClient\Auth\Authenticator
 interface PetstoreClient\Auth\HttpAwareAuthenticator extends PetstoreClient\Auth\Authenticator
 interface PetstoreClient\CallHook
 interface PetstoreClient\CallObserver

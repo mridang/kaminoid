@@ -105,7 +105,10 @@ export * from "./errors/index.js";
  * Authentication: the interface, the HTTP-aware extension, and every
  * concrete authenticator the spec's security schemes require.
  */
-export type { Authenticator } from "./auth/authenticator.js";
+export type {
+  AccessTokenInvalidating,
+  Authenticator,
+} from "./auth/authenticator.js";
 export type { HttpAwareAuthenticator } from "./auth/http-aware-authenticator.js";
 export { isHttpAwareAuthenticator } from "./auth/http-aware-authenticator.js";
 export { AuthenticationChallenge } from "./auth/authentication-challenge.js";

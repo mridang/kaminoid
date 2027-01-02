@@ -237,7 +237,7 @@ public interface IApiClient : IDisposable
     ///
     /// The default implementation knows neither the default headers of the transport nor its retry
     /// loop, so it delegates to the ten-argument overload; a transport that adds default headers, or
-    /// that answers <see cref="CompressesRequestsFor"/> with <c>true</c>, should implement this method,
+    /// that answers <see cref="CompressRequestsFor"/> with <c>true</c>, should implement this method,
     /// and so should one that retries, to ask <paramref name="shouldRetry"/>.
     /// </summary>
     /// <param name="method">HTTP method</param>
@@ -576,7 +576,7 @@ public interface IApiClient : IDisposable
     /// </summary>
     /// <param name="omitDefaultHeaders">The names, in any case, of the default headers the call leaves out.</param>
     /// <returns><c>true</c> when serialized bodies are compressed.</returns>
-    bool CompressesRequestsFor(IReadOnlyList<string> omitDefaultHeaders) => false;
+    bool CompressRequestsFor(IReadOnlyList<string> omitDefaultHeaders) => false;
 
     /// <summary>
     /// The clock this transport reads time from: token and discovery expiry, HTTP dates, call

@@ -22,7 +22,6 @@ import '../auth/auth_server_client.dart';
 import '../auth/authenticator.dart';
 import '../auth/base_authenticator.dart';
 import '../auth/challenge_responder.dart';
-import '../auth/digest_authenticator.dart';
 import '../auth/http_aware_authenticator.dart';
 import '../body_source.dart';
 import '../built_request.dart';
@@ -538,7 +537,7 @@ class BaseApi {
             : null,
         compresses:
             transportClient is AbstractApiClient &&
-            transportClient.compressesRequests,
+            transportClient.compressRequests,
       ),
     );
   }
@@ -587,7 +586,7 @@ class BaseApi {
       /* A Digest authenticator the callback gave has not seen this challenge yet:
        * it takes the challenge, so the replay carries its answer (D192). */
       final current = prepared.credentials;
-      if (current is DigestAuthenticator) {
+      if (current is ChallengeAuthenticator) {
         current.acceptChallenge(
           response.headers.values('www-authenticate').join(', '),
         );
@@ -674,7 +673,7 @@ class BaseApi {
       authNames.addAll(authHeaders.keys.map((name) => name.toLowerCase()));
       /* HTTP Digest (D192): the answer to the remembered challenge, for
        * this method and request target, once the authenticator has one. */
-      if (credentials is DigestAuthenticator) {
+      if (credentials is ChallengeAuthenticator) {
         final answer = credentials.authorization(
           call.method.toUpperCase(),
           _requestTargetOf(requestUrl),
@@ -836,8 +835,8 @@ class BaseApi {
     final jitter = apiClient is ClockedApiClient
         ? (apiClient as ClockedApiClient).jitter
         : true;
-    var started = timeSource.elapsed();
-    int elapsedMs() => (timeSource.elapsed() - started).inMilliseconds;
+    var started = timeSource.monotonic();
+    int elapsedMs() => (timeSource.monotonic() - started).inMilliseconds;
     /* The headers of the last attempt, which name the token a 401 refused. */
     var sentHeaders = const <String, String>{};
     /* Whether the last attempt sent a compressed body. */
@@ -940,7 +939,7 @@ class BaseApi {
       if (challenged == null || reauthenticated) {
         return false;
       }
-      final askedAt = timeSource.elapsed();
+      final askedAt = timeSource.monotonic();
       final given = await _answeredByCallback(
         prepared,
         challenged,
@@ -949,7 +948,7 @@ class BaseApi {
       );
       /* A person may have had to answer, so the wait is no part of the time of
        * the call. */
-      started += timeSource.elapsed() - askedAt;
+      started += timeSource.monotonic() - askedAt;
       if (!given) {
         return false;
       }
@@ -1074,7 +1073,7 @@ class BaseApi {
               !reauthenticated &&
               replayable &&
               !prepared.ownAuthorization &&
-              effectiveAuth is DigestAuthenticator) {
+              effectiveAuth is ChallengeAuthenticator) {
             /* HTTP Digest (D192): the first request goes without credentials.
              * A Digest challenge the authenticator accepts is answered and the
              * request replayed once; anything else leaves the 401 as it is. */
@@ -2895,7 +2894,7 @@ class _CallRun {
     }
     /* The clock is read once the hook's start has returned, so the time the
      * hook itself takes is not part of the call's duration. */
-    _startedAt = _clock.elapsed();
+    _startedAt = _clock.monotonic();
     headers.forEach((name, value) {
       if (before[name] != value) {
         _edits[name] = value;
@@ -2927,7 +2926,7 @@ class _CallRun {
   /// the observer is given in its [CallOutcome]. Zero before the hook started.
   Duration _duration() {
     final started = _startedAt;
-    return started == null ? Duration.zero : _clock.elapsed() - started;
+    return started == null ? Duration.zero : _clock.monotonic() - started;
   }
 
   /// Runs [body] and tells the observer how it ended: [describe] gives the

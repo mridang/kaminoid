@@ -256,7 +256,7 @@ A list whose page body carries the next URL in a property (a next URL list) is f
 
 ### Custom HTTP client
 
-`TransportOptionsBuilder.session(_:)` sends every request through your own `URLSession`
+`TransportOptionsBuilder.httpClient(_:)` sends every request through your own `URLSession`
 you supply. The timeout, `User-Agent`, default headers and request id still
 apply on top. You own the session: `close()` never invalidates it. A session
 cannot be combined with the SDK's own `proxy`, `caCertPath` or `verifySsl(false)`,

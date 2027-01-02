@@ -18,6 +18,7 @@ namespace PetstoreClient\Auth\OAuth;
 
 use PetstoreClient\ApiClient;
 use PetstoreClient\CancellationToken;
+use PetstoreClient\Auth\AccessTokenInvalidating;
 use PetstoreClient\Auth\BaseAuthenticator;
 use PetstoreClient\Auth\HttpAwareAuthenticator;
 use PetstoreClient\Errors\OAuth2ServerException;
@@ -38,7 +39,8 @@ use PetstoreClient\Errors\OAuth2ServerException;
  * @category Class
  * @package  PetstoreClient
  */
-class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
     /** @var string API base URL. */
     private readonly string $host;
@@ -299,6 +301,8 @@ class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator implements 
      * Takes over the PKCE verifier of an authorization URL that the previous delegate built
      * but that has not been exchanged yet, so a rediscovery between the URL and the exchange
      * keeps the verifier that the challenge in the URL was made from.
+     *
+     * @internal Not part of the public API; called by the OpenID Connect authenticator.
      */
     public function adoptPkceVerifier(self $previous): void
     {

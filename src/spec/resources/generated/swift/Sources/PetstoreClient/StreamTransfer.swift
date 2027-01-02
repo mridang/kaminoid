@@ -334,7 +334,7 @@ final class StreamTransfer: NSObject, URLSessionDataDelegate, StreamFlowControl,
 
   /// The clock reading in nanoseconds, for the silence of the body.
   private func now() -> UInt64 {
-    let parts = clock.uptime().components
+    let parts = clock.monotonic().components
     return UInt64(max(parts.seconds, 0)) &* 1_000_000_000
       &+ UInt64(max(parts.attoseconds, 0) / 1_000_000_000)
   }

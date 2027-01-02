@@ -177,7 +177,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
     }
 
     tokens = [Keyword.get(opts, :cancellation_token)]
-    started = token_clock(self).monotonic_ms()
+    started = token_clock(self).monotonic()
 
     poll(self, authorization, params, {authorization.interval, started}, tokens)
   end
@@ -191,7 +191,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
     clock = token_clock(self)
     :ok = PetstoreClient.CancellationToken.check!(tokens)
 
-    if clock.monotonic_ms() - started + interval * 1000 > authorization.expires_in * 1000 do
+    if clock.monotonic() - started + interval * 1000 > authorization.expires_in * 1000 do
       raise PetstoreClient.Errors.OAuth2TokenException,
         message: "Device authorization expired before the user approved it"
     end
@@ -227,12 +227,12 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
   defp pause(clock, milliseconds, [nil]), do: clock.sleep(milliseconds)
 
   defp pause(clock, milliseconds, tokens) do
-    pause_until(clock, clock.monotonic_ms() + milliseconds, tokens)
+    pause_until(clock, clock.monotonic() + milliseconds, tokens)
   end
 
   defp pause_until(clock, stop_at, tokens) do
     :ok = PetstoreClient.CancellationToken.check!(tokens)
-    left = stop_at - clock.monotonic_ms()
+    left = stop_at - clock.monotonic()
 
     if left > 0 do
       clock.sleep(min(left, 10))

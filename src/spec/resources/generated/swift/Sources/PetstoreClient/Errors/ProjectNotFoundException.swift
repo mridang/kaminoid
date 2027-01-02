@@ -49,13 +49,13 @@ public class ProjectNotFoundException: NotFoundException, @unchecked Sendable {
     requestMethod: String?,
     requestPath: String?
   ) -> ApiException {
-    return describedFactory(nil)(statusCode, headers, body, requestMethod, requestPath)
+    return describedFactory(nil)(requestMethod, requestPath, statusCode, headers, body)
   }
 
   /// The factory of a response declared with this schema. The message of its
   /// error is the description when the server sent no words.
   override class func describedFactory(_ description: String?) -> ErrorFactory {
-    return { statusCode, headers, body, requestMethod, requestPath in
+    return { requestMethod, requestPath, statusCode, headers, body in
       build(
         statusCode: statusCode, headers: headers, body: body,
         requestMethod: requestMethod, requestPath: requestPath, description: description)

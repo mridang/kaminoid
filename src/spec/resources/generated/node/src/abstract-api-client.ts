@@ -237,12 +237,11 @@ export abstract class AbstractApiClient implements ApiClient {
    * Create a client configured from the given {@link TransportOptions}.
    *
    * @param transportOptions transport configuration to apply
-   * @param clock the clock for time reads and waits; the system clock by default
    */
-  constructor(transportOptions?: TransportOptions, clock: Clock = systemClock) {
+  constructor(transportOptions?: TransportOptions) {
     this.transportOptions =
       transportOptions ?? TransportOptions.builder().build();
-    this.clock = clock;
+    this.clock = this.transportOptions.clock ?? systemClock;
     this.jitter = this.transportOptions.jitter;
   }
 

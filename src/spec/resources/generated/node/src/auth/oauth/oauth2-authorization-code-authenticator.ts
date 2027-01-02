@@ -9,6 +9,7 @@
 
 import type { ApiClient } from "../../api-client.js";
 import { BaseAuthenticator } from "../base-authenticator.js";
+import type { AccessTokenInvalidating } from "../authenticator.js";
 import type { HttpAwareAuthenticator } from "../http-aware-authenticator.js";
 import { OAuth2TokenManager } from "./oauth2-token-manager.js";
 import type { OAuth2Token, TokenListener } from "./oauth2-token.js";
@@ -136,7 +137,7 @@ export interface PkceState {
  */
 export class OAuth2AuthorizationCodeAuthenticator
   extends BaseAuthenticator
-  implements HttpAwareAuthenticator
+  implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
   private readonly host: string;
   private readonly clientId: string;

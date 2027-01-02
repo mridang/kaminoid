@@ -11,5 +11,11 @@ class TooManyRequestsException extends ClientException {
     super.cause,
     super.requestMethod,
     super.requestPath,
+    this.retryAfter,
   }) : super(statusCode: 429);
+
+  /// The wait the server asked for with `Retry-After-Ms` or `Retry-After`,
+  /// capped at 60 seconds, or null when neither header is present or
+  /// understood.
+  final Duration? retryAfter;
 }

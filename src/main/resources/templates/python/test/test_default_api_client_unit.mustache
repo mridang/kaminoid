@@ -1,3 +1,4 @@
+import dataclasses
 import asyncio
 import gzip
 import io
@@ -485,7 +486,7 @@ class TestDefaultApiClientUnit:
             def request(self, method: str, url: str, **kwargs: Any) -> Any:
                 return _FakeResp(200, HTTPHeaderDict([("x-multi", "a"), ("x-multi", "b")]))
 
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=_Pool())
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=_Pool())
         response = client.send_request("GET", "https://example.com/x", {}, None)
         assert response.headers.get_all("x-multi") == ("a", "b")
 
@@ -600,7 +601,7 @@ class TestDefaultApiClientUnit:
                 handle.cancel()
                 raise urllib3.exceptions.ProtocolError("Connection aborted.")
 
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=_Pool())
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=_Pool())
         with pytest.raises(RuntimeError, match='cancelled'):
             client.send_request('GET', 'https://example.com/x', {}, None, handle=handle)
         assert sent == ['https://example.com/x']
@@ -618,7 +619,7 @@ class TestDefaultApiClientUnit:
 
         client = DefaultApiClient(
             TransportOptions.builder().default_header('X-Config', 'c').default_header('X-Kept', 'k').build(),
-            pool_manager=_Pool(),
+            http_client=_Pool(),
         )
         response = client.send_request('POST', 'https://example.com/x', {}, {'name': 'rex'}, omit_default_headers=['x-config'])
 
@@ -642,7 +643,7 @@ class TestDefaultApiClientUnit:
                 raise urllib3.exceptions.ReadTimeoutError(cast(Any, None), 'https://example.com/x', 'timed out')
 
         handle = RequestHandle()
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=_Pool())
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=_Pool())
         with pytest.raises(NetworkTimeoutException):
             client.send_request('GET', 'https://example.com/x', {}, None, handle=handle)
         assert not handle.cancelled
@@ -1351,7 +1352,7 @@ class TestNoRedirectOnTokenPost:
         pool = self._make_pool([
             _FakeResp(status, {"location": "https://attacker.example.com/steal"}),
         ])
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         result = client.send_request(
             "POST",
             "https://auth.example.com/token",
@@ -1379,7 +1380,7 @@ class TestNoRedirectOnTokenPost:
                 return _FakeResp(200, {})
 
         pool = _Pool()
-        client = DefaultApiClient(TransportOptions.builder().timeout(7000).build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().timeout(7000).build(), http_client=pool)
         client.send_request("GET", "https://example.com/x", {}, None)
         client.send_request("GET", "https://example.com/x", {}, None, no_redirect=True)
         client.send_request("GET", "https://example.com/x", {}, None, no_redirect=True)
@@ -1414,7 +1415,7 @@ class TestBodyReplayOnTlsDowngrade:
             pool = _Pool()
             transport = TransportOptions.builder().follow_redirects(True).build()
             try:
-                outcome: Any = DefaultApiClient(transport, pool_manager=pool).send_request(
+                outcome: Any = DefaultApiClient(transport, http_client=pool).send_request(
                     "POST", "https://example.com/secure", {"Content-Type": "application/json"}, body
                 ).status_code
             except ApiException as error:
@@ -1450,7 +1451,7 @@ class TestBodyReplayOnTlsDowngrade:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         with pytest.raises(ApiException) as excinfo:
             client.send_request(
                 "POST",
@@ -1482,7 +1483,7 @@ class TestBodyReplayOnTlsDowngrade:
                 return redirect
 
         transport = TransportOptions.builder().follow_redirects(True).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         with pytest.raises(ApiException):
             client.send_request(
                 "POST",
@@ -1508,7 +1509,7 @@ class TestBodyReplayOnTlsDowngrade:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             "POST",
             "https://example.com/secure",
@@ -1533,7 +1534,7 @@ class TestBodyReplayOnTlsDowngrade:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             "POST",
             "http://example.com/insecure",
@@ -1558,7 +1559,7 @@ class TestRedirectKeepsTheRequestOnTheHop:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             'PUT',
             'https://example.com/start',
@@ -1585,7 +1586,7 @@ class TestRedirectKeepsTheRequestOnTheHop:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request('GET', 'https://example.com/secure', {}, None)
         assert pool.calls == [
             ('GET', 'https://example.com/secure'),
@@ -1597,11 +1598,11 @@ class TestCallerPoolManagerRedirects:
     def test_a_transport_that_follows_redirects_on_its_own_is_refused_since_the_sdk_manages_redirects(self) -> None:
         pool = urllib3.PoolManager(retries=urllib3.Retry(redirect=5))
         with pytest.raises(ValueError):
-            DefaultApiClient(TransportOptions.builder().build(), pool_manager=pool)
+            DefaultApiClient(TransportOptions.builder().build(), http_client=pool)
 
     def test_a_supplied_transport_that_does_not_follow_redirects_on_its_own_is_accepted(self) -> None:
         pool = urllib3.PoolManager(retries=urllib3.Retry(redirect=False))
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=pool)
         assert client is not None
 
 
@@ -1625,7 +1626,7 @@ class TestContentLengthStrippedOnRedirect:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             "POST",
             "https://example.com/start",
@@ -1660,7 +1661,7 @@ class TestContentLengthStrippedOnRedirect:
 
         pool = _Pool()
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         client.send_request(method, "https://example.com/start", {"Content-Type": "application/json"})
         return pool.calls
@@ -1686,14 +1687,14 @@ class TestRedirectRefusals:
 
         return DefaultApiClient(
             TransportOptions.builder().follow_redirects(True).max_redirects(2).build(),
-            pool_manager=_Pool(),
+            http_client=_Pool(),
         )
 
     def test_refuses_to_replay_post_body_when_redirected_from_https_to_http(self) -> None:
         from {{packageName}}.errors import ApiException
 
         pool = _ScriptedPool((307, "http://downgraded.example.com/landed"))
-        client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).build(), http_client=pool)
         with pytest.raises(ApiException) as excinfo:
             client.send_request("POST", "https://secure.example.com/start", {}, b"\x01\x02\x03")
         assert len(pool.calls) == 1
@@ -1732,7 +1733,7 @@ class TestRedirectBudgetAndOptOut:
                 return responses.pop(0)
 
         transport = TransportOptions.builder().follow_redirects(True).max_redirects(2).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         response = client.send_request("GET", "https://example.com/start", {}, None)
         assert response.status_code == 302
         assert responses == []
@@ -1748,7 +1749,7 @@ class TestRedirectBudgetAndOptOut:
                 return _FakeResp(302, {"location": "https://example.com/next"})
 
         transport = TransportOptions.builder().follow_redirects(True).max_redirects(1).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         with pytest.raises(ApiException) as excinfo:
             client.send_request("GET", "https://example.com/start", {}, None)
         assert type(excinfo.value) is ApiException
@@ -1767,7 +1768,7 @@ class TestRedirectMessagesKeepTheQueryOut:
                 return _FakeResp(307, {"location": "http://example.com/insecure?t=2"})
 
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=_Pool()
+            TransportOptions.builder().follow_redirects(True).build(), http_client=_Pool()
         )
         with pytest.raises(ApiException) as excinfo:
             client.send_request(
@@ -1797,7 +1798,7 @@ class TestHeaderMergeIsCaseInsensitive:
                 return _FakeResp(200, {})
 
         pool = _Pool()
-        DefaultApiClient(pool_manager=pool).send_request(
+        DefaultApiClient(http_client=pool).send_request(
             method, "https://example.com/x", headers, body
         )
         self.body = pool.body
@@ -1830,7 +1831,7 @@ class TestHeaderMergeIsCaseInsensitive:
             .default_header("accept-encoding", "identity")
             .build()
         )
-        DefaultApiClient(transport, pool_manager=pool).send_request(
+        DefaultApiClient(transport, http_client=pool).send_request(
             "GET", "https://example.com/x", {"Accept": "application/json"}, None
         )
 
@@ -1842,7 +1843,7 @@ class TestHeaderMergeIsCaseInsensitive:
 
         pool.sent = {}
         DefaultApiClient(
-            TransportOptions.builder().default_header("X-Override", "transport").build(), pool_manager=pool
+            TransportOptions.builder().default_header("X-Override", "transport").build(), http_client=pool
         ).send_request("GET", "https://example.com/x", {"x-override": "caller"}, None)
         assert [k for k in pool.sent if k.lower() == "x-override"] == ["x-override"]
         assert pool.sent["x-override"] == "caller"
@@ -1890,7 +1891,7 @@ class TestAuthRequestsOmitTheCallersDefaultHeaders:
         pool = _Pool()
         builder = TransportOptions.builder().follow_redirects(True)
         options = builder.default_header("X-Default", "d").build()
-        response = DefaultApiClient(options, pool_manager=pool).send_request(
+        response = DefaultApiClient(options, http_client=pool).send_request(
             "GET", "https://example.com/start", {}, None, no_default_headers=True
         )
         assert response.status_code == 200
@@ -1916,7 +1917,7 @@ class TestNoRedirectKeepsTheCallersDefaultHeaders:
 
         pool = _Pool()
         options = TransportOptions.builder().default_header("X-Default", "d").build()
-        DefaultApiClient(options, pool_manager=pool).send_request("GET", "https://example.com/x", {}, None, no_redirect=True)
+        DefaultApiClient(options, http_client=pool).send_request("GET", "https://example.com/x", {}, None, no_redirect=True)
         assert pool.sent["X-Default"] == "d"
 
 
@@ -1928,7 +1929,7 @@ class TestRedirectLocationResolution:
 
     def test_a_location_holding_only_a_query_keeps_the_redirected_path_and_replaces_its_query(self) -> None:
         pool = _RedirectPool("?b=2")
-        client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).build(), http_client=pool)
         client.send_request("GET", "http://example.test/start?a=1", {}, None)
         assert len(pool.calls) == 2
         assert pool.calls[1][1] == "http://example.test/start?b=2"
@@ -2040,7 +2041,7 @@ class TestRedirectExhaustion:
             .max_redirects(3)
             .build()
         )
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         with pytest.raises(ApiException) as excinfo:
             client.send_request("GET", "https://example.com/start", {}, None)
         assert "too many redirects" in str(excinfo.value.message or "").lower()
@@ -2066,7 +2067,7 @@ class TestRedirectExhaustion:
             .max_redirects(3)
             .build()
         )
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         with pytest.raises(ApiException):
             client.send_request("GET", "https://example.com/start", {}, None)
         assert len(responses) == 4
@@ -2082,7 +2083,7 @@ class TestRedirectExhaustion:
                 return _FakeResp(302, {})
 
         transport = TransportOptions.builder().follow_redirects(True).max_redirects(0).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         response = client.send_request("GET", "https://example.com/start", {}, None)
         assert response.status_code == 302
 
@@ -2106,7 +2107,7 @@ class TestRedirectExhaustion:
 
         pool = _Pool()
         transport = TransportOptions.builder().follow_redirects(True).timeout(100).build()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         with pytest.raises(NetworkTimeoutException):
             client.send_request("GET", "http://example.com/start", {}, None)
         assert pool.calls == 2
@@ -2158,7 +2159,7 @@ class TestUseAfterClose:
             def clear(self) -> None:
                 return None
 
-        client = DefaultApiClient(pool_manager=_Pool())
+        client = DefaultApiClient(http_client=_Pool())
 
         def run() -> None:
             results.append(client.send_request("GET", "https://example.com/x", {}, None))
@@ -2251,7 +2252,7 @@ class TestBodyReadErrorWrapped:
                 return _StalledBodyResp()
 
         transport = TransportOptions.builder().follow_redirects(False).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         with pytest.raises(NetworkTimeoutException) as excinfo:
             client.send_request("GET", "https://example.com/x", {}, None)
         assert excinfo.value.status_code == 0
@@ -2288,7 +2289,7 @@ class TestBodyReadErrorWrapped:
                 return _ReadFailResp()
 
         transport = TransportOptions.builder().follow_redirects(False).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         with pytest.raises(NetworkException) as excinfo:
             client.send_request("GET", "https://example.com/x", {}, None)
         assert excinfo.value.status_code == 0
@@ -2326,7 +2327,7 @@ class TestNetworkErrors:
             def request(self, method: str, url: str, **kwargs: Any) -> Any:
                 raise urllib3.exceptions.ProtocolError('connection dropped')
 
-        dropped = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=_Pool())
+        dropped = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=_Pool())
         with pytest.raises(NetworkException):
             dropped.send_request("GET", "https://example.com/x", {}, None)
 
@@ -2356,7 +2357,7 @@ class TestNetworkErrors:
                 )
 
         with pytest.raises(NetworkTimeoutException):
-            DefaultApiClient(pool_manager=_Pool()).send_request("GET", "https://example.test/x", {}, None)
+            DefaultApiClient(http_client=_Pool()).send_request("GET", "https://example.test/x", {}, None)
 
 
     def test_a_timeout_set_on_the_callers_own_http_client_raises_the_network_timeout_error(self, raw_server: Any) -> None:
@@ -2368,7 +2369,7 @@ class TestNetworkErrors:
         server = raw_server(lambda connection: connection.hold())
         supplied = urllib3.PoolManager(timeout=0.05, retries=False)
         options = TransportOptions.builder().timeout(None).max_retries(0).build()
-        client = DefaultApiClient(options, pool_manager=supplied)
+        client = DefaultApiClient(options, http_client=supplied)
         with pytest.raises(NetworkTimeoutException) as excinfo:
             client.send_request('GET', server.url('/slow'), {}, None)
         assert isinstance(excinfo.value, NetworkException)
@@ -2396,7 +2397,7 @@ class TestNetworkErrors:
                     no_pool, url, urllib3.exceptions.ConnectTimeoutError(no_pool, "connect timed out")
                 )
 
-        client = DefaultApiClient(pool_manager=_Pool())
+        client = DefaultApiClient(http_client=_Pool())
         with pytest.raises(NetworkTimeoutException) as excinfo:
             client.send_request("GET", "https://example.com/x", {}, None)
         assert type(excinfo.value) is NetworkTimeoutException
@@ -2414,7 +2415,7 @@ class TestNetworkErrors:
             def request(self, method: str, url: str, **kwargs: Any) -> Any:
                 raise urllib3.exceptions.ProtocolError("Connection aborted.")
 
-        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=_Pool())
+        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=_Pool())
         with pytest.raises(NetworkException) as excinfo:
             client.send_request("GET", "https://example.com/x", {}, None)
         assert isinstance(excinfo.value.__cause__, urllib3.exceptions.ProtocolError)
@@ -2437,7 +2438,7 @@ class TestNetworkErrorMessageKeepsTheQueryOut:
                     urllib3.exceptions.ProtocolError("Connection aborted."),
                 )
 
-        client = DefaultApiClient(pool_manager=_Pool())
+        client = DefaultApiClient(http_client=_Pool())
         with pytest.raises(NetworkException) as excinfo:
             client.send_request("GET", "https://example.com/x?api_key=SECRET", {}, None)
         assert "SECRET" not in str(excinfo.value)
@@ -2450,7 +2451,7 @@ class TestPastDeadline:
         from {{packageName}}.errors.network_timeout_exception import NetworkTimeoutException
 
         pool = _RecordingPool()
-        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool)
 
         with pytest.raises(NetworkTimeoutException) as raised:
             client.send_request('GET', 'http://api.invalid/echo', {}, None, False, deadline=time.monotonic() - 1)
@@ -2489,7 +2490,7 @@ class TestCaCertPathFailsFast:
         transport = TransportOptions.builder().verify_ssl(False).build()
 
         with pytest.raises(ValueError, match='do not combine it with proxy, ca_cert_path or verify_ssl'):
-            DefaultApiClient(transport, pool_manager=urllib3.PoolManager())
+            DefaultApiClient(transport, http_client=urllib3.PoolManager())
         assert transport.verify_ssl is False
 
     def test_a_ca_certificate_path_that_does_not_exist_raises_an_argument_error_at_construction(self) -> None:
@@ -2514,13 +2515,13 @@ class TestCaCertPathFailsFast:
             lambda: TransportOptions.builder().verify_ssl(False),
         ):
             with pytest.raises(ValueError) as at_build:
-                setting().pool_manager(pool).build()
+                setting().http_client(pool).build()
             assert str(at_build.value) == message
             with pytest.raises(ValueError) as at_client:
-                DefaultApiClient(setting().build(), pool_manager=pool)
+                DefaultApiClient(setting().build(), http_client=pool)
             assert str(at_client.value) == message
 
-        options = TransportOptions.builder().pool_manager(pool).follow_redirects(False).max_redirects(3).build()
+        options = TransportOptions.builder().http_client(pool).follow_redirects(False).max_redirects(3).build()
         assert options.max_redirects == 3
 
 
@@ -2578,7 +2579,7 @@ class TestApiKeyHeaderStrippedOnCrossOrigin:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             "GET",
             "https://example.com/start",
@@ -2608,7 +2609,7 @@ class TestApiKeyHeaderStrippedOnCrossOrigin:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         client.send_request(
             "GET",
             "https://example.com/start",
@@ -2642,7 +2643,7 @@ class TestRedirectToNonHttpScheme:
 
         transport = TransportOptions.builder().follow_redirects(True).build()
         pool = _Pool()
-        client = DefaultApiClient(transport, pool_manager=pool)
+        client = DefaultApiClient(transport, http_client=pool)
         with pytest.raises(ApiException) as excinfo:
             client.send_request("GET", "https://example.com/start", {}, None)
         assert "non-http" in str(excinfo.value.message or "").lower()
@@ -2666,7 +2667,7 @@ class TestRedirectToNonHttpScheme:
                 return _FakeResp(302, {"location": "file:///etc/passwd"})
 
         transport = TransportOptions.builder().follow_redirects(True).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         with pytest.raises(ApiException) as excinfo:
             client.send_request("GET", "https://example.com/start", {}, None)
         assert not isinstance(excinfo.value, NetworkException)
@@ -2680,7 +2681,7 @@ class TestRedirectToNonHttpScheme:
                 return _FakeResp(302, {"Location": "ftp://example.com/x", "X-Request-Id": "r1"})
 
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=_FtpPool()
+            TransportOptions.builder().follow_redirects(True).build(), http_client=_FtpPool()
         )
         with pytest.raises(ApiException) as excinfo:
             client.send_request("GET", "https://example.com/start", {}, None)
@@ -2700,7 +2701,7 @@ class TestRedirectToNonHttpScheme:
 
         from {{packageName}}.errors import ApiException
 
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=_Pool())
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=_Pool())
         with pytest.raises(ApiException) as excinfo:
             client.send_request("GET", "https://example.com/x", {}, None)
         assert excinfo.value.message == "Unsupported Content-Encoding 'x-custom'"
@@ -2764,7 +2765,7 @@ def _headers_on_second_hop(
     pool = _RedirectPool(location, status)
     client = DefaultApiClient(
         TransportOptions.builder().follow_redirects(True).default_headers(defaults or {}).build(),
-        pool_manager=pool,
+        http_client=pool,
     )
     client.send_request("GET", start, headers, None)
     assert len(pool.calls) == 2
@@ -2910,7 +2911,7 @@ class TestRedirectHopsAndStatuses:
     def test_a_307_redirect_that_keeps_the_scheme_or_upgrades_to_https_is_not_refused(self) -> None:
         pool = _ScriptedPool((307, "https://example.com/upgraded"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         response = client.send_request(
             "POST", "http://example.com/secure", {"Content-Type": "application/json"}, '{"a":1}'
@@ -2925,7 +2926,7 @@ class TestRedirectHopsAndStatuses:
 
         pool = _ScriptedPool((301, "http://example.com/plain"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         with pytest.raises(ApiException) as excinfo:
             client.send_request(
@@ -2939,7 +2940,7 @@ class TestRedirectHopsAndStatuses:
 
         pool = _ScriptedPool((301, "http://localhost/landing"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         with pytest.raises(ApiException):
             client.send_request(
@@ -2950,7 +2951,7 @@ class TestRedirectHopsAndStatuses:
     def test_a_head_request_redirected_with_a_303_stays_head_rather_than_becoming_get(self) -> None:
         pool = _ScriptedPool((303, "https://example.com/elsewhere"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         client.send_request("HEAD", "https://example.com/start", {}, None)
         assert len(pool.calls) == 2
@@ -2960,7 +2961,7 @@ class TestRedirectHopsAndStatuses:
     def test_a_300_or_305_response_is_returned_unchanged_even_with_a_location_header(self, status: int) -> None:
         pool = _ScriptedPool((status, "https://example.com/elsewhere"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         response = client.send_request("GET", "https://example.com/start", {}, None)
         assert len(pool.calls) == 1
@@ -2969,7 +2970,7 @@ class TestRedirectHopsAndStatuses:
     def test_credentials_removed_by_a_cross_origin_redirect_are_not_restored_on_a_later_return(self) -> None:
         pool = _ScriptedPool((302, "https://other.example.com/hop"), (302, "https://example.com/back"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         client.send_request("GET", "https://example.com/start", {"Authorization": "Bearer secret"}, None)
         assert len(pool.calls) == 3
@@ -2979,7 +2980,7 @@ class TestRedirectHopsAndStatuses:
     def test_a_session_the_caller_supplies_still_has_the_sdks_redirect_rules_applied(self) -> None:
         pool = _ScriptedPool((302, "https://example.com/landing"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         response = client.send_request("GET", "https://example.com/start", {}, None)
         assert len(pool.calls) == 2
@@ -2988,7 +2989,7 @@ class TestRedirectHopsAndStatuses:
     def test_a_header_set_for_a_single_call_is_treated_as_a_credential_header_when_a_redirect_is_followed(self) -> None:
         pool = _ScriptedPool((302, "https://other.example.com/end"))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
         client.send_request("GET", "https://example.com/start", {"X-Call-Token": "abc"}, None)
         assert pool.calls[0][2].get("X-Call-Token") == "abc"
@@ -3251,7 +3252,7 @@ class TestInjectedPoolManager:
 
     def test_a_caller_supplied_http_client_or_connection_pool_receives_the_sdks_request(self) -> None:
         pool = _RecordingPool()
-        client = DefaultApiClient(pool_manager=pool)
+        client = DefaultApiClient(http_client=pool)
 
         response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
 
@@ -3259,7 +3260,7 @@ class TestInjectedPoolManager:
         assert pool.requests == [f"{self.base_url}/echo"]
 
         pool = _RecordingPool()
-        client = DefaultApiClient(TransportOptions.builder().pool_manager(pool).build())
+        client = DefaultApiClient(TransportOptions.builder().http_client(pool).build())
 
         response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
 
@@ -3268,7 +3269,7 @@ class TestInjectedPoolManager:
 
     def test_a_client_built_with_a_caller_supplied_http_transport_sends_its_requests_through_it(self) -> None:
         pool = _RecordingPool()
-        client = DefaultApiClient(pool_manager=pool)
+        client = DefaultApiClient(http_client=pool)
 
         client.send_request("GET", f"{self.base_url}/echo", {}, None)
 
@@ -3276,7 +3277,7 @@ class TestInjectedPoolManager:
 
     def test_injected_http_client_receives_the_request_with_sdk_defaults_applied(self) -> None:
         transport = TransportOptions.builder().user_agent("Injected/1.0").default_header("X-Default", "d").build()
-        client = DefaultApiClient(transport, pool_manager=_RecordingPool())
+        client = DefaultApiClient(transport, http_client=_RecordingPool())
 
         response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
 
@@ -3287,7 +3288,7 @@ class TestInjectedPoolManager:
 
     def test_close_never_closes_a_caller_supplied_http_client(self) -> None:
         pool = _RecordingPool()
-        client = DefaultApiClient(pool_manager=pool)
+        client = DefaultApiClient(http_client=pool)
 
         client.close()
 
@@ -3315,7 +3316,7 @@ class TestInjectedPoolManager:
         self, transport: TransportOptions
     ) -> None:
         with pytest.raises(ValueError, match="A supplied PoolManager"):
-            DefaultApiClient(transport, pool_manager=_RecordingPool())
+            DefaultApiClient(transport, http_client=_RecordingPool())
 
 
 class TestRetryPolicy:
@@ -3453,7 +3454,7 @@ class TestRetryPolicy:
 
         pool = _Pool()
         client = DefaultApiClient(
-            TransportOptions.builder().timeout(600000).build(), pool_manager=pool
+            TransportOptions.builder().timeout(600000).build(), http_client=pool
         )
 
         client.send_request(
@@ -3493,7 +3494,7 @@ class TestTransportBehaviours:
             def request(self, method: str, url: str, **kwargs: Any) -> Any:
                 return _FakeResp(200, {})
 
-        client = DefaultApiClient(pool_manager=_Pool())
+        client = DefaultApiClient(http_client=_Pool())
 
         response = client.send_request("GET", "https://example.com/x", {}, None)
 
@@ -3531,7 +3532,7 @@ class TestTransportBehaviours:
         from {{packageName}}.errors import {{rootErrorClassName}}
 
         pool = _RecordingPool()
-        client = DefaultApiClient(pool_manager=pool)
+        client = DefaultApiClient(http_client=pool)
 
         with pytest.raises({{rootErrorClassName}}):
             client.send_request('GET', 'https://api.example.test/v1/items?limit=2', {'X-Caller': 'a'})
@@ -3596,7 +3597,7 @@ class TestRelativeRedirectTargets:
     def test_a_relative_location_is_resolved_against_the_url_of_the_request_that_received_the_redirect(self) -> None:
         pool = _ScriptedPool((302, 'd/e'), (302, '../../f?x=1'))
         client = DefaultApiClient(
-            TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
+            TransportOptions.builder().follow_redirects(True).build(), http_client=pool
         )
 
         response = client.send_request('GET', 'https://api.invalid/a/b/c', {}, None)
@@ -3616,7 +3617,7 @@ class TestRelativeRedirectTargets:
         ]
         for start, location, expected in cases:
             pool = _RedirectPool(location)
-            client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool)
+            client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).build(), http_client=pool)
 
             response = client.send_request('GET', start, {}, None)
 
@@ -3642,7 +3643,7 @@ class TestDeadlineAndCancellationClassification:
 
         pool = _Pool()
         client = DefaultApiClient(
-            TransportOptions.builder().timeout(2000).build(), pool_manager=pool
+            TransportOptions.builder().timeout(2000).build(), http_client=pool
         )
 
         client.send_request("GET", "https://example.com/x", {}, None)
@@ -3672,11 +3673,11 @@ class TestDeadlineAndCancellationClassification:
 
         timed_out = _Pool(urllib3.exceptions.ConnectTimeoutError(None, 'connect timed out'))
         with pytest.raises(NetworkTimeoutException):
-            DefaultApiClient(pool_manager=timed_out).send_request('GET', 'https://example.com/x', {}, None)
+            DefaultApiClient(http_client=timed_out).send_request('GET', 'https://example.com/x', {}, None)
 
         refused = _Pool(urllib3.exceptions.NewConnectionError(HTTPConnection('example.com'), 'connection refused'))
         with pytest.raises(NetworkException) as excinfo:
-            DefaultApiClient(pool_manager=refused).send_request('GET', 'https://example.com/x', {}, None)
+            DefaultApiClient(http_client=refused).send_request('GET', 'https://example.com/x', {}, None)
 
         assert not isinstance(excinfo.value, NetworkTimeoutException)
 
@@ -3687,7 +3688,7 @@ class TestCancelSignalAlreadyAborted:
 
         handle = RequestHandle()
         handle.cancel()
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=_ScriptedPool())
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=_ScriptedPool())
         with pytest.raises(RuntimeError, match='cancelled'):
             client.send_request('GET', 'https://example.com/start', {}, None, handle=handle)
 
@@ -3816,7 +3817,7 @@ class TestTransportConnections:
                 return _FakeResp(200, {})
 
         pool = _Pool()
-        DefaultApiClient(pool_manager=pool).send_request('GET', 'https://example.com/start', {}, None)
+        DefaultApiClient(http_client=pool).send_request('GET', 'https://example.com/start', {}, None)
 
         assert [options['redirect'] for options in pool.options] == [False]
         assert pool.options[0]['retries'].redirect == 0
@@ -3858,7 +3859,7 @@ class TestDirectSend:
 
         server = raw_server(script)
         transport = TransportOptions.builder().timeout(1500).max_retries(1).jitter(False).build()
-        client = DefaultApiClient(transport, clock=fake_clock)
+        client = DefaultApiClient(dataclasses.replace(transport, clock=fake_clock))
 
         # Each call spends 1 s of its 1.5 s waiting. A budget shared by the calls would
         # have 0.5 s left for the second one and would refuse its retry.
@@ -4009,7 +4010,7 @@ class TestByteStreamTransport:
             connection.hold()
 
         server = raw_server(script)
-        client = DefaultApiClient(TransportOptions.builder().idle_timeout(300).build(), clock=fake_clock)
+        client = DefaultApiClient(TransportOptions.builder().idle_timeout(300).clock(fake_clock).build())
         stream = await _open_stream(server, '/items/blob', client)
         assert await _read_exactly(stream, 2) == b'ab'
 
@@ -4033,7 +4034,7 @@ class TestByteStreamTransport:
             connection.send('ab')
 
         server = raw_server(script)
-        client = DefaultApiClient(TransportOptions.builder().idle_timeout(300).build(), clock=fake_clock)
+        client = DefaultApiClient(TransportOptions.builder().idle_timeout(300).clock(fake_clock).build())
         started = fake_clock.monotonic()
         stream = await _open_stream(server, '/items/blob', client)
         assert await _read_exactly(stream, 2) == b'ab'
@@ -4720,7 +4721,7 @@ class TestSharedRedirectAndHeaderRules:
                 return answers.pop(0)
 
         transport = TransportOptions.builder().timeout(5000).build()
-        client = DefaultApiClient(transport, pool_manager=_Pool())
+        client = DefaultApiClient(transport, http_client=_Pool())
         assert client.send_request("GET", "https://example.com/start", {}, None).status_code == 200
 
     def test_the_injected_clock_is_honoured_when_it_moves_while_a_request_is_in_flight(self, fake_clock: Any) -> None:
@@ -4732,11 +4733,7 @@ class TestSharedRedirectAndHeaderRules:
                 fake_clock.advance(1.5)
                 return _FakeResp(200, {})
 
-        client = DefaultApiClient(
-            TransportOptions.builder().timeout(60000).max_retries(0).build(),
-            pool_manager=_MovingPool(),
-            clock=fake_clock,
-        )
+        client = DefaultApiClient(TransportOptions.builder().timeout(60000).max_retries(0).clock(fake_clock).build(), http_client=_MovingPool())
         before = fake_clock.monotonic()
 
         assert client.send_request('GET', 'https://api.example.com/items', {}, None).status_code == 200
@@ -4758,11 +4755,7 @@ class TestSharedRedirectAndHeaderRules:
                 return _FakeResp(302, {"location": "https://example.com/next"})
 
         pool = _SlowRedirectPool()
-        client = DefaultApiClient(
-            TransportOptions.builder().timeout(1000).follow_redirects(True).build(),
-            pool_manager=pool,
-            clock=fake_clock,
-        )
+        client = DefaultApiClient(TransportOptions.builder().timeout(1000).follow_redirects(True).clock(fake_clock).build(), http_client=pool)
         with pytest.raises(NetworkTimeoutException):
             client.send_request("GET", "https://example.com/start", {}, None)
         assert pool.hits == 1
@@ -4778,7 +4771,7 @@ class TestSharedRedirectAndHeaderRules:
                 responses.append(_FakeResp(302, {"location": "https://example.com/next"}) if len(responses) < 2 else _FakeResp(200, {}))
                 return responses[-1]
 
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=_Pool())
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=_Pool())
         assert client.send_request("GET", "https://example.com/start", {}, None).status_code == 200
         assert len(responses) == 3
         assert all(response.released for response in responses[:2])
@@ -4798,7 +4791,7 @@ class TestSharedRedirectAndHeaderRules:
                         return _FakeResp(status, {"location": "https://example.com/next"})
                     return _FakeResp(200, {})
 
-            client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=_Pool())
+            client = DefaultApiClient(TransportOptions.builder().build(), http_client=_Pool())
             response = client.send_request("GET", "https://example.com/start", {}, None)
             if status in followed:
                 assert response.status_code == 200, status

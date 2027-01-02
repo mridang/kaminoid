@@ -306,7 +306,7 @@ public final class Client: ClientProtocol, Sendable {
   /// completes, and a request made afterwards throws
   /// ``ConfigurationException/invalidState(_:)`` (`ApiClient has been closed and can no
   /// longer send requests`). A second call does nothing. A `URLSession` supplied
-  /// through ``TransportOptionsBuilder/session(_:)`` belongs to the caller and is
+  /// through ``TransportOptionsBuilder/httpClient(_:)`` belongs to the caller and is
   /// never invalidated.
   public func close() {
     ownedClient.close()

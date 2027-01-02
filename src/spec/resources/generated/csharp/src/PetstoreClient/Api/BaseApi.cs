@@ -1007,7 +1007,7 @@ public abstract class BaseApi
     /// Bearer token drops whatever token is cached.
     /// </summary>
     private static void DropRefusedToken(
-        IInvalidatableAuthenticator authenticator,
+        IAccessTokenInvalidating authenticator,
         Dictionary<string, string> headers
     )
     {
@@ -1760,7 +1760,7 @@ public abstract class BaseApi
                multipart body are sent as they are. */
             if (
                 requestBody is string { Length: > 0 } serialized
-                && ApiClient.CompressesRequestsFor(omitHeaders)
+                && ApiClient.CompressRequestsFor(omitHeaders)
                 && !headers.Keys.Contains("Content-Encoding", StringComparer.OrdinalIgnoreCase)
             )
             {
@@ -1926,13 +1926,13 @@ public abstract class BaseApi
                 && response.StatusCode == 401
                 && !ownAuthorization
                 && (
-                    effectiveAuth is IInvalidatableAuthenticator
+                    effectiveAuth is IAccessTokenInvalidating
                     || AcceptsChallenge(effectiveAuth, response.Headers)
                 )
                 && isReplayable
             )
             {
-                if (effectiveAuth is IInvalidatableAuthenticator invalidatable)
+                if (effectiveAuth is IAccessTokenInvalidating invalidatable)
                 {
                     DropRefusedToken(invalidatable, sentHeaders);
                 }
@@ -3041,7 +3041,7 @@ internal class AllOfAuthenticator : IAuthenticator
     /// <summary>The composite of <paramref name="parts"/>; one holding a token authenticator can drop a cached token on a 401.</summary>
     public static IAuthenticator Of(IReadOnlyList<IAuthenticator> parts)
     {
-        if (parts.Any(part => part is IInvalidatableAuthenticator))
+        if (parts.Any(part => part is IAccessTokenInvalidating))
         {
             return new AllOfInvalidatingAuthenticator(parts);
         }
@@ -3135,7 +3135,7 @@ internal class AllOfHttpAwareAuthenticator : AllOfAuthenticator, IHttpAwareAuthe
 
 internal sealed class AllOfInvalidatingAuthenticator
     : AllOfHttpAwareAuthenticator,
-        IInvalidatableAuthenticator
+        IAccessTokenInvalidating
 {
     public AllOfInvalidatingAuthenticator(IReadOnlyList<IAuthenticator> parts)
         : base(parts) { }
@@ -3144,7 +3144,7 @@ internal sealed class AllOfInvalidatingAuthenticator
     {
         foreach (IAuthenticator part in Parts)
         {
-            if (part is IInvalidatableAuthenticator invalidatable)
+            if (part is IAccessTokenInvalidating invalidatable)
             {
                 invalidatable.InvalidateAccessToken();
             }
@@ -3155,7 +3155,7 @@ internal sealed class AllOfInvalidatingAuthenticator
     {
         foreach (IAuthenticator part in Parts)
         {
-            if (part is IInvalidatableAuthenticator invalidatable)
+            if (part is IAccessTokenInvalidating invalidatable)
             {
                 invalidatable.InvalidateRefusedToken(refusedToken);
             }

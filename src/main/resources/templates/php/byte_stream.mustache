@@ -263,6 +263,8 @@ final class ByteStream implements StreamInterface
      * @return ApiHttpResponse the status, the headers and the text that was read
      *
      * @throws CancelledException when the call is cancelled while the body is read
+     *
+     * @internal Not part of the public API; read by the SDK's call path.
      */
     public function readBounded(int $maxBytes): ApiHttpResponse
     {

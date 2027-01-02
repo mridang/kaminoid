@@ -10,6 +10,7 @@
 package com.example.petstore.auth.oauth
 
 import com.example.petstore.ApiClient
+import com.example.petstore.auth.AccessTokenInvalidating
 import com.example.petstore.auth.BaseAuthenticator
 import com.example.petstore.auth.HttpAwareAuthenticator
 import java.net.URLEncoder
@@ -51,7 +52,8 @@ open class OAuth2AuthorizationCodeAuthenticator internal constructor(
      * keeps it. */
     internal val tokenManager: OAuth2TokenManager,
 ) : BaseAuthenticator(),
-    HttpAwareAuthenticator {
+    HttpAwareAuthenticator,
+    AccessTokenInvalidating {
     init {
         for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret)) {
             require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {

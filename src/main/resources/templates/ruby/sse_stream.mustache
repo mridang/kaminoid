@@ -31,6 +31,7 @@ module {{moduleName}}
 
     # The statuses of a failed reconnect that are tried again.
     RECONNECTABLE_STATUSES = [408, 429, *(500..599).to_a].freeze
+    private_constant :MAX_RECONNECT_DELAY_MS, :RETRY_AFTER_CAP_MS, :RECONNECTABLE_STATUSES
 
     include Enumerable
 
@@ -48,17 +49,17 @@ module {{moduleName}}
     #   off whatever the options say
     # @param method [String] the HTTP method, for errors
     # @param path [String] the request path, for errors
-    # @param clock [#now, #sleep, nil] the source of time for the reconnect wait and the
-    #   +Retry-After+ date; nil uses {SystemClock}
+    # @param api_client [ApiClient, nil] the client whose clock (the +clock+ of its transport options)
+    #   is the source of time for the reconnect wait and the +Retry-After+ date; nil uses {SystemClock}
     # @param jitter [Boolean] whether the reconnect wait has up to 25% of jitter taken off
     # @return [SseStream] the open stream
-    def self.open(opener:, decoder:, terminator:, options:, has_body:, method:, path:, single_use_body: false, clock: nil,
+    def self.open(opener:, decoder:, terminator:, options:, has_body:, method:, path:, single_use_body: false, api_client: nil,
                   jitter: true)
       given = options || StreamOptions.new
       last_event_id = given.last_event_id || ''
       first = connect_to(opener, last_event_id, method, path)
       new(opener, decoder, terminator, given, has_body, single_use_body, method, path, first, last_event_id,
-          clock: clock, jitter: jitter)
+          api_client: api_client, jitter: jitter)
     end
 
     # Sends the request and checks that the answer is an event stream.
@@ -102,8 +103,8 @@ module {{moduleName}}
 
     # @api private
     def initialize(opener, decoder, terminator, options, has_body, single_use_body, method, path, first, last_event_id,
-                   clock: nil, jitter: true)
-      @clock = clock || ::{{moduleName}}::SystemClock.new
+                   api_client: nil, jitter: true)
+      @clock = ::{{moduleName}}.clock_of(api_client)
       @jitter = jitter
       @opener = opener
       @decoder = decoder

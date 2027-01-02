@@ -4,6 +4,7 @@ import type { ApiClient } from '../../api-client{{importFileExtension}}';
 import { systemClock, type Clock } from '../../clock{{importFileExtension}}';
 import { ApiException, OAuth2TokenException, SerializationException } from '../../errors/index{{importFileExtension}}';
 import { BaseAuthenticator } from '../base-authenticator{{importFileExtension}}';
+import type { AccessTokenInvalidating } from '../authenticator{{importFileExtension}}';
 import type { HttpAwareAuthenticator } from '../http-aware-authenticator{{importFileExtension}}';
 import type { ResponseHeaders } from '../../response-headers{{importFileExtension}}';
 import { OAuth2AuthorizationCodeAuthenticator, type PkceState } from './oauth2-authorization-code-authenticator{{importFileExtension}}';
@@ -28,7 +29,7 @@ import { base64UrlDecode, base64UrlEncode } from '../../bytes{{importFileExtensi
  * {@link ApiClient} with the same transport configuration (proxy, TLS,
  * timeouts) as regular API calls.
  */
-export class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator {
+export class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating {
   private readonly host: string;
   private readonly openIdConnectUrl: string;
   private readonly clientId: string;

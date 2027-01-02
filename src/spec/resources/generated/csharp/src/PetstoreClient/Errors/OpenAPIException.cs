@@ -45,6 +45,6 @@ public class OpenAPIException : Exception
     /// </summary>
     /// <param name="message">The detail message.</param>
     /// <param name="innerException">The underlying cause.</param>
-    public OpenAPIException(string message, Exception innerException)
+    public OpenAPIException(string message, Exception? innerException)
         : base(message, innerException) { }
 }

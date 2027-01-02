@@ -198,7 +198,7 @@ defmodule PetstoreClient.BodySource do
   def replayable?(%__MODULE__{replayable: replayable}), do: replayable
   def replayable?(_body), do: true
 
-  @doc "Whether the body is a `BodySource` that can be sent only once."
+  @doc false
   @spec single_use?(term()) :: boolean()
   def single_use?(%__MODULE__{replayable: false}), do: true
   def single_use?(_body), do: false

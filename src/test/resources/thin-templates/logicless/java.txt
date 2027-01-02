@@ -25,6 +25,7 @@ template java/api_info.mustache
 template java/api_response.mustache
 template java/api_result.mustache
 template java/api_stream_response.mustache
+template java/auth/access_token_invalidating.mustache
 template java/auth/api_key_authenticator.mustache
 template java/auth/api_key_location.mustache
 template java/auth/authentication_challenge.mustache

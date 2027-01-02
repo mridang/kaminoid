@@ -42,6 +42,20 @@ module {{moduleName}}
           "#<#{self.class.name} expires_at=#{@expires_at.inspect} scopes=#{@scopes.inspect}>"
         end
         alias to_s inspect
+
+        # Value equality: two tokens are equal when all four members are.
+        # @param other [Object]
+        # @return [Boolean]
+        def ==(other)
+          other.is_a?(self.class) && access_token == other.access_token && refresh_token == other.refresh_token &&
+            expires_at == other.expires_at && scopes == other.scopes
+        end
+        alias eql? ==
+
+        # @return [Integer]
+        def hash
+          [self.class, @access_token, @refresh_token, @expires_at, @scopes].hash
+        end
       end
     end
   end

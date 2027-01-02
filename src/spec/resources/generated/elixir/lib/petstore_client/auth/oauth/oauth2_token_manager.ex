@@ -364,7 +364,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   # The reading of the monotonic clock, in milliseconds, that a date stands for now.
   defp monotonic_deadline(state, %DateTime{} = date) do
     clock = PetstoreClient.Clock.for_client(state.api_client)
-    clock.monotonic_ms() + DateTime.diff(date, clock.now(), :millisecond)
+    clock.monotonic() + DateTime.diff(date, clock.now(), :millisecond)
   end
 
   # The expiry of a token just obtained, as a date.
@@ -372,21 +372,16 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
 
   defp expires_at(state) do
     clock = PetstoreClient.Clock.for_client(state.api_client)
-    DateTime.add(clock.now(), state.token_expiry - clock.monotonic_ms(), :millisecond)
+    DateTime.add(clock.now(), state.token_expiry - clock.monotonic(), :millisecond)
   end
 
   defp fresh?(%{access_token: nil}), do: false
   defp fresh?(%{token_expiry: nil}), do: true
 
   defp fresh?(state),
-    do: PetstoreClient.Clock.for_client(state.api_client).monotonic_ms() < state.token_expiry
+    do: PetstoreClient.Clock.for_client(state.api_client).monotonic() < state.token_expiry
 
-  @doc """
-  Record that the authorization code has been exchanged.
-
-  The flag lives here, not in the authenticator struct, so every copy of the
-  authenticator (such as the one the client holds) sees the exchange.
-  """
+  @doc false
   @spec mark_exchanged(pid()) :: :ok
   def mark_exchanged(manager) do
     write(manager, &Map.put(&1, :token_exchanged, true))
@@ -400,16 +395,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
     read(manager, & &1.token_exchanged)
   end
 
-  @doc """
-  Start a PKCE (RFC 7636) challenge for the authorization-code flow.
-
-  Draws a fresh 43-character `code_verifier` (32 random bytes, base64url
-  without padding), keeps it in the session for `code_verifier/1`, and returns
-  its S256 `code_challenge`. A later call replaces the verifier, so each
-  authorization URL has its own pair. The verifier lives here, not in the
-  authenticator struct, so every copy of the authenticator and every
-  OpenID Connect rediscovery sees it.
-  """
+  @doc false
   @spec begin_pkce(pid()) :: String.t()
   def begin_pkce(manager) do
     verifier = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
@@ -418,20 +404,13 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
     challenge
   end
 
-  @doc """
-  The `code_verifier` of the last `begin_pkce/1`, or `nil` when no
-  authorization URL was built.
-  """
+  @doc false
   @spec code_verifier(pid()) :: String.t() | nil
   def code_verifier(manager) do
     read(manager, & &1.code_verifier)
   end
 
-  @doc """
-  Forget `verifier` once a code exchange that sent it has succeeded. A failed
-  exchange keeps it, so the same code can be tried again; a verifier drawn by a
-  later `begin_pkce/1` is kept.
-  """
+  @doc false
   @spec clear_pkce(pid(), String.t() | nil) :: :ok
   def clear_pkce(_manager, nil), do: :ok
 
@@ -778,15 +757,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
               %{
                 new_state
                 | token_expiry:
-                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms() +
+                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic() +
                       lifetime_ms - margin_ms
               }
 
             _ ->
               %{
                 new_state
-                | token_expiry:
-                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms()
+                | token_expiry: PetstoreClient.Clock.for_client(new_state.api_client).monotonic()
               }
           end
       end

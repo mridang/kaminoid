@@ -28,7 +28,7 @@ use PetstoreClient\CancellationToken;
  * MD5-sess, SHA-256 and SHA-256-sess are answered, with `qop=auth` or without
  * a qop.
  */
-class DigestAuthenticator extends BaseAuthenticator
+class DigestAuthenticator extends BaseAuthenticator implements ChallengeAuthenticator
 {
     /** The algorithms a challenge may name, in lower case; MD5 when it names none. */
     private const array ALGORITHMS = ['md5', 'md5-sess', 'sha-256', 'sha-256-sess'];

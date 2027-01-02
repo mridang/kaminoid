@@ -203,7 +203,7 @@ class Psr18ApiClient extends AbstractApiClient
             public function read(int $length): string
             {
                 while (strlen($this->pending) < $length && !$this->ended) {
-                    $this->chunks ??= $this->source->chunks();
+                    $this->chunks ??= $this->source->open();
                     if ($this->started) {
                         $this->chunks->next();
                     }

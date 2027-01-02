@@ -2,6 +2,7 @@
 
 namespace {{invokerPackage}}\Auth\OAuth;
 
+use {{invokerPackage}}\Clocks;
 use {{invokerPackage}}\SystemClock;
 use Psr\Clock\ClockInterface;
 use {{invokerPackage}}\Errors\OAuth2ServerException;
@@ -73,7 +74,7 @@ final class OAuth2TokenManager
     public function setApiClient(ApiClient $apiClient): void
     {
         $this->apiClient = $apiClient;
-        $this->clock = SystemClock::of($apiClient);
+        $this->clock = Clocks::forClient($apiClient);
         foreach ($this->scoped as $manager) {
             $manager->setApiClient($apiClient);
         }

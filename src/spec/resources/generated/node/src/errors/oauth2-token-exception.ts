@@ -19,8 +19,8 @@ import { OpenAPIException } from "./open-api-exception.js";
  * `instanceof`.
  */
 export class OAuth2TokenException extends OpenAPIException {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = "OAuth2TokenException";
   }
 }

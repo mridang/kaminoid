@@ -348,7 +348,7 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
     defer { server.stop() }
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
-    let transport = try TransportOptionsBuilder().session(session).build()
+    let transport = try TransportOptionsBuilder().httpClient(session).build()
     let client = try DefaultApiClient(transportOptions: transport)
     client.close()
     let (data, _) = try await session.data(
@@ -686,7 +686,7 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
     configuration.timeoutIntervalForRequest = 1
     let session = URLSession(configuration: configuration)
     defer { session.invalidateAndCancel() }
-    let transport = try TransportOptionsBuilder().session(session).timeout(nil).maxRetries(0)
+    let transport = try TransportOptionsBuilder().httpClient(session).timeout(nil).maxRetries(0)
       .build()
     let client = try DefaultApiClient(transportOptions: transport)
     let started = Date()
@@ -719,7 +719,7 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
     defer { server.stop() }
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
-    let transport = try TransportOptionsBuilder().session(session).build()
+    let transport = try TransportOptionsBuilder().httpClient(session).build()
     let client = try DefaultApiClient(transportOptions: transport)
     let resp = try await client.sendRequest(
       method: "POST", url: server.origin + "/pool", headers: ["X-Caller": "1"],
@@ -1162,7 +1162,7 @@ private final class HopCounter: @unchecked Sendable {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
     let transport = try TransportOptionsBuilder()
-      .session(session).userAgent("Custom/1.0").timeout(3000).maxRetries(0).build()
+      .httpClient(session).userAgent("Custom/1.0").timeout(3000).maxRetries(0).build()
     let client = try DefaultApiClient(transportOptions: transport)
     let resp = try await client.sendRequest(
       method: "GET", url: server.origin + "/x", headers: [:], body: nil)
@@ -1185,7 +1185,7 @@ private final class HopCounter: @unchecked Sendable {
     let session = URLSession(configuration: config)
     defer { session.invalidateAndCancel() }
     let client = try DefaultApiClient(
-      transportOptions: TransportOptionsBuilder().session(session).build())
+      transportOptions: TransportOptionsBuilder().httpClient(session).build())
     _ = try await client.sendRequest(
       method: "GET", url: server.origin + "/headers", headers: [:], body: nil)
     #expect(server.requests.first?.header("X-Client-Default") == "from-session")
@@ -1448,7 +1448,7 @@ private final class HopCounter: @unchecked Sendable {
       defer { server.stop() }
       let session = URLSession(configuration: .ephemeral)
       defer { session.invalidateAndCancel() }
-      let transport = try TransportOptionsBuilder().session(session).build()
+      let transport = try TransportOptionsBuilder().httpClient(session).build()
       let client = try DefaultApiClient(transportOptions: transport)
       let response = try await client.sendRequest(
         method: "GET", url: server.origin + "/caller?q=1", headers: ["X-Caller": "1"], body: nil)
@@ -1460,7 +1460,7 @@ private final class HopCounter: @unchecked Sendable {
     do {
       let session = URLSession(configuration: .ephemeral)
       defer { session.finishTasksAndInvalidate() }
-      let transport = try TransportOptionsBuilder().session(session).build()
+      let transport = try TransportOptionsBuilder().httpClient(session).build()
       let client = try DefaultApiClient(transportOptions: transport)
       let response = try await client.sendRequest(
         method: "GET", url: chasmHttpUrl + "/test/echo", headers: ["X-Caller": "1"],
@@ -2162,23 +2162,23 @@ private final class HopCounter: @unchecked Sendable {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
     let landed = try await followUp(
-      headers: ["Authorization": "Bearer secret"], builder: follow().session(session)
+      headers: ["Authorization": "Bearer secret"], builder: follow().httpClient(session)
     ) { _, other in other.origin + "/landing" }
     #expect(absent("Authorization", from: landed))
     #expect(landed.target == "/landing")
-    #expect(try client(follow().session(session)).appliesRedirectRules)
+    #expect(try client(follow().httpClient(session)).appliesRedirectRules)
 
     /* The redirect settings of the options apply to it as well. */
     let server = try LoopbackServer { _, _ in .redirect(302, to: "/loop") }
     defer { server.stop() }
     let returned = try await client(
-      TransportOptionsBuilder().session(session).followRedirects(false)
+      TransportOptionsBuilder().httpClient(session).followRedirects(false)
     ).sendRequest(
       method: "GET", url: server.origin + "/start", headers: [:], body: nil)
     #expect(returned.statusCode == 302)
     #expect(server.requests.count == 1)
     let error = await #expect(throws: ApiException.self) {
-      _ = try await client(follow().session(session).maxRedirects(1)).sendRequest(
+      _ = try await client(follow().httpClient(session).maxRedirects(1)).sendRequest(
         method: "GET", url: server.origin + "/start", headers: [:], body: nil)
     }
     #expect(error?.message == DefaultApiClient.tooManyRedirectsMessage(limit: 1))
@@ -2246,7 +2246,7 @@ private final class HopCounter: @unchecked Sendable {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
     let error = await #expect(throws: ApiException.self) {
-      _ = try await client(follow().session(session)).sendRequest(
+      _ = try await client(follow().httpClient(session)).sendRequest(
         method: "GET", url: server.origin + "/start", headers: [:], body: nil)
     }
     #expect(
@@ -2670,7 +2670,7 @@ private final class HopCounter: @unchecked Sendable {
       throws: ConfigurationException.invalidArgument(
         "A supplied URLSession owns its protocol settings; do not combine it with http1Only")
     ) {
-      try TransportOptionsBuilder().session(session).http1Only(true).build()
+      try TransportOptionsBuilder().httpClient(session).http1Only(true).build()
     }
     /* Without a session the option is refused too: URLSession has no setting for the protocol. */
     #expect(

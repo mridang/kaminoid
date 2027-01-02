@@ -25,6 +25,7 @@ template ruby/api_info.mustache
 template ruby/api_response.mustache
 template ruby/api_result.mustache
 template ruby/api_stream_response.mustache
+template ruby/auth/access_token_invalidating.mustache
 template ruby/auth/all_of_authenticator.mustache
 template ruby/auth/all_of_http_aware_authenticator.mustache
 template ruby/auth/api_key_authenticator.mustache

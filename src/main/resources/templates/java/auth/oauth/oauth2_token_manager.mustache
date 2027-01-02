@@ -213,13 +213,13 @@ public class OAuth2TokenManager {
     private Long deadlineOf(@Nullable Instant wallExpiry) {
         return wallExpiry == null
                 ? null
-                : clock.nanoTime() + java.time.Duration.between(clock.instant(), wallExpiry).toNanos();
+                : clock.monotonic() + java.time.Duration.between(clock.now(), wallExpiry).toNanos();
     }
 
     /** The wall-clock expiry a monotonic deadline stands for, for a token that is saved or shown. */
     @Nullable
     private Instant wallInstantOf(@Nullable Long deadline) {
-        return deadline == null ? null : clock.instant().plusNanos(deadline - clock.nanoTime());
+        return deadline == null ? null : clock.now().plusNanos(deadline - clock.monotonic());
     }
 
     /** Hands the session to the listener; the caller holds the lock and the token is already kept. */
@@ -379,7 +379,7 @@ public class OAuth2TokenManager {
             dropRefusedToken();
             if (accessToken != null
                     && (tokenExpiry == null
-                            || clock.nanoTime() - tokenExpiry < 0L)) {
+                            || clock.monotonic() - tokenExpiry < 0L)) {
                 return accessToken;
             }
             requestToken(tokenUrl, withHeldRefreshToken(params), extraHeaders, refreshUrl);
@@ -663,9 +663,9 @@ public class OAuth2TokenManager {
                 long expiresIn = parseExpiresIn(json.get("expires_in"));
                 if (expiresIn > 0L) {
                     long marginSecs = Math.min(EXPIRY_SAFETY_MARGIN_SECONDS, (expiresIn + 1L) / 2L);
-                    this.tokenExpiry = clock.nanoTime() + (expiresIn - marginSecs) * 1_000_000_000L;
+                    this.tokenExpiry = clock.monotonic() + (expiresIn - marginSecs) * 1_000_000_000L;
                 } else {
-                    this.tokenExpiry = clock.nanoTime();
+                    this.tokenExpiry = clock.monotonic();
                 }
             } else {
                 /* No lifetime given (RFC 6749 section 5.1 makes expires_in

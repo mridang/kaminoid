@@ -21,6 +21,7 @@ from ...api_client import ApiClient
 from ...api_http_response import ResponseHeaders
 from ...clock import Clock, SystemClock, clock_of
 from ..base_authenticator import BaseAuthenticator
+from ..authenticator import AccessTokenInvalidating
 from ..http_aware_authenticator import HttpAwareAuthenticator
 from .oauth2_authorization_code_authenticator import (
     OAuth2AuthorizationCodeAuthenticator,
@@ -101,7 +102,9 @@ def _is_secure_endpoint(url: str) -> bool:
         return False
 
 
-class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
+class OpenIdConnectAuthenticator(
+    BaseAuthenticator, HttpAwareAuthenticator, AccessTokenInvalidating
+):
     """Authenticator for OpenID Connect.
 
     Fetches the OIDC discovery document to discover the authorization and

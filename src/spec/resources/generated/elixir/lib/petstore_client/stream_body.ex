@@ -52,7 +52,7 @@ defmodule PetstoreClient.StreamBody do
   Makes the request and returns once the response headers have arrived, as
   `{:ok, status, headers, body}`. `{:error, exception}` is a failure before
   any response, `:timeout` means that the headers did not arrive by
-  `deadline` (a `monotonic_ms/0` instant of `clock`, or `nil`), and
+  `deadline` (a `monotonic/0` instant of `clock`, or `nil`), and
   `:cancelled` that one of the cancellation tokens of the spec (`:cancellation_token`) was
   cancelled first. A timeout and a cancellation both abort the request.
   """
@@ -118,7 +118,7 @@ defmodule PetstoreClient.StreamBody do
         abandon(wait)
         :cancelled
 
-      deadline == nil or wait.clock.monotonic_ms() < deadline ->
+      deadline == nil or wait.clock.monotonic() < deadline ->
         await_head(wait, deadline)
 
       true ->
@@ -134,7 +134,7 @@ defmodule PetstoreClient.StreamBody do
   end
 
   defp remaining(nil, _clock), do: :infinity
-  defp remaining(deadline, clock), do: max(deadline - clock.monotonic_ms(), 0)
+  defp remaining(deadline, clock), do: max(deadline - clock.monotonic(), 0)
 
   @doc """
   Reads the next piece of the body: `{:chunk, binary}`, `:done` at the end, or
@@ -369,7 +369,7 @@ defmodule PetstoreClient.StreamBody do
   defp await(%{mode: :buffered} = state, ref, from), do: deliver_buffered(state, ref, from)
 
   defp await(state, ref, from) do
-    idle_at = if state.idle, do: state.clock.monotonic_ms() + state.idle
+    idle_at = if state.idle, do: state.clock.monotonic() + state.idle
     await_wire(state, ref, from, idle_at)
   end
 
@@ -405,7 +405,7 @@ defmodule PetstoreClient.StreamBody do
       PetstoreClient.CancellationToken.any_cancelled?(state.tokens) ->
         cancelled(state, ref, from)
 
-      idle_at == nil or state.clock.monotonic_ms() < idle_at ->
+      idle_at == nil or state.clock.monotonic() < idle_at ->
         await_wire(state, ref, from, idle_at)
 
       true ->

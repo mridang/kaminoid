@@ -84,7 +84,7 @@ void Function() onCancelled(CancellationToken token, void Function() callback) {
 /// Completes like [work], or fails with [onTimeout] once [limit] has passed on
 /// [clock], whichever comes first. A result of [work] that arrives after the
 /// limit is handed to [release] (to drop a response nobody will read), and its
-/// error is ignored. The wait is the clock's [Clock.schedule], so a fake clock
+/// error is ignored. The wait is the clock's scheduling, so a fake clock
 /// fires it when the test moves time. Internal to the SDK.
 Future<T> raceClockTimeout<T>(
   Future<T> work,
@@ -94,7 +94,7 @@ Future<T> raceClockTimeout<T>(
   FutureOr<void> Function(T late)? release,
 ]) {
   final done = Completer<T>();
-  final cancelTimer = clock.schedule(limit, () {
+  final cancelTimer = scheduleOn(clock, limit, () {
     if (done.isCompleted) {
       return;
     }

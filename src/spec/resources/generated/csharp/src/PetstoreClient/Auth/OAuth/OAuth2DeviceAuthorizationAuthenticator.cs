@@ -54,7 +54,7 @@ public sealed record DeviceAuthorization(
 public class OAuth2DeviceAuthorizationAuthenticator
     : BaseAuthenticator,
         IHttpAwareAuthenticator,
-        IInvalidatableAuthenticator
+        IAccessTokenInvalidating
 {
     /* The grant type of the device access token request (RFC 8628 section 3.4). */
     private const string DeviceCodeGrant = "urn:ietf:params:oauth:grant-type:device_code";

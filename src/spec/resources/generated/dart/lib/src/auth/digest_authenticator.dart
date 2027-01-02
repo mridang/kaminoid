@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import '../environment.dart';
 import 'authentication_challenge.dart';
+import 'authenticator.dart';
 import 'base_authenticator.dart';
 
 /// DigestAuthenticator provides HTTP Digest authentication (RFC 7616).
@@ -29,7 +30,8 @@ import 'base_authenticator.dart';
 /// then the environment variables named by [usernameVariable] and
 /// [passwordVariable]. Credentials that are found nowhere fail the
 /// constructor, so a client is never built without them.
-class DigestAuthenticator extends BaseAuthenticator {
+class DigestAuthenticator extends BaseAuthenticator
+    implements ChallengeAuthenticator {
   /// The environment variable read for the user name when no credential is
   /// given and no [usernameVariable] names another one.
   static const String defaultUsernameVariable =
@@ -133,6 +135,7 @@ class DigestAuthenticator extends BaseAuthenticator {
   /// The `Authorization` value answering the remembered challenge for one
   /// request, or null before any challenge was accepted. Each answer counts
   /// the nonce up by one and draws a fresh client nonce.
+  @override
   String? authorization(String method, String requestTarget) {
     final challenge = _challenge;
     if (challenge == null) {
@@ -170,6 +173,7 @@ class DigestAuthenticator extends BaseAuthenticator {
   /// header lines joined with a comma) and remembers the first one this
   /// authenticator can answer, resetting the nonce count. Returns whether a
   /// challenge was accepted.
+  @override
   bool acceptChallenge(String wwwAuthenticate) {
     for (final offered in AuthenticationChallenge.parse(wwwAuthenticate)) {
       final params = offered.parameters;

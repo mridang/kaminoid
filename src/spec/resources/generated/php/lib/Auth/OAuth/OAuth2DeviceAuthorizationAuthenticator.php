@@ -21,9 +21,11 @@ use PetstoreClient\AbstractApiClient;
 use PetstoreClient\CancellationScope;
 use PetstoreClient\CancellationToken;
 use PetstoreClient\Sleeper;
+use PetstoreClient\Clocks;
 use PetstoreClient\SystemClock;
 use PetstoreClient\SystemSleeper;
 use Psr\Clock\ClockInterface;
+use PetstoreClient\Auth\AccessTokenInvalidating;
 use PetstoreClient\Auth\BaseAuthenticator;
 use PetstoreClient\Auth\HttpAwareAuthenticator;
 use PetstoreClient\Errors\CancelledException;
@@ -47,7 +49,8 @@ use PetstoreClient\Errors\OAuth2TokenException;
  * @category Class
  * @package  PetstoreClient
  */
-class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
     /** The grant type of a device access token request (RFC 8628 section 3.4). */
     private const string DEVICE_CODE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
@@ -125,7 +128,7 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
     public function setApiClient(ApiClient $apiClient): void
     {
         $this->tokenManager->setApiClient($apiClient);
-        $this->clock = SystemClock::of($apiClient);
+        $this->clock = Clocks::forClient($apiClient);
         $this->sleeper = $apiClient instanceof AbstractApiClient ? $apiClient->sleeper() : new SystemSleeper();
     }
 

@@ -161,8 +161,8 @@ defmodule PetstoreClient.Configuration do
   A fresh instance every call: the SDK keeps no process-wide default a caller
   could swap out from under another caller.
   """
-  @spec default() :: t()
-  def default do
+  @spec default_configuration() :: t()
+  def default_configuration do
     new()
   end
 end

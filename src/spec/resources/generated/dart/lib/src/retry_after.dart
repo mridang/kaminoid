@@ -179,10 +179,10 @@ Future<ApiHttpResponse> sendIdempotent(
       ? client as ClockedApiClient
       : null;
   final clock = clocked?.clock ?? const SystemClock();
-  final started = clock.elapsed();
+  final started = clock.monotonic();
   int? left() => budget == null
       ? null
-      : budget - (clock.elapsed() - started).inMilliseconds;
+      : budget - (clock.monotonic() - started).inMilliseconds;
   for (var retries = 0; ; retries++) {
     ApiHttpResponse? response;
     NetworkException? failure;

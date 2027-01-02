@@ -98,13 +98,13 @@ describe 'DefaultApiClientUnit' do
 
   # The given transport options with +connection+ set, so the client sends
   # through that Faraday connection instead of building its own.
-  def with_connection(connection, options = Petstore::Client::TransportOptions.builder.build)
+  def with_connection(connection, options = Petstore::Client::TransportOptions.builder.build, clock: nil)
     Petstore::Client::TransportOptions.new(
       verify_ssl: options.verify_ssl, ca_cert_path: options.ca_cert_path, proxy: options.proxy,
       timeout: options.timeout, follow_redirects: options.follow_redirects,
       max_redirects: options.max_redirects, user_agent: options.user_agent,
       default_headers: options.default_headers, inject_request_id: options.inject_request_id,
-      max_retries: options.max_retries, connection: connection, idle_timeout: options.idle_timeout,
+      max_retries: options.max_retries, http_client: connection, clock: clock || options.clock, idle_timeout: options.idle_timeout,
       max_response_bytes: options.max_response_bytes, content_decoders: options.content_decoders,
       cancellation_token: options.cancellation_token
     )
@@ -199,7 +199,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     conn = Faraday.new('http://localhost', headers: { 'X-Caller' => 'yes' }) { |f| f.adapter :test, stubs }
-    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(conn).build)
+    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(conn).build)
 
     _(client.send_request(:GET, 'http://localhost/x', {}, nil).status_code).must_equal 200
     _(seen).must_equal 'yes'
@@ -214,7 +214,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     supplied = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
-    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(supplied).build)
+    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(supplied).build)
 
     client.send_request(:GET, 'http://localhost/echo', {}, nil)
 
@@ -232,7 +232,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     conn = Faraday.new('http://localhost', headers: { 'X-Supplied-Client' => 'yes' }) { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(conn).user_agent('sdk-agent/1.0').build
+    transport = Petstore::Client::TransportOptions.builder.http_client(conn).user_agent('sdk-agent/1.0').build
     client = Petstore::Client::DefaultApiClient.new(transport)
 
     response = client.send_request(:GET, 'http://localhost/probe', {}, nil)
@@ -1392,7 +1392,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     options = Petstore::Client::TransportOptions.builder.follow_redirects(true).max_retries(0).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options, clock: clock))
 
     assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
       client.send_request(:GET, 'http://localhost/start', {}, nil, timeout: 1_000)
@@ -1904,7 +1904,7 @@ describe 'DefaultApiClientUnit' do
     release = Queue.new
     port, thread = serve_when_released(release)
     supplied = RecordingCloseConnection.new
-    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(supplied).max_retries(0).build)
+    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(supplied).max_retries(0).build)
     request = Thread.new { client.send_request('GET', "http://127.0.0.1:#{port}/slow", {}, nil) }
     wait_until { client.instance_variable_get(:@in_flight) == 1 }
 
@@ -1940,7 +1940,7 @@ describe 'DefaultApiClientUnit' do
     # such schemes or not, the constant MUST exist and every entry
     # MUST be lowercased so the cross-origin filter compares
     # case-insensitively.
-    names = Petstore::Client::DefaultApiClient::EXTRA_SENSITIVE_HEADER_NAMES
+    names = Petstore::Client::DefaultApiClient.const_get(:EXTRA_SENSITIVE_HEADER_NAMES)
     _(names).must_be_kind_of Array
     names.each do |n|
       _(n).must_equal n.downcase
@@ -2264,7 +2264,7 @@ describe 'DefaultApiClientUnit' do
       socket.write('ok')
       socket.flush
     end
-    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.build, clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.clock(clock).build)
     chunk = client.send_streaming(:GET, server.url('/items'), {}, nil).body.read(16_384)
 
     _(chunk).must_equal 'ok'
@@ -2284,7 +2284,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     options = Petstore::Client::TransportOptions.builder.max_retries(3).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options, clock: clock))
 
     response = client.send_request(:GET, 'http://localhost/flaky', {}, nil, timeout: 2_000)
 
@@ -3098,7 +3098,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     options = Petstore::Client::TransportOptions.builder.timeout(1_000).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options, clock: clock))
 
     error = assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
       client.send_request(:GET, 'http://localhost/r', {}, nil)
@@ -3116,7 +3116,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     options = Petstore::Client::TransportOptions.builder.timeout(1_000).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options, clock: clock))
 
     response = client.send_request(:GET, 'http://localhost/r', {}, nil)
 
@@ -3128,8 +3128,8 @@ describe 'DefaultApiClientUnit' do
     # All but one second of the budget is spent on the clock once the deadline is set.
     clock = SpendingClock.new(1000.0, 59.0)
     server = RawServer.serve { |self_server, _socket, _hit, _head| self_server.await_release }
-    options = Petstore::Client::TransportOptions.builder.timeout(60_000).max_retries(0).build
-    client = Petstore::Client::DefaultApiClient.new(options, clock: clock)
+    options = Petstore::Client::TransportOptions.builder.timeout(60_000).max_retries(0).clock(clock).build
+    client = Petstore::Client::DefaultApiClient.new(options)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     error = assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
@@ -3147,8 +3147,8 @@ describe 'DefaultApiClientUnit' do
     # The deadline of the call is its token: the request in flight ends when the clock passes it.
     clock = FakeClock.new(1000.0)
     server = RawServer.serve { |self_server, _socket, _hit, _head| self_server.await_release }
-    options = Petstore::Client::TransportOptions.builder.timeout(1_000).max_retries(0).build
-    client = Petstore::Client::DefaultApiClient.new(options, clock: clock)
+    options = Petstore::Client::TransportOptions.builder.timeout(1_000).max_retries(0).clock(clock).build
+    client = Petstore::Client::DefaultApiClient.new(options)
     outcome = Queue.new
     pending = Thread.new do
       client.send_streaming(:GET, server.url('/slow'), {}, nil)
@@ -3172,7 +3172,7 @@ describe 'DefaultApiClientUnit' do
       faraday.options.timeout = 0.05
       faraday.adapter :net_http
     end
-    options = Petstore::Client::TransportOptions.builder.connection(connection).timeout(nil).max_retries(0).build
+    options = Petstore::Client::TransportOptions.builder.http_client(connection).timeout(nil).max_retries(0).build
     error = assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
       Petstore::Client::DefaultApiClient.new(options).send_request(:GET, server.url('/slow'), {}, nil)
     end
@@ -3674,7 +3674,7 @@ describe 'DefaultApiClientUnit' do
         [503, { 'Retry-After' => '1' }, 'later']
       end
     end
-    slow = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)), clock: clock)
+    slow = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), clock: clock))
     _(slow.send_request(:GET, 'http://localhost/r', {}, nil, timeout: 2_000).status_code).must_equal 503
     _(attempts).must_equal 1
   end
@@ -3846,7 +3846,7 @@ describe 'DefaultApiClientUnit' do
         raise Faraday::TimeoutError, 'no answer'
       end
     end
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs)), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), clock: clock))
 
     assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
       client.send_request(:GET, 'http://localhost/x', {}, nil, timeout: 5_000)
@@ -3866,7 +3866,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     options = Petstore::Client::TransportOptions.builder.timeout(1_000).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options, clock: clock))
 
     response = client.send_request(:GET, 'http://localhost/r', {}, nil)
 
@@ -3889,7 +3889,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     options = Petstore::Client::TransportOptions.builder.timeout(300_000).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options, clock: clock))
 
     response = client.send_request(:GET, 'http://localhost/r', {}, nil)
 
@@ -4584,7 +4584,7 @@ describe 'DefaultApiClientUnit' do
     end
     supplied = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
     client = Petstore::Client::DefaultApiClient.new(
-      Petstore::Client::TransportOptions.builder.connection(supplied).max_retries(0).build
+      Petstore::Client::TransportOptions.builder.http_client(supplied).max_retries(0).build
     )
     2.times { client.send_request('GET', 'http://localhost/items', { 'X-Caller' => 'kept' }, nil) }
 
@@ -4695,7 +4695,7 @@ describe 'DefaultApiClientUnit' do
       stub.get('/landing') { [200, {}, 'landed'] }
     end
     supplied = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).connection(supplied).build
+    transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).http_client(supplied).build
     client = Petstore::Client::DefaultApiClient.new(transport)
     resp = client.send_request(:GET, 'http://localhost/start', {}, nil)
     _(resp.status_code).must_equal 200
@@ -4832,8 +4832,7 @@ describe 'DefaultApiClientUnit' do
       RawHttp.chunk(socket, 'ab')
       self_server.await_release
     end
-    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.idle_timeout(300).build,
-                                                    clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.idle_timeout(300).clock(clock).build)
     response = stream_of(server, '/items/blob', client)
     _(response.body.read(2)).must_equal 'ab'
 
@@ -4855,8 +4854,7 @@ describe 'DefaultApiClientUnit' do
     server = RawServer.serve do |self_server, _socket, _hit, _head|
       self_server.await_release
     end
-    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.timeout(300).build,
-                                                    clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.timeout(300).clock(clock).build)
     waiting = Thread.new { stream_of(server, '/items/blob', client) }
 
     error = assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
@@ -4880,7 +4878,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     client = Petstore::Client::DefaultApiClient.new(
-      Petstore::Client::TransportOptions.builder.timeout(300).max_retries(1).build, clock: clock
+      Petstore::Client::TransportOptions.builder.timeout(300).max_retries(1).clock(clock).build
     )
     waiting = Thread.new { stream_of(server, '/items/blob', client) }
     waiting.report_on_exception = false
@@ -5628,7 +5626,7 @@ describe 'DefaultApiClientUnit' do
           stub.get('/codec') { [200, { 'content-encoding' => '#{encoding}' }, 'encoded-bytes'] }
         end
         connection = Faraday.new('http://example.com') { |f| f.adapter :test, stubs }
-        options = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(0).build
+        options = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(0).build
         begin
           Petstore::Client::DefaultApiClient.new(options).send_request(:GET, 'http://example.com/codec', {}, nil)
           puts 'decoded'
@@ -5656,7 +5654,7 @@ describe 'DefaultApiClientUnit' do
         end
       end
       connection = Faraday.new('http://example.com') { |f| f.adapter :test, stubs }
-      options = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(0).build
+      options = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(0).build
       begin
         Petstore::Client::DefaultApiClient.new(options).send_request(:GET, 'http://example.com/codec', {}, nil)
         puts 'decoded'
@@ -5806,7 +5804,7 @@ describe 'DefaultApiClientUnit' do
       end
     end
     options = Petstore::Client::TransportOptions.builder.timeout(1_000).build
-    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options), clock: clock)
+    client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), options, clock: clock))
 
     response = client.send_request(:GET, 'http://localhost/r', {}, nil)
 

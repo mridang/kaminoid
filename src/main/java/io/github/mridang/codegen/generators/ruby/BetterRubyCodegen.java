@@ -357,6 +357,10 @@ public class BetterRubyCodegen extends AbstractBetterCodegen implements WithType
                     Path.of(libPath, "auth").toString(),
                     "all_of_authenticator.rb");
             filePlan.add(
+                    "auth/access_token_invalidating.mustache",
+                    Path.of(libPath, "auth").toString(),
+                    "access_token_invalidating.rb");
+            filePlan.add(
                     "auth/all_of_http_aware_authenticator.mustache",
                     Path.of(libPath, "auth").toString(),
                     "all_of_http_aware_authenticator.rb");

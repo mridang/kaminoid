@@ -53,6 +53,7 @@ module Petstore::Client
       # Builds the error of a response the document describes without a schema of its own: the
       # status error, whose message is the description when the server sent no words.
       #
+      # @api private
       # @param status_code [Integer] the HTTP status code of the response
       # @param headers [ResponseHeaders, Hash{String => String}, nil] the response headers
       # @param body [String, nil] the raw response body
@@ -130,6 +131,7 @@ module Petstore::Client
       # schema: what #from_response gives, with the raw body and the decoding
       # failure as its +cause+.
       #
+      # @api private
       # @param status_code [Integer] the HTTP status code of the response
       # @param headers [ResponseHeaders, nil] the response headers
       # @param body [String, nil] the raw response body

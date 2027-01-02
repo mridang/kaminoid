@@ -104,7 +104,7 @@ pub fn server_2() -> ServerConfiguration {
 }
 
 /// All server configurations in declaration order.
-pub fn all_servers() -> Vec<ServerConfiguration> {
+pub fn all() -> Vec<ServerConfiguration> {
     vec![server_0(), server_1(), server_2()]
 }
 
@@ -115,7 +115,7 @@ pub fn all_servers() -> Vec<ServerConfiguration> {
 /// Returns [`ConfigurationException::InvalidArgument`] when no server has that
 /// name; the message lists the known names.
 pub fn by_name(name: &str) -> Result<ServerConfiguration, ConfigurationException> {
-    let servers = all_servers();
+    let servers = all();
     let known: Vec<&str> = servers
         .iter()
         .map(ServerConfiguration::name)

@@ -1356,7 +1356,7 @@ defmodule PetstoreClient.Api.BaseApi do
   defp call_duration(%{info: %{clock: clock}} = hook) do
     case Process.get(call_hook_key(hook)) do
       %{started: started} ->
-        to_duration(clock.monotonic_ms() - started)
+        to_duration(clock.monotonic() - started)
 
       _not_started ->
         %Duration{}
@@ -1390,7 +1390,7 @@ defmodule PetstoreClient.Api.BaseApi do
       nil ->
         {new_headers, observer} = start_call_hook(hook, headers)
         # The start of the call is the clock reading after `start` has returned.
-        started = hook.info.clock.monotonic_ms()
+        started = hook.info.clock.monotonic()
 
         Process.put(key, %{
           observer: observer,
@@ -1876,10 +1876,10 @@ defmodule PetstoreClient.Api.BaseApi do
          {result, body},
          otherwise
        ) do
-    asked_at = ctx.clock.monotonic_ms()
+    asked_at = ctx.clock.monotonic()
     given? = new_credentials?(state, challenged, ctx, {result, body})
     # A person may have had to answer, so the wait is no part of the time of the call.
-    ctx = left_out(%{ctx | challenged: nil}, ctx.clock.monotonic_ms() - asked_at)
+    ctx = left_out(%{ctx | challenged: nil}, ctx.clock.monotonic() - asked_at)
     credentials = if given?, do: current_credentials(challenged.configured, state.api_client)
 
     # Credentials that cannot be read leave the refused response as the answer.
@@ -1986,13 +1986,13 @@ defmodule PetstoreClient.Api.BaseApi do
   defp pause(clock, delay, []), do: clock.sleep(delay)
 
   defp pause(clock, delay, tokens) do
-    stop_at = clock.monotonic_ms() + delay
+    stop_at = clock.monotonic() + delay
     pause_until(clock, stop_at, tokens)
   end
 
   defp pause_until(clock, stop_at, tokens) do
     :ok = PetstoreClient.CancellationToken.check!(tokens)
-    left = stop_at - clock.monotonic_ms()
+    left = stop_at - clock.monotonic()
 
     if left > 0 do
       clock.sleep(min(left, 10))
@@ -2089,7 +2089,7 @@ defmodule PetstoreClient.Api.BaseApi do
 
   defp timeout(_transport), do: nil
 
-  defp deadline(clock, timeout) when is_integer(timeout), do: clock.monotonic_ms() + timeout
+  defp deadline(clock, timeout) when is_integer(timeout), do: clock.monotonic() + timeout
   defp deadline(_clock, nil), do: nil
 
   # A single use stream body is consumed by the first send; a BodySource that is replayable is
@@ -2268,7 +2268,7 @@ defmodule PetstoreClient.Api.BaseApi do
   defp within_budget(delay, nil, _clock), do: {:ok, delay}
 
   defp within_budget(delay, deadline, clock) when is_integer(deadline) do
-    if clock.monotonic_ms() + delay < deadline, do: {:ok, delay}, else: :none
+    if clock.monotonic() + delay < deadline, do: {:ok, delay}, else: :none
   end
 
   @doc false

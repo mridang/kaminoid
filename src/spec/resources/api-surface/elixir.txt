@@ -772,6 +772,8 @@
 @callback PetstoreClient.Auth.Authenticator.cookie_params(term()) :: %{optional(String.t()) => String.t()}
 @callback PetstoreClient.Auth.Authenticator.host(term()) :: String.t()
 @callback PetstoreClient.Auth.Authenticator.query_params(term()) :: %{optional(String.t()) => String.t()}
+@callback PetstoreClient.Auth.ChallengeAuthenticator.accept_challenge(term(), String.t() | [String.t()]) :: boolean()
+@callback PetstoreClient.Auth.ChallengeAuthenticator.authorization(term(), String.t(), String.t()) :: String.t() | nil
 @callback PetstoreClient.Auth.HttpAwareAuthenticator.close(term()) :: :ok
 @callback PetstoreClient.Auth.HttpAwareAuthenticator.set_api_client(term(), term()) :: term()
 @callback PetstoreClient.CallHook.finish(term(), PetstoreClient.CallOutcome.t()) :: any()
@@ -787,7 +789,7 @@
 @callback PetstoreClient.ClientBehaviour.problems(client :: term()) :: term()
 @callback PetstoreClient.ClientBehaviour.store(client :: term()) :: term()
 @callback PetstoreClient.ClientBehaviour.tasks(client :: term()) :: term()
-@callback PetstoreClient.Clock.monotonic_ms() :: integer()
+@callback PetstoreClient.Clock.monotonic() :: integer()
 @callback PetstoreClient.Clock.now() :: DateTime.t()
 @callback PetstoreClient.Clock.sleep(milliseconds :: non_neg_integer()) :: :ok
 @opaque PetstoreClient.DefaultApiClient.t/0
@@ -997,7 +999,7 @@
 @type PetstoreClient.Errors.ServiceUnavailableException.t() :: %PetstoreClient.Errors.ServiceUnavailableException{__exception__: true, cause: Exception.t() | nil, error_body: term() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, status_code: integer()}
 @type PetstoreClient.Errors.StateConflictException.t() :: %PetstoreClient.Errors.StateConflictException{__exception__: true, cause: Exception.t() | nil, error_body: PetstoreClient.Models.StateConflict.t() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, status_code: integer() | nil}
 @type PetstoreClient.Errors.StreamException.t() :: %PetstoreClient.Errors.StreamException{__exception__: true, cause: Exception.t() | nil, error_body: term() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, status_code: integer() | nil}
-@type PetstoreClient.Errors.TooManyRequestsException.t() :: %PetstoreClient.Errors.TooManyRequestsException{__exception__: true, cause: Exception.t() | nil, error_body: term() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, status_code: integer()}
+@type PetstoreClient.Errors.TooManyRequestsException.t() :: %PetstoreClient.Errors.TooManyRequestsException{__exception__: true, cause: Exception.t() | nil, error_body: term() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, retry_after: Duration.t() | nil, status_code: integer()}
 @type PetstoreClient.Errors.UnauthorizedException.t() :: %PetstoreClient.Errors.UnauthorizedException{__exception__: true, cause: Exception.t() | nil, error_body: term() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, status_code: integer()}
 @type PetstoreClient.Errors.UnexpectedFailureException.t() :: %PetstoreClient.Errors.UnexpectedFailureException{__exception__: true, cause: Exception.t() | nil, error_body: PetstoreClient.Models.UnexpectedFailure.t() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, status_code: integer() | nil}
 @type PetstoreClient.Errors.UnprocessableEntityException.t() :: %PetstoreClient.Errors.UnprocessableEntityException{__exception__: true, cause: Exception.t() | nil, error_body: term() | nil, message: String.t(), request_method: String.t() | nil, request_path: String.t() | nil, response_body: String.t() | nil, response_headers: PetstoreClient.ResponseHeaders.t() | nil, status_code: integer()}
@@ -2176,16 +2178,12 @@ def PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_revocation_url/2 (
 def PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_token_listener/2 (t(), PetstoreClient.Auth.OAuth.OAuth2Token.listener() | nil) :: t()
 def PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_token_params/2 (t(), %{optional(String.t()) => String.t()}) :: t()
 def PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.with_scopes/2 (t(), [String.t()]) :: t()
-def PetstoreClient.Auth.OAuth.OAuth2TokenManager.begin_pkce/1 (pid()) :: String.t()
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.child_spec/1
-def PetstoreClient.Auth.OAuth.OAuth2TokenManager.clear_pkce/2 (pid(), String.t() | nil) :: :ok
-def PetstoreClient.Auth.OAuth.OAuth2TokenManager.code_verifier/1 (pid()) :: String.t() | nil
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.exchange/5 (pid(), String.t(), %{optional(String.t()) => String.t()}, %{optional(String.t()) => String.t()}, (String.t() | nil -> any()) | nil) :: String.t()
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.exchanged?/1 (pid()) :: boolean()
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token/5 (pid(), String.t(), %{optional(String.t()) => String.t()}, %{optional(String.t()) => String.t()}, keyword()) :: String.t()
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.invalidate_access_token/1 (pid()) :: :ok
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.invalidate_refused_token/2 (pid(), String.t()) :: :ok
-def PetstoreClient.Auth.OAuth.OAuth2TokenManager.mark_exchanged/1 (pid()) :: :ok
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.refresh_token/1 (pid()) :: String.t() | nil
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.restore_token/2 (pid(), PetstoreClient.Auth.OAuth.OAuth2Token.t()) :: :ok
 def PetstoreClient.Auth.OAuth.OAuth2TokenManager.revoke_token/5 (pid(), String.t() | nil, %{optional(String.t()) => String.t()}, %{optional(String.t()) => String.t()}, keyword()) :: :ok
@@ -2223,7 +2221,6 @@ def PetstoreClient.BodySource.of_file/1 (binary()) :: %PetstoreClient.BodySource
 def PetstoreClient.BodySource.once/2 (Enumerable.t() | pid(), non_neg_integer() | nil) :: %PetstoreClient.BodySource{consumed: :atomics.atomics_ref(), content_type: nil, filename: nil, kind: :once, length: non_neg_integer() | nil, replayable: false, source: Enumerable.t() | pid()}
 def PetstoreClient.BodySource.open/1 (t()) :: {binary() | Enumerable.t(), non_neg_integer() | nil}
 def PetstoreClient.BodySource.replayable?/1 (term()) :: boolean()
-def PetstoreClient.BodySource.single_use?/1 (term()) :: boolean()
 def PetstoreClient.BodySource.with_content_type/2 (t(), String.t()) :: t()
 def PetstoreClient.BodySource.with_filename/2 (t(), String.t()) :: t()
 def PetstoreClient.ByteStream.close/1 (t()) :: :ok
@@ -2247,16 +2244,11 @@ def PetstoreClient.Client.store/1 (t()) :: PetstoreClient.Api.StoreApi.t()
 def PetstoreClient.Client.tasks/1 (t()) :: PetstoreClient.Api.TasksApi.t()
 def PetstoreClient.Client.with_authenticator/3 (term(), PetstoreClient.TransportOptions.t() | nil, keyword()) :: t()
 def PetstoreClient.Client.with_token/4 (String.t(), String.t(), PetstoreClient.TransportOptions.t() | nil, keyword()) :: t()
-def PetstoreClient.Configuration.default/0 () :: t()
+def PetstoreClient.Configuration.default_configuration/0 () :: t()
 def PetstoreClient.Configuration.from_server/2 (PetstoreClient.ServerConfiguration.t(), %{optional(String.t()) => String.t()}) :: t()
 def PetstoreClient.Configuration.new/1 (keyword()) :: t()
-def PetstoreClient.DefaultApiClient.build_content_disposition/2 (String.t(), String.t()) :: String.t()
-def PetstoreClient.DefaultApiClient.classify_transport_error/1 (Exception.t()) :: Exception.t()
 def PetstoreClient.DefaultApiClient.close/1 (t()) :: :ok
-def PetstoreClient.DefaultApiClient.closed_message/0 () :: String.t()
-def PetstoreClient.DefaultApiClient.decode_text_body/2 (binary(), String.t()) :: binary()
 def PetstoreClient.DefaultApiClient.new/1 (PetstoreClient.TransportOptions.t() | nil) :: t()
-def PetstoreClient.DefaultApiClient.request_options/1 (PetstoreClient.TransportOptions.t()) :: keyword()
 def PetstoreClient.DefaultApiClient.send_request/5 (t(), method :: atom(), url :: String.t(), headers :: %{optional(String.t()) => String.t()}, body :: term() | nil) :: PetstoreClient.ApiHttpResponse.t()
 def PetstoreClient.DefaultApiClient.send_request/6 (t(), method :: atom(), url :: String.t(), headers :: %{optional(String.t()) => String.t()}, body :: term() | nil, opts :: keyword()) :: PetstoreClient.ApiHttpResponse.t()
 def PetstoreClient.DefaultApiClient.send_streaming/6 (t(), method :: atom(), url :: String.t(), headers :: %{optional(String.t()) => String.t()}, body :: term() | nil, opts :: keyword()) :: PetstoreClient.ApiStreamResponse.t()
@@ -2301,6 +2293,7 @@ def PetstoreClient.Errors.ServerException.server_error?/1 (term()) :: boolean()
 def PetstoreClient.Errors.ServiceUnavailableException.service_unavailable?/1 (term()) :: boolean()
 def PetstoreClient.Errors.StateConflictException.from_error_response/3 (integer(), PetstoreClient.ResponseHeaders.t() | nil, String.t() | nil) :: Exception.t()
 def PetstoreClient.Errors.StateConflictException.typed_error_body/1 (t()) :: PetstoreClient.Models.StateConflict.t() | nil
+def PetstoreClient.Errors.TooManyRequestsException.retry_after/1 (t()) :: Duration.t() | nil
 def PetstoreClient.Errors.TooManyRequestsException.too_many_requests?/1 (term()) :: boolean()
 def PetstoreClient.Errors.UnauthorizedException.unauthorized?/1 (term()) :: boolean()
 def PetstoreClient.Errors.UnexpectedFailureException.from_error_response/3 (integer(), PetstoreClient.ResponseHeaders.t() | nil, String.t() | nil) :: Exception.t()
@@ -4002,18 +3995,10 @@ def PetstoreClient.Models.WrapperInner.json_key_order/0 () :: [String.t()]
 def PetstoreClient.Models.WrapperInner.openapi_types/0 () :: %{required(atom()) => String.t()}
 def PetstoreClient.Models.WrapperInner.required_fields/0 () :: [String.t()]
 def PetstoreClient.Models.WrapperInner.required_nullable_fields/0 () :: [String.t()]
-def PetstoreClient.ObjectSerializer.convert_to_type/2 (term(), String.t()) :: term()
 def PetstoreClient.ObjectSerializer.deserialize/2 (String.t() | nil, String.t()) :: term()
-def PetstoreClient.ObjectSerializer.encode_base64_param/1 (term()) :: term()
-def PetstoreClient.ObjectSerializer.encode_uuid_param/1 (term()) :: term()
-def PetstoreClient.ObjectSerializer.equal?/2 (term(), term()) :: boolean()
-def PetstoreClient.ObjectSerializer.find_and_cast_into_type/2
-def PetstoreClient.ObjectSerializer.format_protobuf_duration/1 (Duration.t()) :: String.t()
 def PetstoreClient.ObjectSerializer.json_max_depth/1 (binary()) :: non_neg_integer()
 def PetstoreClient.ObjectSerializer.parse_json/1 (binary()) :: {:ok, term()} | {:error, String.t() | Jason.DecodeError.t()}
 def PetstoreClient.ObjectSerializer.parse_json/2 (binary(), :floats | :decimals) :: {:ok, term()} | {:error, String.t() | Jason.DecodeError.t()}
-def PetstoreClient.ObjectSerializer.parse_protobuf_duration/1 (String.t()) :: {:ok, Duration.t()} | :error
-def PetstoreClient.ObjectSerializer.sanitize_for_serialization/1 (term()) :: term()
 def PetstoreClient.ObjectSerializer.serialize/1 (term()) :: String.t()
 def PetstoreClient.ObjectSerializer.stringify/1 (term()) :: String.t()
 def PetstoreClient.ObjectSerializer.to_cookie_value/1 (term()) :: String.t()
@@ -4230,6 +4215,7 @@ defmodule PetstoreClient.Auth.Authenticator
 defmodule PetstoreClient.Auth.BaseAuthenticator
 defmodule PetstoreClient.Auth.BasicAuthenticator
 defmodule PetstoreClient.Auth.BearerAuthenticator
+defmodule PetstoreClient.Auth.ChallengeAuthenticator
 defmodule PetstoreClient.Auth.DigestAuthenticator
 defmodule PetstoreClient.Auth.HttpAwareAuthenticator
 defmodule PetstoreClient.Auth.InternalApiKeyAuthenticator
@@ -4704,7 +4690,7 @@ defstruct PetstoreClient.Errors.ServerException [:__exception__, :cause, :error_
 defstruct PetstoreClient.Errors.ServiceUnavailableException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :status_code]
 defstruct PetstoreClient.Errors.StateConflictException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :status_code]
 defstruct PetstoreClient.Errors.StreamException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :status_code]
-defstruct PetstoreClient.Errors.TooManyRequestsException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :status_code]
+defstruct PetstoreClient.Errors.TooManyRequestsException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :retry_after, :status_code]
 defstruct PetstoreClient.Errors.UnauthorizedException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :status_code]
 defstruct PetstoreClient.Errors.UnexpectedFailureException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :status_code]
 defstruct PetstoreClient.Errors.UnprocessableEntityException [:__exception__, :cause, :error_body, :message, :request_method, :request_path, :response_body, :response_headers, :status_code]

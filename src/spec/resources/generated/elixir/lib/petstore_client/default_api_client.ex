@@ -257,7 +257,7 @@ defmodule PetstoreClient.DefaultApiClient do
       `default_headers` that are not added to this call. It comes from the
       `omit_headers` option of a call; a header passed in `headers` is sent
       whatever its name.
-    * `:deadline` -- a `monotonic_ms/0` instant of the client clock by which the
+    * `:deadline` -- a `monotonic/0` instant of the client clock by which the
       whole call, redirects included, must be over. Without it the call has
       `TransportOptions.timeout` from now. Used by the retry loop in
       `Api.BaseApi`, so the attempts of one operation share a single budget.
@@ -446,10 +446,7 @@ defmodule PetstoreClient.DefaultApiClient do
     send_streaming(client, method, url, headers, body, [])
   end
 
-  @doc """
-  The message of the `RuntimeError` that a call on a closed client, and the next
-  read of a stream that the closing cancelled, raise.
-  """
+  @doc false
   @spec closed_message() :: String.t()
   def closed_message, do: @closed_message
 
@@ -658,11 +655,7 @@ defmodule PetstoreClient.DefaultApiClient do
   # way (br and zstd need the whole body), so those are the two it asks for.
   defp stream_accept_encoding, do: "gzip, deflate"
 
-  @doc """
-  Classifies a transport failure — a request that produced no HTTP response —
-  into the SDK's error type. Public so a test can assert the classification of
-  each deadline the client arms without having to make each one expire.
-  """
+  @doc false
   @spec classify_transport_error(Exception.t()) :: Exception.t()
   def classify_transport_error(e), do: transport_error(e)
 
@@ -1142,16 +1135,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
   defp zstd_blocks_whole?(_cut, _checksum), do: false
 
-  @doc """
-  Decode a response body to a binary string honouring the `charset` directive
-  parsed from the `Content-Type` header. Defaults to UTF-8 when no charset is
-  provided. A byte that is invalid in UTF-8 is replaced with U+FFFD, one per
-  bad byte. A body whose charset is unknown (or plain ASCII), or that does not
-  convert, is read as UTF-8 in the same way, so the result is always valid text
-  -- never raises.
-
-  This is exposed for use by error-body decoding paths as well.
-  """
+  @doc false
   @spec decode_text_body(binary(), String.t()) :: binary()
   def decode_text_body(body, content_type) when is_binary(body) do
     charset = parse_charset(content_type)
@@ -1336,15 +1320,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
   def claim_release(_client), do: false
 
-  @doc """
-  The static portion of the Req options: everything that depends on
-  `TransportOptions` and is fixed for the lifetime of the ApiClient. The
-  per-request options (method, url, headers, body) are merged at the call
-  site via `Req.request!/2`.
-
-  Public so a test can prove the single `:timeout` option arms every deadline
-  the stack has rather than only one of them.
-  """
+  @doc false
   @spec request_options(PetstoreClient.TransportOptions.t()) :: keyword()
   def request_options(opts) do
     # Always disable Req's auto-redirect; we follow Location
@@ -1626,7 +1602,7 @@ defmodule PetstoreClient.DefaultApiClient do
   defp ensure_not_past_deadline!(_client, nil), do: :ok
 
   defp ensure_not_past_deadline!(client, deadline) do
-    if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
+    if deadline <= PetstoreClient.Clock.for_client(client).monotonic() do
       raise PetstoreClient.Errors.NetworkTimeoutException,
         message: "The call timed out before it was sent",
         status_code: 0
@@ -1640,7 +1616,7 @@ defmodule PetstoreClient.DefaultApiClient do
   defp ensure_time_left!(_client, nil, _call_timeout), do: :ok
 
   defp ensure_time_left!(client, deadline, call_timeout) do
-    if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
+    if deadline <= PetstoreClient.Clock.for_client(client).monotonic() do
       raise PetstoreClient.Errors.NetworkTimeoutException,
         message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
         status_code: 0
@@ -1652,7 +1628,7 @@ defmodule PetstoreClient.DefaultApiClient do
   defp run_hop(deadline, req_fun, client, {call_timeout, tokens}) when tokens != [] do
     total =
       if deadline,
-        do: max(deadline - PetstoreClient.Clock.for_client(client).monotonic_ms(), 0),
+        do: max(deadline - PetstoreClient.Clock.for_client(client).monotonic(), 0),
         else: :infinity
 
     task = Task.async(req_fun)
@@ -1689,7 +1665,7 @@ defmodule PetstoreClient.DefaultApiClient do
         end
 
       _deadline ->
-        total = max(deadline - PetstoreClient.Clock.for_client(client).monotonic_ms(), 0)
+        total = max(deadline - PetstoreClient.Clock.for_client(client).monotonic(), 0)
 
         # Req/Finch's :receive_timeout is per-chunk inactivity
         # (it resets on every received packet), so a slow-trickle response
@@ -1771,7 +1747,7 @@ defmodule PetstoreClient.DefaultApiClient do
     deadline =
       case {given_deadline, call_timeout || client.transport_options.timeout} do
         {nil, nil} -> nil
-        {nil, total} -> PetstoreClient.Clock.for_client(client).monotonic_ms() + total
+        {nil, total} -> PetstoreClient.Clock.for_client(client).monotonic() + total
         {given, _total} -> given
       end
 
@@ -2400,16 +2376,7 @@ defmodule PetstoreClient.DefaultApiClient do
      content}
   end
 
-  @doc """
-  Build a sanitized `Content-Disposition` header for a multipart file part.
-
-  Validates the filename to prevent header injection (CRLF/NUL) and escapes
-  `"` and `\\` inside the quoted ASCII fallback. When the filename contains
-  non-ASCII characters, emits an RFC 5987 `filename*=UTF-8''<percent-encoded>`
-  parameter alongside the sanitized ASCII `filename=` fallback.
-
-  Raises `ArgumentError` when the filename contains `\\r`, `\\n`, or NUL.
-  """
+  @doc false
   @spec build_content_disposition(String.t(), String.t()) :: String.t()
   def build_content_disposition(name, filename) when is_binary(filename) do
     # The field name is checked first (a raw part takes its name as its filename), then the filename.

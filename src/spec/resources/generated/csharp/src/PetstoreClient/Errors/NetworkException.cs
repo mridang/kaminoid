@@ -24,4 +24,12 @@ public class NetworkException : ApiException
 
     public NetworkException(string message, Exception innerException)
         : base(message, innerException) { }
+
+    public NetworkException(
+        string message,
+        Exception innerException,
+        string? requestMethod,
+        string? requestPath
+    )
+        : base(0, message, null, null, null, innerException, requestMethod, requestPath) { }
 }

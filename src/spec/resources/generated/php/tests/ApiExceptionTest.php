@@ -27,6 +27,12 @@ test('the rendered error text shows the request line only when the method and pa
     $err = ApiException::fromResponse(500, new ResponseHeaders([]), 'x', null, '/items');
 
     expect((string) $err)->not->toContain('Request:');
+
+    $slow = ApiException::fromResponse(429, new ResponseHeaders(['Retry-After' => '7']), 'x', null, '/items');
+    expect($slow)->toBeInstanceOf(\PetstoreClient\Errors\TooManyRequestsException::class);
+    assert($slow instanceof \PetstoreClient\Errors\TooManyRequestsException);
+    expect($slow->getRetryAfter()?->s)->toBe(7)
+        ->and((new \PetstoreClient\Errors\TooManyRequestsException('slow down'))->getRetryAfter())->toBeNull();
 });
 
 test('a server error is an SDK root error whose cause is the API error it wraps', function (): void {

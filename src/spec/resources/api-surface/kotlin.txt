@@ -52,18 +52,18 @@ com/example/petstore/ApiStreamResponse: public final fun readBounded (ILkotlin/c
 com/example/petstore/ApiStreamResponse: public fun <init> (ILcom/example/petstore/ResponseHeaders;Lcom/example/petstore/ApiStreamBody;)V
 com/example/petstore/ApiStreamResponse: public fun close ()V
 com/example/petstore/ApiStreamResponse: public fun toString ()Ljava/lang/String;
+com/example/petstore/BodySource$Companion: public final fun fromFactory (Ljava/lang/Long;Lkotlin/jvm/functions/Function0;)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource$Companion: public final fun fromFlow (Ljava/lang/Long;Lkotlin/jvm/functions/Function0;)Lcom/example/petstore/BodySource;
-com/example/petstore/BodySource$Companion: public final fun fromSupplier (Ljava/lang/Long;Lkotlin/jvm/functions/Function0;)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource$Companion: public final fun of ([B)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource$Companion: public final fun ofFile (Ljava/nio/file/Path;)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource$Companion: public final fun once (Lio/ktor/utils/io/ByteReadChannel;Ljava/lang/Long;)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource$Companion: public final fun once (Ljava/io/InputStream;Ljava/lang/Long;)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource$Companion: public final fun once (Lkotlinx/coroutines/flow/Flow;Ljava/lang/Long;)Lcom/example/petstore/BodySource;
-com/example/petstore/BodySource: public final fun chunks ()Lkotlinx/coroutines/flow/Flow;
 com/example/petstore/BodySource: public final fun getContentType ()Ljava/lang/String;
 com/example/petstore/BodySource: public final fun getFilename ()Ljava/lang/String;
 com/example/petstore/BodySource: public final fun isReplayable ()Z
 com/example/petstore/BodySource: public final fun length ()Ljava/lang/Long;
+com/example/petstore/BodySource: public final fun open ()Lkotlinx/coroutines/flow/Flow;
 com/example/petstore/BodySource: public final fun withContentType (Ljava/lang/String;)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource: public final fun withFilename (Ljava/lang/String;)Lcom/example/petstore/BodySource;
 com/example/petstore/BodySource: public fun toString ()Ljava/lang/String;
@@ -89,7 +89,6 @@ com/example/petstore/ByteStream: public final fun readAll (Lkotlin/coroutines/Co
 com/example/petstore/ByteStream: public fun <init> (ILcom/example/petstore/ResponseHeaders;Lcom/example/petstore/ApiStreamBody;)V
 com/example/petstore/ByteStream: public fun close ()V
 com/example/petstore/ByteStream: public fun toString ()Ljava/lang/String;
-com/example/petstore/ByteStream: public static final field CHUNK_SIZE I
 com/example/petstore/CallHook$Companion: public final fun chain ([Lcom/example/petstore/CallHook;)Lcom/example/petstore/CallHook;
 com/example/petstore/CallHook: public abstract fun start (Lcom/example/petstore/CallInfo;Ljava/util/Map;)Lcom/example/petstore/CallObserver;
 com/example/petstore/CallHook: public static final field Companion Lcom/example/petstore/CallHook$Companion;
@@ -2803,6 +2802,11 @@ com/example/petstore/api/options/WatchOrdersOptions: public final fun getStatus 
 com/example/petstore/api/options/WatchOrdersOptions: public final fun getTimeout ()Ljava/lang/Long;
 com/example/petstore/api/options/WatchOrdersOptions: public fun <init> ()V
 com/example/petstore/api/options/WatchOrdersOptions: public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/util/Map;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
+com/example/petstore/auth/AccessTokenInvalidating$DefaultImpls: public static fun getCookieParams (Lcom/example/petstore/auth/AccessTokenInvalidating;)Ljava/util/Map;
+com/example/petstore/auth/AccessTokenInvalidating$DefaultImpls: public static fun getQueryParams (Lcom/example/petstore/auth/AccessTokenInvalidating;)Ljava/util/Map;
+com/example/petstore/auth/AccessTokenInvalidating$DefaultImpls: public static fun invalidateRefusedToken (Lcom/example/petstore/auth/AccessTokenInvalidating;Ljava/lang/String;)V
+com/example/petstore/auth/AccessTokenInvalidating: public abstract fun invalidateAccessToken ()V
+com/example/petstore/auth/AccessTokenInvalidating: public fun invalidateRefusedToken (Ljava/lang/String;)V
 com/example/petstore/auth/AdminBasicAuthenticator: public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 com/example/petstore/auth/ApiKeyAuthenticator: public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/example/petstore/SecretString;Lcom/example/petstore/auth/ApiKeyLocation;)V
 com/example/petstore/auth/ApiKeyAuthenticator: public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/example/petstore/auth/ApiKeyLocation;Lkotlin/jvm/functions/Function1;)V
@@ -2868,18 +2872,20 @@ com/example/petstore/auth/BearerAuthenticator: public fun <init> (Ljava/lang/Str
 com/example/petstore/auth/BearerAuthenticator: public fun getAuthHeaders (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 com/example/petstore/auth/BearerAuthenticator: public fun getHost ()Ljava/lang/String;
 com/example/petstore/auth/BearerAuthenticator: public fun toString ()Ljava/lang/String;
+com/example/petstore/auth/ChallengeAuthenticator$DefaultImpls: public static fun getCookieParams (Lcom/example/petstore/auth/ChallengeAuthenticator;)Ljava/util/Map;
+com/example/petstore/auth/ChallengeAuthenticator$DefaultImpls: public static fun getQueryParams (Lcom/example/petstore/auth/ChallengeAuthenticator;)Ljava/util/Map;
+com/example/petstore/auth/ChallengeAuthenticator: public abstract fun acceptChallenge (Ljava/lang/String;)Z
+com/example/petstore/auth/ChallengeAuthenticator: public abstract fun authorization (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 com/example/petstore/auth/DigestAuthenticator: public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+com/example/petstore/auth/DigestAuthenticator: public fun acceptChallenge (Ljava/lang/String;)Z
+com/example/petstore/auth/DigestAuthenticator: public fun authorization (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 com/example/petstore/auth/DigestAuthenticator: public fun getAuthHeaders (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 com/example/petstore/auth/DigestAuthenticator: public fun getHost ()Ljava/lang/String;
 com/example/petstore/auth/DigestAuthenticator: public fun toString ()Ljava/lang/String;
 com/example/petstore/auth/HttpAwareAuthenticator$DefaultImpls: public static fun getCookieParams (Lcom/example/petstore/auth/HttpAwareAuthenticator;)Ljava/util/Map;
 com/example/petstore/auth/HttpAwareAuthenticator$DefaultImpls: public static fun getQueryParams (Lcom/example/petstore/auth/HttpAwareAuthenticator;)Ljava/util/Map;
-com/example/petstore/auth/HttpAwareAuthenticator$DefaultImpls: public static fun invalidateAccessToken (Lcom/example/petstore/auth/HttpAwareAuthenticator;)V
-com/example/petstore/auth/HttpAwareAuthenticator$DefaultImpls: public static fun invalidateRefusedToken (Lcom/example/petstore/auth/HttpAwareAuthenticator;Ljava/lang/String;)V
 com/example/petstore/auth/HttpAwareAuthenticator$DefaultImpls: public static fun withScopes (Lcom/example/petstore/auth/HttpAwareAuthenticator;Ljava/util/List;)Lcom/example/petstore/auth/HttpAwareAuthenticator;
 com/example/petstore/auth/HttpAwareAuthenticator: public abstract fun setApiClient (Lcom/example/petstore/ApiClient;)V
-com/example/petstore/auth/HttpAwareAuthenticator: public fun invalidateAccessToken ()V
-com/example/petstore/auth/HttpAwareAuthenticator: public fun invalidateRefusedToken (Ljava/lang/String;)V
 com/example/petstore/auth/HttpAwareAuthenticator: public fun withScopes (Ljava/util/List;)Lcom/example/petstore/auth/HttpAwareAuthenticator;
 com/example/petstore/auth/InternalApiKeyAuthenticator: public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 com/example/petstore/auth/PetStoreBasicAuthenticator: public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
@@ -2961,16 +2967,11 @@ com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator: public f
 com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator: public fun setApiClient (Lcom/example/petstore/ApiClient;)V
 com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator: public fun toString ()Ljava/lang/String;
 com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator: public fun withScopes (Ljava/util/List;)Lcom/example/petstore/auth/HttpAwareAuthenticator;
-com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator: public static final field DEFAULT_INTERVAL_SECONDS J
-com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator: public static final field DEVICE_CODE_GRANT Ljava/lang/String;
-com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator: public static final field SLOW_DOWN_SECONDS J
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public final fun buildAuthorizationUrl (Ljava/lang/String;)Ljava/lang/String;
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public final fun setAccessToken (Ljava/lang/String;)V
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun getAuthHeaders (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun getHost ()Ljava/lang/String;
-com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun invalidateAccessToken ()V
-com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun invalidateRefusedToken (Ljava/lang/String;)V
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun setApiClient (Lcom/example/petstore/ApiClient;)V
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun toString ()Ljava/lang/String;
 com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator: public fun withScopes (Ljava/util/List;)Lcom/example/petstore/auth/HttpAwareAuthenticator;
@@ -3157,8 +3158,7 @@ com/example/petstore/errors/StateConflictException: public fun getErrorBody ()Lc
 com/example/petstore/errors/StateConflictException: public static final field Companion Lcom/example/petstore/errors/StateConflictException$Companion;
 com/example/petstore/errors/StateConflictException: public static final fun fromErrorResponse (Ljava/lang/String;Ljava/lang/String;ILcom/example/petstore/ResponseHeaders;Ljava/lang/String;)Lcom/example/petstore/errors/ApiException;
 com/example/petstore/errors/StreamException: public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/String;)V
-com/example/petstore/errors/TooManyRequestsException: public fun <init> ()V
-com/example/petstore/errors/TooManyRequestsException: public fun <init> (Ljava/lang/String;Lcom/example/petstore/ResponseHeaders;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/String;)V
+com/example/petstore/errors/TooManyRequestsException: public final fun getRetryAfter-FghU774 ()Lkotlin/time/Duration;
 com/example/petstore/errors/UnauthorizedException: public fun <init> ()V
 com/example/petstore/errors/UnauthorizedException: public fun <init> (Ljava/lang/String;Lcom/example/petstore/ResponseHeaders;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/String;)V
 com/example/petstore/errors/UnexpectedFailureException$Companion: public final fun fromErrorResponse (Ljava/lang/String;Ljava/lang/String;ILcom/example/petstore/ResponseHeaders;Ljava/lang/String;)Lcom/example/petstore/errors/ApiException;
@@ -6915,7 +6915,9 @@ public abstract interface class com/example/petstore/api/ProblemsApiInterface
 public abstract interface class com/example/petstore/api/StoreApi$GetMemoServer
 public abstract interface class com/example/petstore/api/StoreApiInterface
 public abstract interface class com/example/petstore/api/TasksApiInterface
+public abstract interface class com/example/petstore/auth/AccessTokenInvalidating : com/example/petstore/auth/Authenticator
 public abstract interface class com/example/petstore/auth/Authenticator
+public abstract interface class com/example/petstore/auth/ChallengeAuthenticator : com/example/petstore/auth/Authenticator
 public abstract interface class com/example/petstore/auth/HttpAwareAuthenticator : com/example/petstore/auth/Authenticator
 public abstract interface class com/example/petstore/errors/ErrorFactory
 public abstract interface class com/example/petstore/models/PetHousingUpdate
@@ -6925,13 +6927,13 @@ public abstract interface class com/example/petstore/models/Vessel
 public class com/example/petstore/auth/ApiKeyAuthenticator : com/example/petstore/auth/BaseAuthenticator
 public class com/example/petstore/auth/BasicAuthenticator : com/example/petstore/auth/BaseAuthenticator
 public class com/example/petstore/auth/BearerAuthenticator : com/example/petstore/auth/BaseAuthenticator
-public class com/example/petstore/auth/DigestAuthenticator : com/example/petstore/auth/BaseAuthenticator
-public class com/example/petstore/auth/oauth/OAuth2AuthorizationCodeAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/HttpAwareAuthenticator
-public class com/example/petstore/auth/oauth/OAuth2ClientCredentialsAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/HttpAwareAuthenticator
-public class com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/HttpAwareAuthenticator
+public class com/example/petstore/auth/DigestAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/ChallengeAuthenticator
+public class com/example/petstore/auth/oauth/OAuth2AuthorizationCodeAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/AccessTokenInvalidating, com/example/petstore/auth/HttpAwareAuthenticator
+public class com/example/petstore/auth/oauth/OAuth2ClientCredentialsAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/AccessTokenInvalidating, com/example/petstore/auth/HttpAwareAuthenticator
+public class com/example/petstore/auth/oauth/OAuth2DeviceAuthorizationAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/AccessTokenInvalidating, com/example/petstore/auth/HttpAwareAuthenticator
 public class com/example/petstore/auth/oauth/OAuth2ImplicitAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/HttpAwareAuthenticator
-public class com/example/petstore/auth/oauth/OAuth2PasswordAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/HttpAwareAuthenticator
-public class com/example/petstore/auth/oauth/OpenIdConnectAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/HttpAwareAuthenticator
+public class com/example/petstore/auth/oauth/OAuth2PasswordAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/AccessTokenInvalidating, com/example/petstore/auth/HttpAwareAuthenticator
+public class com/example/petstore/auth/oauth/OpenIdConnectAuthenticator : com/example/petstore/auth/BaseAuthenticator, com/example/petstore/auth/AccessTokenInvalidating, com/example/petstore/auth/HttpAwareAuthenticator
 public class com/example/petstore/errors/AccessRefusalException : com/example/petstore/errors/ForbiddenException
 public class com/example/petstore/errors/ApiException : com/example/petstore/errors/OpenAPIException
 public class com/example/petstore/errors/BadGatewayException : com/example/petstore/errors/ServerException
@@ -7174,6 +7176,7 @@ public final class com/example/petstore/api/options/UploadPetScanOptions
 public final class com/example/petstore/api/options/WatchNoticesOptions
 public final class com/example/petstore/api/options/WatchOrderEnvelopesOptions
 public final class com/example/petstore/api/options/WatchOrdersOptions
+public final class com/example/petstore/auth/AccessTokenInvalidating$DefaultImpls
 public final class com/example/petstore/auth/AdminBasicAuthenticator : com/example/petstore/auth/BasicAuthenticator
 public final class com/example/petstore/auth/ApiKeyHeaderAuthenticator : com/example/petstore/auth/ApiKeyAuthenticator
 public final class com/example/petstore/auth/ApiKeyLocation : java/lang/Enum
@@ -7183,6 +7186,7 @@ public final class com/example/petstore/auth/ArchiveDigestAuthenticator : com/ex
 public final class com/example/petstore/auth/AuthenticationChallenge
 public final class com/example/petstore/auth/AuthenticationChallenge$Companion
 public final class com/example/petstore/auth/Authenticator$DefaultImpls
+public final class com/example/petstore/auth/ChallengeAuthenticator$DefaultImpls
 public final class com/example/petstore/auth/HttpAwareAuthenticator$DefaultImpls
 public final class com/example/petstore/auth/InternalApiKeyAuthenticator : com/example/petstore/auth/ApiKeyAuthenticator
 public final class com/example/petstore/auth/PetStoreBasicAuthenticator : com/example/petstore/auth/BasicAuthenticator

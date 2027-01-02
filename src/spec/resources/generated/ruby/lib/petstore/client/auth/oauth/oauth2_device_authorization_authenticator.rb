@@ -35,6 +35,7 @@ module Petstore::Client
       # the code is the caller's job.
       class OAuth2DeviceAuthorizationAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
 
         # The grant type of a device access token request (RFC 8628 section 3.4).
         DEVICE_CODE_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code'

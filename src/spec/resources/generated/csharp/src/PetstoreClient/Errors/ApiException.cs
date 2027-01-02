@@ -91,11 +91,16 @@ public partial class ApiException : OpenAPIException
         string message,
         ResponseHeaders? responseHeaders = null,
         string? responseBody = null,
-        object? errorBody = null
+        object? errorBody = null,
+        Exception? innerException = null,
+        string? requestMethod = null,
+        string? requestPath = null
     )
-        : base(message)
+        : base(message, innerException)
     {
         StatusCode = statusCode;
+        RequestMethod = string.IsNullOrEmpty(requestMethod) ? null : requestMethod;
+        RequestPath = string.IsNullOrEmpty(requestPath) ? null : StripQuery(requestPath);
         ResponseHeaders = responseHeaders;
         ResponseBody = responseBody;
         this.errorBody = errorBody;
@@ -427,6 +432,17 @@ public partial class ApiException : OpenAPIException
         }
     }
 
+    /// <summary>The wait of a <c>Retry-After</c> header, or null when it is absent or unusable.</summary>
+    private static TimeSpan? RetryAfterOf(ResponseHeaders? headers)
+    {
+        string? value = headers is null
+            ? null
+            : ResponseHeaders.FirstOf(headers.GetValues("Retry-After"));
+        return value is null
+            ? null
+            : DefaultApiClient.ParseRetryAfter(value, DateTimeOffset.UtcNow);
+    }
+
     /// <summary>Records the request a built exception answers, once.</summary>
     internal ApiException WithRequest(string? requestMethod, string? requestPath)
     {
@@ -461,7 +477,13 @@ public partial class ApiException : OpenAPIException
                 404 => new NotFoundException(message, headers, responseBody, errorBody),
                 409 => new ConflictException(message, headers, responseBody, errorBody),
                 422 => new UnprocessableEntityException(message, headers, responseBody, errorBody),
-                429 => new TooManyRequestsException(message, headers, responseBody, errorBody),
+                429 => new TooManyRequestsException(
+                    message,
+                    headers,
+                    responseBody,
+                    errorBody,
+                    retryAfter: RetryAfterOf(headers)
+                ),
                 402 => new PaymentRequiredException(message, headers, responseBody, errorBody),
                 405 => new MethodNotAllowedException(message, headers, responseBody, errorBody),
                 408 => new RequestTimeoutException(message, headers, responseBody, errorBody),

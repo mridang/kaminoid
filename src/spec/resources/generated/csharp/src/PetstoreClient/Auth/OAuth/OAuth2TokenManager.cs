@@ -315,7 +315,7 @@ public sealed class OAuth2TokenManager
     /// Whether the session came from a grant the user took part in (a code exchange, an
     /// approved device) or from <see cref="RestoreToken"/>.
     /// </summary>
-    internal bool IsExchanged => _exchanged;
+    public bool IsExchanged => _exchanged;
 
     /// <summary>
     /// Revokes the tokens of this manager and of its scope sets at

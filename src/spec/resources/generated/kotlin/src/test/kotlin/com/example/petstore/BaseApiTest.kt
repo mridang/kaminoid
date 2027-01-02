@@ -137,7 +137,9 @@ class BaseApiTest {
         ): ApiHttpResponse = ApiHttpResponse(401, "{}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
     }
 
-    class CountingOAuthAuthenticator : com.example.petstore.auth.HttpAwareAuthenticator {
+    class CountingOAuthAuthenticator :
+        com.example.petstore.auth.HttpAwareAuthenticator,
+        com.example.petstore.auth.AccessTokenInvalidating {
         var invalidations = 0
 
         override fun setApiClient(apiClient: ApiClient) {
@@ -250,7 +252,8 @@ class BaseApiTest {
     // Hands out a new token on every call; once invalidated it can fail to get another.
     class RotatingOAuthAuthenticator(
         private val failAfterInvalidate: Boolean = false,
-    ) : com.example.petstore.auth.HttpAwareAuthenticator {
+    ) : com.example.petstore.auth.HttpAwareAuthenticator,
+        com.example.petstore.auth.AccessTokenInvalidating {
         var issued = 0
         var invalidations = 0
 
@@ -332,7 +335,7 @@ class BaseApiTest {
 
         val time = FakeClock()
         val slow =
-            object : com.example.petstore.auth.HttpAwareAuthenticator {
+            object : com.example.petstore.auth.HttpAwareAuthenticator, com.example.petstore.auth.AccessTokenInvalidating {
                 override fun setApiClient(apiClient: ApiClient) {
                     // It never calls back into the client.
                 }
@@ -369,12 +372,18 @@ class BaseApiTest {
     }
 
     /** A token authenticator whose cached token another call renews once t1 has been sent. */
-    class RenewedElsewhereAuthenticator : com.example.petstore.auth.HttpAwareAuthenticator {
+    class RenewedElsewhereAuthenticator :
+        com.example.petstore.auth.HttpAwareAuthenticator,
+        com.example.petstore.auth.AccessTokenInvalidating {
         val refused = mutableListOf<String>()
         private var token = "t1"
 
         override fun setApiClient(apiClient: ApiClient) {
             // It never calls back into the client.
+        }
+
+        override fun invalidateAccessToken() {
+            // Only the refused-token form is asserted.
         }
 
         override fun invalidateRefusedToken(refusedToken: String) {
@@ -961,9 +970,9 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val api = PetApi(client, Configuration.builder().baseUrl("http://localhost").build())
             api.setPetAvatarJpeg(1L, BodySource.of(byteArrayOf(1, 2, 3)))
-            assertArrayEquals(byteArrayOf(1, 2, 3), (client.capturedBody as BodySource).chunks().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
+            assertArrayEquals(byteArrayOf(1, 2, 3), (client.capturedBody as BodySource).open().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
             api.setPetAvatarJpeg(1L, BodySource.once(java.io.ByteArrayInputStream(byteArrayOf(4, 5, 6))))
-            assertArrayEquals(byteArrayOf(4, 5, 6), (client.capturedBody as BodySource).chunks().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
+            assertArrayEquals(byteArrayOf(4, 5, 6), (client.capturedBody as BodySource).open().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
         }
 
     @Test

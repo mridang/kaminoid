@@ -463,15 +463,15 @@ class TestLifecycle:
         )
         assert type(plain._api_client) is DefaultApiClient
         assert type(chosen._api_client) is HttpxApiClient
-        with pytest.raises(ValueError, match="pool_manager"):
+        with pytest.raises(ValueError, match="http_client"):
             Client.with_token(
                 "https://api.example.com", "token", _options().build(), object()
             )
-        with pytest.raises(ValueError, match="pool_manager"):
+        with pytest.raises(ValueError, match="http_client"):
             Client.with_token(
                 "https://api.example.com",
                 "token",
-                _options().pool_manager(object()).build(),
+                _options().http_client(object()).build(),
             )
 
     def test_a_missing_optional_library_raises_an_error_naming_the_package_to_install(

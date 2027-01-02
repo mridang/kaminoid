@@ -274,7 +274,7 @@ final class BodySource implements \Stringable
      * @throws \LogicException if a single-use body is read a second time
      * @throws \InvalidArgumentException if a file cannot be opened or a factory returns something else
      */
-    public function chunks(int $size = 65536): \Generator
+    public function open(int $size = 65536): \Generator
     {
         if ($this->kind === self::ONCE) {
             if (count($this->sends) > 0) {
@@ -307,7 +307,7 @@ final class BodySource implements \Stringable
     {
         if ($this->kind === self::MULTIPART) {
             foreach ($this->pieces as $piece) {
-                yield from is_string($piece) ? self::of($piece)->read($size) : $piece->chunks($size);
+                yield from is_string($piece) ? self::of($piece)->read($size) : $piece->open($size);
             }
 
             return;

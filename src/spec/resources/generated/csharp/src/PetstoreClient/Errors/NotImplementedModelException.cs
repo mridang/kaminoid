@@ -37,13 +37,27 @@ public class NotImplementedModelException : NotImplementedStatusException
     /// <param name="responseHeaders">The HTTP response headers, if available.</param>
     /// <param name="responseBody">The raw HTTP response body, if available.</param>
     /// <param name="errorBody">The response body decoded as <see cref="NotImplemented"/>, if available.</param>
+    /// <param name="innerException">The underlying cause, if any.</param>
+    /// <param name="requestMethod">The HTTP method of the request, if known.</param>
+    /// <param name="requestPath">The path of the request, without its query string, if known.</param>
     public NotImplementedModelException(
         string message,
         ResponseHeaders? responseHeaders = null,
         string? responseBody = null,
-        NotImplemented? errorBody = null
+        NotImplemented? errorBody = null,
+        Exception? innerException = null,
+        string? requestMethod = null,
+        string? requestPath = null
     )
-        : base(message, responseHeaders, responseBody, errorBody) { }
+        : base(
+            message,
+            responseHeaders,
+            responseBody,
+            errorBody,
+            innerException,
+            requestMethod,
+            requestPath
+        ) { }
 
     /// <summary>
     /// The response body decoded as <see cref="NotImplemented"/>, or null when it is not available.

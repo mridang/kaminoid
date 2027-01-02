@@ -151,30 +151,37 @@ module Petstore::Client
     # @return [CancellationToken, nil] the token, or +nil+ for none (the default)
     attr_reader :cancellation_token
 
-    # A caller-supplied Faraday connection used instead of a self-built one,
+    # A caller-supplied Faraday connection (the HTTP client) used instead of a self-built one,
     # or +nil+ when the SDK builds its own. The caller owns its lifecycle: the
     # SDK never closes it. Timeouts, retries, the user agent, the redirect
     # policy and the query encoding are still applied by the SDK on top.
     # @return [Faraday::Connection, nil]
-    attr_reader :connection
+    attr_reader :http_client
 
     # Whether every call is kept on HTTP/1.1. The SDK's own connection otherwise
     # uses HTTP/2 for an +https+ URL whose server offers it by ALPN, and
-    # HTTP/1.1 for every other one. It cannot be combined with {#connection},
+    # HTTP/1.1 for every other one. It cannot be combined with {#http_client},
     # which chooses its own protocol.
     # @return [Boolean] +false+ by default
     attr_reader :http1_only
 
+    # The clock the SDK reads time from and waits on: an object that responds to
+    # +now+, +monotonic+ and +sleep(seconds)+, or +nil+ for the system clock.
+    # It supplies token expiry, +Retry-After+ dates, call deadlines and the waits
+    # for retries and reconnects, so a test can pass a clock it moves itself.
+    # @return [#now, #monotonic, #sleep, nil]
+    attr_reader :clock
+
     # @api private
     def initialize(verify_ssl:, ca_cert_path:, proxy:, timeout:,
                    follow_redirects:, max_redirects:, user_agent:,
-                   default_headers:, inject_request_id:, max_retries: 2, jitter: true, connection: nil,
+                   default_headers:, inject_request_id:, max_retries: 2, jitter: true, http_client: nil, clock: nil,
                    idle_timeout: 60_000, max_response_bytes: nil, content_decoders: {}, cancellation_token: nil,
                    idempotency_header: nil, attempt_header: nil, compress_requests: false, http1_only: false)
       self.class.validate_proxy!(proxy)
       self.class.validate_max_redirects!(max_redirects)
-      self.class.validate_connection!(connection, verify_ssl, ca_cert_path, proxy)
-      self.class.validate_http1_only!(connection, http1_only)
+      self.class.validate_http_client!(http_client, verify_ssl, ca_cert_path, proxy)
+      self.class.validate_http1_only!(http_client, http1_only)
       self.class.validate_timeout!(timeout)
       @verify_ssl = verify_ssl
       @ca_cert_path = ca_cert_path
@@ -187,7 +194,8 @@ module Petstore::Client
       @inject_request_id = inject_request_id
       @max_retries = self.class.validate_max_retries!(max_retries)
       @jitter = jitter ? true : false
-      @connection = connection
+      @http_client = http_client
+      @clock = clock
       @idle_timeout = self.class.validate_idle_timeout!(idle_timeout)
       @max_response_bytes = self.class.validate_max_response_bytes!(max_response_bytes)
       @content_decoders = self.class.validate_content_decoders!(content_decoders)
@@ -390,18 +398,18 @@ module Petstore::Client
     # proxy or TLS settings: the SDK would otherwise ignore them silently, as the
     # connection already carries its own.
     # @api private
-    # @param connection [Faraday::Connection, nil] the supplied connection, or +nil+
+    # @param http_client [Faraday::Connection, nil] the supplied connection, or +nil+
     # @param verify_ssl [Boolean] the TLS verification setting
     # @param ca_cert_path [String, nil] the custom CA bundle path
     # @param proxy [String, nil] the proxy URL
     # @return [void]
     # @raise [ArgumentError] if the connection is unusable or conflicts with a setting
-    def self.validate_connection!(connection, verify_ssl, ca_cert_path, proxy)
-      return if connection.nil?
+    def self.validate_http_client!(http_client, verify_ssl, ca_cert_path, proxy)
+      return if http_client.nil?
 
-      raise ArgumentError, 'connection must be a Faraday::Connection' unless connection.respond_to?(:run_request)
+      raise ArgumentError, 'http_client must be a Faraday::Connection' unless http_client.respond_to?(:run_request)
 
-      raise ArgumentError, 'A custom connection must not follow redirects itself: the SDK follows them' if follows_redirects?(connection)
+      raise ArgumentError, 'A custom http_client must not follow redirects itself: the SDK follows them' if follows_redirects?(http_client)
 
       return if proxy.nil? && ca_cert_path.nil? && verify_ssl
 
@@ -414,12 +422,12 @@ module Petstore::Client
     # {#http1_only}: the connection owns its protocol, so the SDK would ignore
     # the setting silently.
     # @api private
-    # @param connection [Faraday::Connection, nil] the supplied connection, or +nil+
+    # @param http_client [Faraday::Connection, nil] the supplied connection, or +nil+
     # @param http1_only [Boolean] the protocol setting
     # @return [void]
     # @raise [ArgumentError] if both are set
-    def self.validate_http1_only!(connection, http1_only)
-      return if connection.nil? || !http1_only
+    def self.validate_http1_only!(http_client, http1_only)
+      return if http_client.nil? || !http1_only
 
       raise ArgumentError,
             'A supplied Faraday::Connection owns its protocol settings; do not combine it with http1_only'
@@ -522,7 +530,8 @@ module Petstore::Client
         @idle_timeout = 60_000
         @max_response_bytes = nil
         @content_decoders = {} # : Hash[String, _ContentDecoder]
-        @connection = nil
+        @http_client = nil
+        @clock = nil
         @cancellation_token = nil
         @http1_only = false
       end
@@ -535,8 +544,8 @@ module Petstore::Client
       # its own.
       # @param val [Faraday::Connection, nil] the connection, or +nil+ for the SDK's own
       # @return [self]
-      def connection(val)
-        @connection = val
+      def http_client(val)
+        @http_client = val
         self
       end
 
@@ -671,6 +680,15 @@ module Petstore::Client
         self
       end
 
+      # Set the clock the SDK reads time from and waits on (see
+      # {TransportOptions#clock}).
+      # @param val [#now, #monotonic, #sleep, nil] the clock, or +nil+ for the system clock (default)
+      # @return [self]
+      def clock(val)
+        @clock = val
+        self
+      end
+
       # Set whether a retry wait has up to 25% of jitter taken off (see
       # {TransportOptions#jitter}).
       # @param val [Boolean] +true+ (default) spreads retries out; +false+ waits the exact delay
@@ -736,7 +754,8 @@ module Petstore::Client
           inject_request_id: @inject_request_id,
           max_retries: @max_retries,
           jitter: @jitter,
-          connection: @connection,
+          http_client: @http_client,
+          clock: @clock,
           idle_timeout: @idle_timeout,
           max_response_bytes: @max_response_bytes,
           content_decoders: @content_decoders.dup,

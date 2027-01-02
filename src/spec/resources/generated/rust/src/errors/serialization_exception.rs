@@ -56,7 +56,7 @@ impl SerializationException {
 
     /// Records the response whose body could not be decoded: its status, its
     /// headers and its raw body.
-    pub(crate) fn with_response(
+    pub fn with_response(
         mut self,
         status_code: u16,
         headers: &ResponseHeaders,

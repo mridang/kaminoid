@@ -29,6 +29,7 @@ import com.example.petstore.RetryInfo;
 import com.example.petstore.SseStream;
 import com.example.petstore.StreamOptions;
 import com.example.petstore.TraceContextUtil;
+import com.example.petstore.auth.AccessTokenInvalidating;
 import com.example.petstore.auth.AuthenticationChallenge;
 import com.example.petstore.auth.Authenticator;
 import com.example.petstore.auth.BaseAuthenticator;
@@ -286,7 +287,7 @@ public abstract class BaseApi {
      */
     static Authenticator of(java.util.List<Authenticator> parts) {
       for (Authenticator part : parts) {
-        if (part instanceof HttpAwareAuthenticator) {
+        if (part instanceof HttpAwareAuthenticator || part instanceof AccessTokenInvalidating) {
           return new AllOfHttpAwareAuthenticator(parts);
         }
       }
@@ -331,7 +332,7 @@ public abstract class BaseApi {
   }
 
   private static final class AllOfHttpAwareAuthenticator extends AllOfAuthenticator
-      implements HttpAwareAuthenticator {
+      implements HttpAwareAuthenticator, AccessTokenInvalidating {
     AllOfHttpAwareAuthenticator(java.util.List<Authenticator> parts) {
       super(parts);
     }
@@ -348,8 +349,8 @@ public abstract class BaseApi {
     @Override
     public void invalidateAccessToken() {
       for (Authenticator part : parts()) {
-        if (part instanceof HttpAwareAuthenticator httpAware) {
-          httpAware.invalidateAccessToken();
+        if (part instanceof AccessTokenInvalidating invalidating) {
+          invalidating.invalidateAccessToken();
         }
       }
     }
@@ -357,8 +358,8 @@ public abstract class BaseApi {
     @Override
     public void invalidateRefusedToken(String refusedToken) {
       for (Authenticator part : parts()) {
-        if (part instanceof HttpAwareAuthenticator httpAware) {
-          httpAware.invalidateRefusedToken(refusedToken);
+        if (part instanceof AccessTokenInvalidating invalidating) {
+          invalidating.invalidateRefusedToken(refusedToken);
         }
       }
     }
@@ -1218,7 +1219,7 @@ public abstract class BaseApi {
     if (observer == null) {
       return sendAndDecode(stream, request, returnType, idleTimeoutMillis, successDecoder);
     }
-    final long observedFromNanos = apiClient.clock().nanoTime();
+    final long observedFromNanos = apiClient.clock().monotonic();
     request.retryListener = retry -> retryQuietly(observer, retry);
     final ApiResult<T> result;
     try {
@@ -1228,7 +1229,7 @@ public abstract class BaseApi {
           observer,
           outcomeOf(
               failure,
-              Duration.ofNanos(apiClient.clock().nanoTime() - observedFromNanos),
+              Duration.ofNanos(apiClient.clock().monotonic() - observedFromNanos),
               request.bodySize()));
       throw failure;
     }
@@ -1238,7 +1239,7 @@ public abstract class BaseApi {
             result.statusCode(),
             result.headers(),
             null,
-            Duration.ofNanos(apiClient.clock().nanoTime() - observedFromNanos),
+            Duration.ofNanos(apiClient.clock().monotonic() - observedFromNanos),
             request.bodySize()));
     return result;
   }
@@ -1305,7 +1306,7 @@ public abstract class BaseApi {
     final Challenged answerable = Challenged.of(configuredAuth);
     final Authenticator effectiveAuth =
         answerable == null ? configuredAuth : currentCredentials(answerable.configured());
-    final long callStartNanos = apiClient.clock().nanoTime();
+    final long callStartNanos = apiClient.clock().monotonic();
     final Map<String, String> authQuery =
         effectiveAuth == null ? Map.of() : effectiveAuth.getQueryParams();
     final String url = urlWithQuery(call, urlWithoutQuery, authQuery);
@@ -1337,7 +1338,7 @@ public abstract class BaseApi {
       /* A deadline spent while the credential was being obtained is a timeout: the
        * request never reaches the transport. */
       if (timeoutMillis != null
-          && apiClient.clock().nanoTime() - callStartNanos >= timeoutMillis * 1_000_000L) {
+          && apiClient.clock().monotonic() - callStartNanos >= timeoutMillis * 1_000_000L) {
         throw new com.example.petstore.errors.NetworkTimeoutException(
             "The call timed out before it was sent",
             new java.util.concurrent.TimeoutException("deadline already passed"),
@@ -1402,7 +1403,7 @@ public abstract class BaseApi {
     TraceContextUtil.injectTraceContext(headers);
     /* D450: one key for the whole call, made before the hook starts so the hook can see and
      * replace it. The one header map is shared by every send, so each repeats the key. */
-    final String idempotencyHeader = apiClient.idempotencyHeader(omitted);
+    final String idempotencyHeader = apiClient.idempotencyHeaderFor(omitted);
     if (idempotencyHeader != null
         && !isSafeMethod(method)
         && headerNamed(headers, idempotencyHeader) == null) {
@@ -1411,7 +1412,7 @@ public abstract class BaseApi {
 
     /* D962: the first number is on the headers before the hook sees them; the transport asks
      * for the next one before each retry. */
-    String attemptHeader = apiClient.attemptHeader(omitted);
+    String attemptHeader = apiClient.attemptHeaderFor(omitted);
     if (attemptHeader != null && headerNamed(headers, attemptHeader) == null) {
       headers.put(attemptHeader, "1");
     } else {
@@ -1760,7 +1761,7 @@ public abstract class BaseApi {
      * form are sent as they are. */
     if (requestBody instanceof String text
         && !text.isEmpty()
-        && apiClient.compressRequests(request.call.omitted())
+        && apiClient.compressRequestsFor(request.call.omitted())
         && headerNamed(headers, "Content-Encoding") == null) {
       request.plainBody = text;
       request.body = gzip(text);
@@ -1974,7 +1975,7 @@ public abstract class BaseApi {
       this.request = request;
       this.timeoutMillis = ownTimeout == null ? apiClient.timeoutMillis() : ownTimeout;
       this.maxRetries = ownRetries == null ? apiClient.maxRetries() : ownRetries;
-      this.startNanos = apiClient.clock().nanoTime();
+      this.startNanos = apiClient.clock().monotonic();
       this.retryListener =
           request.challenged != null
                   || auth instanceof HttpAwareAuthenticator
@@ -1999,7 +2000,7 @@ public abstract class BaseApi {
       if (timeoutMillis == null) {
         return null;
       }
-      long spent = Duration.ofNanos(apiClient.clock().nanoTime() - startNanos).toMillis();
+      long spent = Duration.ofNanos(apiClient.clock().monotonic() - startNanos).toMillis();
       if (spent >= timeoutMillis) {
         String message = "Request timed out after " + timeoutMillis + " ms";
         throw new com.example.petstore.errors.NetworkTimeoutException(
@@ -2083,7 +2084,7 @@ public abstract class BaseApi {
             String.join(", ", responseHeaders.allValues("WWW-Authenticate")));
     boolean given = false;
     if (challenge != null && replayableBody(request.body)) {
-      long askedNanos = apiClient.clock().nanoTime();
+      long askedNanos = apiClient.clock().monotonic();
       given =
           challenged
               .responder()
@@ -2092,7 +2093,7 @@ public abstract class BaseApi {
                   callInfoOf(request),
                   new AuthServerClient(apiClient),
                   challenged.runs());
-      budget.leaveOut(apiClient.clock().nanoTime() - askedNanos);
+      budget.leaveOut(apiClient.clock().monotonic() - askedNanos);
     }
     if (!given) {
       if (status == 401 && challenged.given() != null) {
@@ -2181,7 +2182,7 @@ public abstract class BaseApi {
           request.retryListener);
     }
     if (response.statusCode() != 401
-        || !(auth instanceof HttpAwareAuthenticator tokenAuth)
+        || !(auth instanceof AccessTokenInvalidating tokenAuth)
         || !replayableBody(request.body)) {
       return response;
     }
@@ -2288,7 +2289,7 @@ public abstract class BaseApi {
    * that another call has obtained meanwhile is kept. A request without a Bearer token drops
    * whatever token is cached.
    */
-  private static void dropRefusedToken(HttpAwareAuthenticator auth, Map<String, String> headers) {
+  private static void dropRefusedToken(AccessTokenInvalidating auth, Map<String, String> headers) {
     String prefix = "Bearer ";
     for (Map.Entry<String, String> header : headers.entrySet()) {
       String value = header.getValue();
@@ -2345,7 +2346,7 @@ public abstract class BaseApi {
           request.retryListener);
     }
     if (response.statusCode() != 401
-        || !(auth instanceof HttpAwareAuthenticator tokenAuth)
+        || !(auth instanceof AccessTokenInvalidating tokenAuth)
         || !replayableBody(request.body)) {
       return response;
     }

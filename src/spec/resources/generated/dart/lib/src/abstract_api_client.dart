@@ -98,11 +98,10 @@ abstract class AbstractApiClient
     this._httpClient,
     this._proxyAuthHeader, [
     this._ownsClient = true,
-    this.clock = const SystemClock(),
   ]);
 
   @override
-  final Clock clock;
+  Clock get clock => _transportOptions.clock;
 
   @override
   bool get jitter => _transportOptions.jitter;
@@ -143,7 +142,7 @@ abstract class AbstractApiClient
 
   /// Whether the serialized body of a call is sent compressed. A default
   /// `Content-Encoding` header says that the caller encodes its bodies already.
-  bool get compressesRequests =>
+  bool get compressRequests =>
       _transportOptions.compressRequests &&
       !hasHeader(_defaultHeadersOfCall(), 'Content-Encoding');
 
@@ -1349,7 +1348,7 @@ abstract class AbstractApiClient
     );
     final cancelTimer = limit == null
         ? null
-        : this.clock.schedule(_remaining(clock), () {
+        : scheduleOn(this.clock, _remaining(clock), () {
             subscription.cancel();
             if (!done.isCompleted) {
               done.completeError(
@@ -1939,7 +1938,7 @@ class _BodyLimitExceeded implements Exception {
 }
 
 class _Deadline {
-  _Deadline(this.limit, this._clock) : _started = _clock.elapsed();
+  _Deadline(this.limit, this._clock) : _started = _clock.monotonic();
 
   /// The limit in milliseconds, or null when the request has no timeout.
   final int? limit;
@@ -1949,7 +1948,7 @@ class _Deadline {
   final Duration _started;
 
   /// Milliseconds since the request started, on the client's clock.
-  int get elapsedMilliseconds => (_clock.elapsed() - _started).inMilliseconds;
+  int get elapsedMilliseconds => (_clock.monotonic() - _started).inMilliseconds;
 }
 
 /// The body of one streamed response while it is open: it is read only as the
@@ -2028,7 +2027,7 @@ class _OpenBody {
     if (millis == null || _ended) {
       return;
     }
-    _cancelTimer = _clock.schedule(Duration(milliseconds: millis), () {
+    _cancelTimer = scheduleOn(_clock, Duration(milliseconds: millis), () {
       _cancelTimer = null;
       if (_ended) return;
       unawaited(_subscription.cancel());

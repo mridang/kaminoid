@@ -30,7 +30,7 @@ import javax.annotation.Nullable;
  * <p>A body is either <em>replayable</em> or <em>single use</em>:
  *
  * <ul>
- *   <li>{@link #of(byte[])}, {@link #ofFile(Path)} and {@link #fromSupplier(Supplier)} can be read
+ *   <li>{@link #of(byte[])}, {@link #ofFile(Path)} and {@link #fromFactory(Supplier)} can be read
  *       again, so the SDK retries the request after a {@code 5xx}, a {@code 429} or a network error
  *       and follows a {@code 307} or {@code 308} redirect.
  *   <li>{@link #once(InputStream)} wraps a stream that can be read once. It is never retried (the
@@ -133,7 +133,7 @@ public final class BodySource {
    * @param factory opens a fresh stream for every send
    * @return the body
    */
-  public static BodySource fromSupplier(Supplier<? extends InputStream> factory) {
+  public static BodySource fromFactory(Supplier<? extends InputStream> factory) {
     return new BodySource(
         Kind.FACTORY, null, null, Objects.requireNonNull(factory, "factory"), null, -1L);
   }
@@ -147,7 +147,7 @@ public final class BodySource {
    * @return the body
    * @throws IllegalArgumentException if {@code length} is negative
    */
-  public static BodySource fromSupplier(Supplier<? extends InputStream> factory, long length) {
+  public static BodySource fromFactory(Supplier<? extends InputStream> factory, long length) {
     return new BodySource(
         Kind.FACTORY,
         null,

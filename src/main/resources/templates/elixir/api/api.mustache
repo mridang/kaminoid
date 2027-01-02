@@ -122,7 +122,7 @@ defmodule {{moduleName}}.Api.{{classname}} do
   ## Parameters
 
     * `api_client` - The HTTP transport client (optional, defaults to DefaultApiClient).
-    * `config` - API-level configuration (optional, defaults to Configuration.default()).
+    * `config` - API-level configuration (optional, defaults to Configuration.default_configuration()).
     * `authenticator` - The default credential (optional): used by an operation
       when none of `scheme_authenticators` matches the schemes it names.
     * `scheme_authenticators` - The credential of each security scheme, by the
@@ -130,7 +130,7 @@ defmodule {{moduleName}}.Api.{{classname}} do
 
   """
   @spec new(term(), {{moduleName}}.Configuration.t(), term(), %{optional(String.t()) => term()}) :: t()
-  def new(api_client \\ nil, config \\ {{moduleName}}.Configuration.default(), authenticator \\ nil, scheme_authenticators \\ %{}) do
+  def new(api_client \\ nil, config \\ {{moduleName}}.Configuration.default_configuration(), authenticator \\ nil, scheme_authenticators \\ %{}) do
     %__MODULE__{
       api_client: api_client || {{moduleName}}.DefaultApiClient.new(),
       config: config,

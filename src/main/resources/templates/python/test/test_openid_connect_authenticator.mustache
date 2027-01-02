@@ -26,6 +26,7 @@ from {{packageName}}.errors.oauth2_token_exception import OAuth2TokenException
 from {{packageName}}.api_http_response import ApiHttpResponse, ResponseHeaders
 from {{packageName}}.clock import Clock
 from {{packageName}}.default_api_client import DefaultApiClient, RequestHandle
+from {{packageName}}.transport_options import TransportOptions
 from {{packageName}}.secret_string import {{secretTypeName}}
 
 
@@ -48,7 +49,7 @@ class _ScriptedApiClient(DefaultApiClient):
     """
 
     def __init__(self, *replies: Any, clock: Optional[Clock] = None) -> None:
-        super().__init__(clock=clock)
+        super().__init__(TransportOptions.builder().clock(clock).build())
         self.replies: List[Any] = list(replies)
         self.requests: List[_SentRequest] = []
 
@@ -637,7 +638,7 @@ class TestDiscoveryCacheLifetime:
 
         pool = _Pool()
         auth = _create_authenticator()
-        auth.set_api_client(DefaultApiClient(pool_manager=pool, clock=fake_clock))
+        auth.set_api_client(DefaultApiClient(TransportOptions.builder().clock(fake_clock).build(), http_client=pool))
 
         assert auth.build_authorization_url().startswith('https://auth.example.com/authorize?')
         assert pool.sent == ['GET', 'GET', 'GET']

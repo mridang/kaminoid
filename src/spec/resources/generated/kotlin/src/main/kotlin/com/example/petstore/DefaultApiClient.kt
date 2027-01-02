@@ -1934,7 +1934,7 @@ private class BodySourceContent(
     override val contentLength: Long?,
 ) : OutgoingContent.WriteChannelContent() {
     override suspend fun writeTo(channel: ByteWriteChannel) {
-        source.chunks().collect { piece ->
+        source.open().collect { piece ->
             channel.writeFully(piece)
             channel.flush()
         }
@@ -2295,7 +2295,7 @@ internal class MultipartWriter {
             ?: BodySource.ofParts(lengthOf(closed), closed.none { it is BodySource && !it.isReplayable }) {
                 flow {
                     for (segment in closed) {
-                        if (segment is BodySource) emitAll(segment.chunks()) else emit(segment as ByteArray)
+                        if (segment is BodySource) emitAll(segment.open()) else emit(segment as ByteArray)
                     }
                 }
             }
@@ -2543,7 +2543,7 @@ private class MultipartBodyContent(
             when (segment) {
                 is ByteArray -> channel.writeFully(segment)
                 is BodySource ->
-                    segment.chunks().collect { piece ->
+                    segment.open().collect { piece ->
                         channel.writeFully(piece)
                         channel.flush()
                     }

@@ -256,7 +256,7 @@ fn two_objects_built_from_one_builder_are_separate_instances() {
 }
 
 // immutability regression: ServerConfiguration / ServerVariable expose their
-// state only through accessor methods. Because Server0/Server1/all_servers
+// state only through accessor methods. Because Server0/Server1/all
 // hand out shared values, private fields prevent a caller from mutating a
 // server's url_template / variables and corrupting every other consumer.
 #[test]

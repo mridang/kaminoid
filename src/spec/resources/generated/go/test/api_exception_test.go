@@ -19,6 +19,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	petstore "petstore/pkg"
 	apierrors "petstore/pkg/errors"
@@ -507,6 +508,34 @@ func TestApiException_FromResponseMapsEveryStatusToItsException(t *testing.T) {
 		var root apierrors.OpenAPIException
 		if !errors.As(err, &root) {
 			t.Errorf("status %d: expected %T to satisfy OpenAPIException", tc.status, err)
+		}
+	}
+
+	// A 429 reports the wait its Retry-After header asks for, zero when the header is absent or unreadable.
+	{
+		cases := []struct {
+			header string
+			want   time.Duration
+		}{
+			{"3", 3 * time.Second},
+			{"1.5", 1500 * time.Millisecond},
+			{"", 0},
+			{"soon", 0},
+			{"Wed, 21 Oct 2015 07:28:00 GMT", 0},
+		}
+		for _, c := range cases {
+			headers := map[string][]string{}
+			if c.header != "" {
+				headers["Retry-After"] = []string{c.header}
+			}
+			err := apierrors.FromResponse(429, petstore.NewResponseHeaders(headers), "")
+			var tooMany *apierrors.TooManyRequestsException
+			if !errors.As(err, &tooMany) {
+				t.Fatalf("expected *TooManyRequestsException, got %T", err)
+			}
+			if got := tooMany.RetryAfter(); got != c.want {
+				t.Errorf("Retry-After %q: expected %v, got %v", c.header, c.want, got)
+			}
 		}
 	}
 }

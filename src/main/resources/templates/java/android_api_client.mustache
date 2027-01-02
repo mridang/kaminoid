@@ -214,7 +214,7 @@ final class AndroidApiClient extends AbstractApiClient {
         private void checkDeadline() throws IOException {
             if (call != null
                     && call.timeoutMillis != null
-                    && call.deadlineNanos - clock().nanoTime() <= 0L) {
+                    && call.deadlineNanos - clock().monotonic() <= 0L) {
                 throw new SocketTimeoutException("request timed out");
             }
         }
@@ -642,7 +642,7 @@ final class AndroidApiClient extends AbstractApiClient {
          * the same deadline. */
         final long deadlineNanos =
                 timeoutMillis != null
-                        ? clock().nanoTime() + Duration.ofMillis(timeoutMillis).toNanos()
+                        ? clock().monotonic() + Duration.ofMillis(timeoutMillis).toNanos()
                         : 0L;
         if (!hasHeader(mergedHeaders, "Accept-Encoding")) {
             /* D205: a registered decoder decodes a whole buffered body, so a streamed call
@@ -745,7 +745,7 @@ final class AndroidApiClient extends AbstractApiClient {
                                         plainBody.get().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
                 Map<String, String> plainHeaders = new HashMap<>(attemptHeaders);
                 plainHeaders.keySet().removeIf("Content-Encoding"::equalsIgnoreCase);
-                if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
+                if (call.timeoutMillis != null && call.deadlineNanos - clock().monotonic() <= 0L) {
                     return reply;
                 }
                 reply.close();
@@ -761,7 +761,7 @@ final class AndroidApiClient extends AbstractApiClient {
                     || (decision == null && !byDefault)) {
                 return reply;
             }
-            long delay = serverDelay(reply.headers, clock().instant());
+            long delay = serverDelay(reply.headers, clock().now());
             if (delay < 0L) {
                 delay = backoffMillis(attemptNumber, jitterSample());
             }
@@ -829,7 +829,7 @@ final class AndroidApiClient extends AbstractApiClient {
             boolean byDefault)
             throws InterruptedException {
         if (call.timeoutMillis != null
-                && call.deadlineNanos - clock().nanoTime() <= retry.delay().toNanos()) {
+                && call.deadlineNanos - clock().monotonic() <= retry.delay().toNanos()) {
             return null;
         }
         if (shouldRetry != null && !shouldRetry.test(retry, byDefault)) {
@@ -858,7 +858,7 @@ final class AndroidApiClient extends AbstractApiClient {
                 headers.put(renewed.getKey(), renewed.getValue());
             }
         }
-        if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
+        if (call.timeoutMillis != null && call.deadlineNanos - clock().monotonic() <= 0L) {
             return null;
         }
         return headers;
@@ -977,7 +977,7 @@ final class AndroidApiClient extends AbstractApiClient {
             if (nextBody == null) {
                 redirectHeaders.keySet().removeIf(AbstractApiClient::isEntityHeader);
             }
-            if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
+            if (call.timeoutMillis != null && call.deadlineNanos - clock().monotonic() <= 0L) {
                 reply.close();
                 throw new SocketTimeoutException("request timed out");
             }
@@ -1032,7 +1032,7 @@ final class AndroidApiClient extends AbstractApiClient {
             throws IOException {
         int budgetMillis = 0;
         if (call.timeoutMillis != null) {
-            long remainingNanos = call.deadlineNanos - clock().nanoTime();
+            long remainingNanos = call.deadlineNanos - clock().monotonic();
             if (remainingNanos <= 0L) {
                 throw new SocketTimeoutException("request timed out");
             }

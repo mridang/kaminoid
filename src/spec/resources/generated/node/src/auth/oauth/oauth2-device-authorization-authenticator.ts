@@ -10,6 +10,7 @@
 import type { ApiClient } from "../../api-client.js";
 import { systemClock, type Clock } from "../../clock.js";
 import { BaseAuthenticator } from "../base-authenticator.js";
+import type { AccessTokenInvalidating } from "../authenticator.js";
 import type { HttpAwareAuthenticator } from "../http-aware-authenticator.js";
 import { OAuth2ServerException } from "../../errors/oauth2-server-exception.js";
 import { OAuth2TokenException } from "../../errors/oauth2-token-exception.js";
@@ -61,7 +62,7 @@ export interface DeviceAuthorization {
  */
 export class OAuth2DeviceAuthorizationAuthenticator
   extends BaseAuthenticator
-  implements HttpAwareAuthenticator
+  implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
   private readonly host: string;
   private readonly clientId: string;

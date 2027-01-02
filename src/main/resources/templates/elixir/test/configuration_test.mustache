@@ -111,12 +111,12 @@ defmodule {{moduleName}}.ConfigurationTest do
   end
 
   test "the default configuration and builder both use the base URL declared in the specification" do
-    assert {{moduleName}}.Configuration.default().base_url == "{{{basePathLiteral}}}"
+    assert {{moduleName}}.Configuration.default_configuration().base_url == "{{{basePathLiteral}}}"
     assert {{moduleName}}.Configuration.new().base_url == "{{{basePathLiteral}}}"
   end
 
   test "the default configuration factory returns the spec base URL" do
-    config = {{moduleName}}.Configuration.default()
+    config = {{moduleName}}.Configuration.default_configuration()
 
     assert config.base_url == "{{{basePathLiteral}}}"
     assert config.default_headers == %{}
@@ -185,7 +185,7 @@ defmodule {{moduleName}}.ConfigurationTest do
            end)
 
     {{moduleName}}.Configuration.new(base_url: "https://elsewhere.example.com")
-    assert {{moduleName}}.Configuration.default().base_url == "{{{basePathLiteral}}}"
+    assert {{moduleName}}.Configuration.default_configuration().base_url == "{{{basePathLiteral}}}"
   end
 
 
@@ -241,7 +241,7 @@ defmodule {{moduleName}}.ConfigurationTest do
   end
 
   test "default configuration is stateless" do
-    config = {{moduleName}}.Configuration.default()
+    config = {{moduleName}}.Configuration.default_configuration()
     assert %{{moduleName}}.Configuration{} = config
     assert config.base_url == "{{{basePathLiteral}}}"
   end

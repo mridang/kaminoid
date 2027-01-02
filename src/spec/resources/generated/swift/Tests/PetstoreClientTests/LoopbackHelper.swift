@@ -59,7 +59,7 @@ final class ManualClock: DeadlineClock, @unchecked Sendable {
     Date(timeIntervalSince1970: 1_700_000_000 + lock.withLock { elapsed } / .seconds(1))
   }
 
-  func uptime() -> Duration {
+  func monotonic() -> Duration {
     lock.withLock { elapsed }
   }
 

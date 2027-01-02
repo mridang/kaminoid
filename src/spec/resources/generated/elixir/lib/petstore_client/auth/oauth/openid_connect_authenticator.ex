@@ -407,7 +407,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
 
   defp resolve_delegate(%__MODULE__{delegate: delegate, discovery_expiry: expiry} = self)
        when not is_nil(delegate) do
-    if expiry != nil and PetstoreClient.Clock.for_client(self.api_client).monotonic_ms() < expiry do
+    if expiry != nil and PetstoreClient.Clock.for_client(self.api_client).monotonic() < expiry do
       self
     else
       rediscover(self, self)
@@ -419,7 +419,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
       {delegate, expiry} when is_integer(expiry) ->
         cached = %{self | delegate: delegate, discovery_expiry: expiry}
 
-        if PetstoreClient.Clock.for_client(self.api_client).monotonic_ms() < expiry do
+        if PetstoreClient.Clock.for_client(self.api_client).monotonic() < expiry do
           cached
         else
           rediscover(self, cached)
@@ -552,7 +552,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
       )
 
     expiry =
-      PetstoreClient.Clock.for_client(self.api_client).monotonic_ms() +
+      PetstoreClient.Clock.for_client(self.api_client).monotonic() +
         min(parse_max_age(Map.get(response, :headers)), @max_discovery_max_age_seconds) * 1000
 
     Agent.update(self.discovery_cache, &Map.put(&1, :issuer, discovery["issuer"]))

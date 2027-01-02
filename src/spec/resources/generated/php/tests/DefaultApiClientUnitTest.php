@@ -1634,9 +1634,9 @@ test('a body is replayed on a redirect from https to http only when it is empty'
 
 test('a single use request body refuses a second send with an invalid state error', function (): void {
     $body = BodySource::once(fopen('data:,x', 'rb'));
-    iterator_to_array($body->chunks());
+    iterator_to_array($body->open());
 
-    expect(fn (): \Generator => $body->chunks())->toThrow(\LogicException::class);
+    expect(fn (): \Generator => $body->open())->toThrow(\LogicException::class);
 });
 
 test('the default client exposes the retry limit and timeout of its transport options', function (): void {

@@ -33,6 +33,7 @@ module Petstore::Client
       # regular API calls.
       class OpenIdConnectAuthenticator < BaseAuthenticator
         include HttpAwareAuthenticator
+        include AccessTokenInvalidating
 
         # @return [String]
         attr_reader :host

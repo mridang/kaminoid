@@ -16,6 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Exception thrown when an API call fails.
@@ -290,7 +291,22 @@ open class ApiException : OpenAPIException {
                 404 -> NotFoundException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 409 -> ConflictException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 422 -> UnprocessableEntityException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
-                429 -> TooManyRequestsException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
+                429 ->
+                    TooManyRequestsException(
+                        message,
+                        responseHeaders,
+                        responseBody,
+                        errorBody,
+                        cause,
+                        requestMethod,
+                        requestPath,
+                        responseHeaders
+                            ?.get("Retry-After")
+                            ?.trim()
+                            ?.toDoubleOrNull()
+                            ?.takeIf { it.isFinite() && it >= 0 }
+                            ?.let { (it * 1000).toLong().milliseconds },
+                    )
                 402 -> PaymentRequiredException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 405 -> MethodNotAllowedException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 408 -> RequestTimeoutException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

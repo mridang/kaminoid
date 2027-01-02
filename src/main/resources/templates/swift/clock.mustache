@@ -14,7 +14,7 @@ public protocol SDKClock: Sendable {
     func now() -> Date
 
     /// The time elapsed since a fixed point that never goes backwards, used to measure elapsed time.
-    func uptime() -> Duration
+    func monotonic() -> Duration
 
     /// Suspends for `duration` on this clock.
     func sleep(for duration: Duration) async throws
@@ -38,10 +38,10 @@ extension SDKClock {
             return
         }
         let realStart = ContinuousClock.now
-        let before = fake.uptime()
+        let before = fake.monotonic()
         try? await fake.deadline(after: wait)
         let realWaited = realStart.duration(to: ContinuousClock.now)
-        if fake.uptime() == before, realWaited < wait {
+        if fake.monotonic() == before, realWaited < wait {
             try? await {{builtin.Task}}.sleep(for: wait - realWaited)
         }
     }
@@ -71,7 +71,7 @@ public struct SystemClock: SDKClock {
         Date()
     }
 
-    public func uptime() -> Duration {
+    public func monotonic() -> Duration {
         .seconds(MonotonicClock.now())
     }
 

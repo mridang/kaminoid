@@ -35,6 +35,7 @@ template php/api/response_headers.mustache
 template php/api/server_type.mustache
 template php/api/server_variable_enum.mustache
 template php/api/server_variant.mustache
+template php/clocks.mustache
 template php/api_client.mustache
 template php/api_error.mustache
 template php/api_info.mustache
@@ -46,11 +47,13 @@ template php/auth/challenge_responder.mustache
 template php/recipes/backchannel_sign_in.mustache
 template php/recipes/step_up.mustache
 loop challenges.cases
+template php/auth/access_token_invalidating.mustache
 template php/auth/api_key_authenticator.mustache
 template php/auth/api_key_location.mustache
 template php/auth/base_authenticator.mustache
 template php/auth/basic_authenticator.mustache
 template php/auth/bearer_authenticator.mustache
+template php/auth/challenge_authenticator.mustache
 template php/auth/composite_authenticator.mustache
 template php/auth/digest_authenticator.mustache
 template php/auth/http_aware_authenticator.mustache

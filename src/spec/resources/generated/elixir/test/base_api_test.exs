@@ -162,14 +162,14 @@ defmodule PetstoreClient.Api.BaseApiTest do
     def sleeps, do: Process.get({__MODULE__, :sleeps}, [])
 
     @impl true
-    def now, do: DateTime.add(~U[2024-01-01 00:00:00Z], div(monotonic_ms(), 1000), :second)
+    def now, do: DateTime.add(~U[2024-01-01 00:00:00Z], div(monotonic(), 1000), :second)
 
     @impl true
-    def monotonic_ms, do: Process.get({__MODULE__, :elapsed}, 0)
+    def monotonic, do: Process.get({__MODULE__, :elapsed}, 0)
 
     @impl true
     def sleep(milliseconds) do
-      Process.put({__MODULE__, :elapsed}, monotonic_ms() + milliseconds)
+      Process.put({__MODULE__, :elapsed}, monotonic() + milliseconds)
       Process.put({__MODULE__, :sleeps}, sleeps() ++ [milliseconds])
       :ok
     end

@@ -23,7 +23,8 @@ defmodule PetstoreClient.Errors.TooManyRequestsException do
     :error_body,
     :cause,
     :request_method,
-    :request_path
+    :request_path,
+    :retry_after
   ]
 
   @type t :: %__MODULE__{
@@ -34,7 +35,8 @@ defmodule PetstoreClient.Errors.TooManyRequestsException do
           error_body: term() | nil,
           cause: Exception.t() | nil,
           request_method: String.t() | nil,
-          request_path: String.t() | nil
+          request_path: String.t() | nil,
+          retry_after: Duration.t() | nil
         }
 
   @impl true
@@ -47,11 +49,31 @@ defmodule PetstoreClient.Errors.TooManyRequestsException do
       error_body: Map.get(opts, :error_body),
       cause: Map.get(opts, :cause),
       request_method: Map.get(opts, :request_method),
-      request_path: Map.get(opts, :request_path)
+      request_path: Map.get(opts, :request_path),
+      retry_after:
+        Map.get_lazy(opts, :retry_after, fn ->
+          retry_after_of(Map.get(opts, :response_headers))
+        end)
     }
   end
 
   def exception(msg) when is_binary(msg), do: %__MODULE__{message: msg, status_code: 429}
+
+  @doc """
+  The wait the server asked for in its `Retry-After` header (seconds or an HTTP date), or `nil` when
+  the header is absent or not understood.
+  """
+  @spec retry_after(t()) :: Duration.t() | nil
+  def retry_after(%__MODULE__{retry_after: retry_after}), do: retry_after
+
+  defp retry_after_of(nil), do: nil
+
+  defp retry_after_of(headers) do
+    case PetstoreClient.Api.BaseApi.retry_after_ms(headers, DateTime.utc_now()) do
+      nil -> nil
+      milliseconds -> Duration.new!(microsecond: {milliseconds * 1000, 6})
+    end
+  end
 
   @impl true
   def message(%__MODULE__{} = error),

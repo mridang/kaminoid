@@ -14,8 +14,12 @@ class OAuth2TokenException extends {{rootErrorClassName}} {
   @override
   final String message;
 
-  /// Creates a token error with the given detail message.
-  OAuth2TokenException(this.message);
+  /// The error that caused this one, or null.
+  final Object? cause;
+
+  /// Creates a token error with the given detail message and, optionally, the
+  /// error that caused it.
+  OAuth2TokenException(this.message, {this.cause});
 
   @override
   String toString() => 'OAuth2TokenException: $message';

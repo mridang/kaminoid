@@ -180,21 +180,21 @@ import Testing
     "an injected HTTP client is none unless supplied and a supplied one is kept as the same instance"
   )
   func testAnInjectedHTTPClientIsNoneUnlessSuppliedAndASuppliedOneIsKeptAsTheSameInstance() throws {
-    #expect(try TransportOptionsBuilder().build().session == nil)
+    #expect(try TransportOptionsBuilder().build().httpClient == nil)
   }
 
   @Test("a caller connection setting is accepted when no proxy or tls setting is configured")
   func testACallerConnectionSettingIsAcceptedWhenNoProxyOrTlsSettingIsConfigured() throws {
     let session = URLSession(configuration: .ephemeral)
-    let options = try TransportOptionsBuilder().session(session).build()
+    let options = try TransportOptionsBuilder().httpClient(session).build()
 
-    #expect(options.session === session)
+    #expect(options.httpClient === session)
   }
 
   /* A supplied session is refused with the SDK's own TLS settings. */
   @Test("a supplied HTTP client conflicts with sdk proxy and tls settings")
   func testASuppliedHTTPClientConflictsWithSdkProxyAndTlsSettings() throws {
-    let builder = TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
+    let builder = TransportOptionsBuilder().httpClient(URLSession(configuration: .ephemeral))
     builder.caCertPath("/path/to/ca.pem")
     builder.verifySsl(false)
     #expect(
@@ -220,10 +220,10 @@ import Testing
           "A supplied URLSession owns its proxy and TLS settings; do not combine it with proxy, caCertPath or verifySsl(false)"
         )
       ) {
-        _ = try builder.session(session).build()
+        _ = try builder.httpClient(session).build()
       }
     }
-    let options = try TransportOptionsBuilder().session(session).followRedirects(false)
+    let options = try TransportOptionsBuilder().httpClient(session).followRedirects(false)
       .maxRedirects(3).build()
     #expect(options.maxRedirects == 3)
   }
@@ -681,7 +681,7 @@ import Testing
   func testSupplyingBothACallerHTTPClientAndACallerTransportIsRefusedAtConstruction() {
     #expect(throws: ConfigurationException.self) {
       _ = try TransportOptionsBuilder()
-        .session(URLSession(configuration: .ephemeral))
+        .httpClient(URLSession(configuration: .ephemeral))
         .proxy("http://127.0.0.1:8080")
         .build()
     }
@@ -692,7 +692,7 @@ import Testing
   func testACustomHTTPConnectionWithTLSVerificationDisabledIsRefusedWhenOptionsAreBuilt() {
     let error = #expect(throws: ConfigurationException.self) {
       _ = try TransportOptionsBuilder()
-        .session(URLSession(configuration: .ephemeral))
+        .httpClient(URLSession(configuration: .ephemeral))
         .verifySsl(false)
         .build()
     }

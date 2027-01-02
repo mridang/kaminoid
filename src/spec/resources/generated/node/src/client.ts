@@ -19,7 +19,6 @@ import type { CredentialProvider } from "./auth/credentials.js";
 import { Configuration } from "./configuration.js";
 import { DefaultApiClient } from "#transport";
 import { TransportOptions } from "./transport-options.js";
-import { systemClock, type Clock } from "./clock.js";
 import { SerializationException } from "./errors/index.js";
 import { ObjectSerializer } from "./object-serializer.js";
 import { AdoptionsApi } from "./api/adoptions-api.js";
@@ -58,11 +57,6 @@ export interface ClientOptions {
    * them. A parameter the call sends itself under the same name wins.
    */
   readonly defaultQueryParams?: Readonly<Record<string, unknown>>;
-  /**
-   * The clock the client reads time from and waits on: token expiry, OIDC discovery, the
-   * per-call deadline, retry backoff and event stream reconnects. The system clock by default.
-   */
-  readonly clock?: Clock;
 }
 
 /**
@@ -451,10 +445,7 @@ export class Client implements ClientInterface {
     }
 
     const transport = transportOptions ?? TransportOptions.builder().build();
-    const apiClient: DefaultApiClient = new DefaultApiClient(
-      transport,
-      clientOptions?.clock ?? systemClock,
-    );
+    const apiClient: DefaultApiClient = new DefaultApiClient(transport);
     this.ownedClient = apiClient;
 
     for (const credential of held) {

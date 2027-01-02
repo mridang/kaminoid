@@ -1139,7 +1139,7 @@ class TestSharedDocumentationAndManifest:
         readme = self._read('README.md')
         assert '### Testing your code' in readme
         section = _shared_section(readme, '### Custom HTTP client')
-        assert 'pool_manager' in section
+        assert 'http_client' in section
         assert 'urllib3.PoolManager' in section
         testing = readme.split('### Testing your code', 1)[1]
         assert 'a hand-written fake: no mocking library, no network.' in testing[:800]

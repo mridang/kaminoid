@@ -1,12 +1,13 @@
 {{>api_info}}
 
 import 'package:{{packageName}}/{{packageName}}.dart';
+import 'package:{{packageName}}/src/clock.dart' show SchedulingClock;
 
 /// A clock the test moves by hand. It starts at the real time it is created at,
 /// so a timestamp built from [DateTime.now] in a test stays valid, and it never
-/// waits: [sleep] only advances the clock. Actions given to [schedule] run
+/// waits: [sleep] only advances the clock. Actions it schedules run
 /// during the [advance] that passes their time, in the order they are due.
-class FakeClock implements Clock {
+class FakeClock implements Clock, SchedulingClock {
   FakeClock([DateTime? start]) : _wall = start ?? DateTime.now();
 
   DateTime _wall;
@@ -17,7 +18,7 @@ class FakeClock implements Clock {
   DateTime now() => _wall;
 
   @override
-  Duration elapsed() => _elapsed;
+  Duration monotonic() => _elapsed;
 
   /// Steps the wall clock alone, as an operator or a time service does; the monotonic reading stays.
   void stepWall(Duration duration) {

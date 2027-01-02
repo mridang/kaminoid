@@ -14,10 +14,10 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     def advance(milliseconds), do: Agent.update(__MODULE__, &(&1 + milliseconds))
 
     @impl true
-    def now, do: DateTime.add(~U[2024-01-01 00:00:00Z], div(monotonic_ms(), 1000), :second)
+    def now, do: DateTime.add(~U[2024-01-01 00:00:00Z], div(monotonic(), 1000), :second)
 
     @impl true
-    def monotonic_ms, do: Agent.get(__MODULE__, & &1)
+    def monotonic, do: Agent.get(__MODULE__, & &1)
 
     @impl true
     def sleep(milliseconds) do
@@ -5160,7 +5160,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
       )
 
     assert Enum.take(response.body, 1) == ["ab"]
-    assert FakeClock.monotonic_ms() == 0
+    assert FakeClock.monotonic() == 0
   end
 
   test "a stalled streamed body fails once the injected clock passes its idle timeout" do
@@ -6278,7 +6278,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
              )
 
     assert length(__MODULE__.RawServer.heads(server)) == 2
-    assert FakeClock.monotonic_ms() == 0
+    assert FakeClock.monotonic() == 0
   end
 
   test "two urls with the same origin are recognised as the same origin" do

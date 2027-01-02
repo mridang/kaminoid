@@ -644,7 +644,7 @@ func backchannelSignIn(
       func retry(_ info: RetryInfo) throws {
         log.lines.update { $0.append("retry \(info.attempt)") }
         log.retries.update { $0.append(info) }
-        log.toldAt.update { $0.append(clock.uptime()) }
+        log.toldAt.update { $0.append(clock.monotonic()) }
         if log.failing { throw HookFailure.finish }
       }
     }
@@ -823,8 +823,8 @@ func backchannelSignIn(
     #expect(response.statusCode == 200)
     #expect(server.requests.count == 2)
     #expect(log.retries.get().count == 1, "exactly one retry wait is made")
-    #expect(clock.uptime() >= .milliseconds(375))
-    #expect(clock.uptime() <= .milliseconds(500))
+    #expect(clock.monotonic() >= .milliseconds(375))
+    #expect(clock.monotonic() <= .milliseconds(500))
   }
 
   @Test("the first retry waits half a second before it is sent")
@@ -836,7 +836,7 @@ func backchannelSignIn(
     #expect(response.statusCode == 200)
     #expect(server.requests.count == 2)
     #expect(
-      clock.uptime() == .milliseconds(500), "the only wait is the half second before the retry")
+      clock.monotonic() == .milliseconds(500), "the only wait is the half second before the retry")
   }
 
   @Test("a retry that never answers ends in a timeout once the injected clock passes it")
@@ -2625,7 +2625,7 @@ func backchannelSignIn(
       + "&client_secret=my-secret&auth_req_id=req-1"
     #expect(forms(server, "/token") == [poll, poll, poll])
     #expect(sent(server, "/items/7") == ["Bearer old", "Bearer approved"])
-    #expect(clock.uptime() == .seconds(2 + 2 + 7))
+    #expect(clock.monotonic() == .seconds(2 + 2 + 7))
   }
 
   @Test(
@@ -3267,7 +3267,7 @@ func backchannelSignIn(
       .ok("{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}")
     }
     defer { server.stop() }
-    let options = try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
+    let options = try TransportOptionsBuilder().httpClient(URLSession(configuration: .ephemeral))
       .build()
     let client = try DefaultApiClient(transportOptions: options)
     defer { client.close() }

@@ -233,7 +233,7 @@ final class RubySupportValues {
         }
         data.put("rubyClientSchemes", rows);
         data.put("rubyInitializeParams", (schemes ? "?Auth::Authenticator?" : "Auth::Authenticator")
-                + ", ?TransportOptions?" + schemeParams + ", ?call_hook: _CallHook?, ?default_query_params: Hash[String, untyped], ?clock: untyped");
+                + ", ?TransportOptions?" + schemeParams + ", ?call_hook: _CallHook?, ?default_query_params: Hash[String, untyped]");
     }
 
     @SuppressWarnings("unchecked")

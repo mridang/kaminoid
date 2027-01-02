@@ -88,7 +88,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   func testARequestAfterCloseFailsWithTheClosedClientErrorAndIsNeverSent() async throws {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
-    let transport = try TransportOptionsBuilder().session(session).build()
+    let transport = try TransportOptionsBuilder().httpClient(session).build()
     let client = try Client(authenticator: authenticator, transportOptions: transport)
     client.close()
     let error = await #expect(throws: ConfigurationException.self) {
@@ -173,7 +173,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   func testClosingAClientNeverClosesATransportTheCallerSupplied() async throws {
     let probe = InvalidationProbe()
     let session = URLSession(configuration: .ephemeral, delegate: probe, delegateQueue: nil)
-    let transport = try TransportOptionsBuilder().session(session).build()
+    let transport = try TransportOptionsBuilder().httpClient(session).build()
     let client = try Client(authenticator: authenticator, transportOptions: transport)
     client.close()
     try await _Concurrency.Task.sleep(nanoseconds: 200_000_000)
@@ -185,7 +185,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   @Test("close on a client with a supplied transport leaves that transport usable")
   func testCloseOnAClientWithASuppliedTransportLeavesThatTransportUsable() throws {
     let session = URLSession(configuration: .ephemeral)
-    let transport = try TransportOptionsBuilder().session(session).build()
+    let transport = try TransportOptionsBuilder().httpClient(session).build()
     let client = try Client(authenticator: authenticator, transportOptions: transport)
     client.close()
     let url = try #require(URL(string: "https://api.example.com/"))
@@ -438,8 +438,9 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     let host = server.origin
     let client = try Client(
       authenticator: BearerAuthenticator(host: host, tokenProvider: { "provider-token" }),
-      transportOptions: try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
-        .build(),
+      transportOptions: try TransportOptionsBuilder().httpClient(
+        URLSession(configuration: .ephemeral)
+      ).build(),
       callHook: nil)
     defer { client.close() }
 
@@ -455,8 +456,9 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     let client = try Client(
       authenticator: BearerAuthenticator(
         host: "https://provider-067.example.com", tokenProvider: { throw ProviderBoom() }),
-      transportOptions: try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
-        .build(),
+      transportOptions: try TransportOptionsBuilder().httpClient(
+        URLSession(configuration: .ephemeral)
+      ).build(),
       callHook: nil)
     defer { client.close() }
 
@@ -1426,7 +1428,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   private func schemeClient(
     host: String, petStoreBearer: Authenticator? = nil, apiKeyHeader: Authenticator? = nil
   ) throws -> Client {
-    let transport = try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
+    let transport = try TransportOptionsBuilder().httpClient(URLSession(configuration: .ephemeral))
       .build()
     return try Client(
       host: host, petStoreBearer: petStoreBearer, apiKeyHeader: apiKeyHeader,
@@ -1456,7 +1458,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     let server = try itemServer()
     defer { server.stop() }
     let host = server.origin
-    let transport = try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
+    let transport = try TransportOptionsBuilder().httpClient(URLSession(configuration: .ephemeral))
       .build()
     let client = try Client(
       host: host,
@@ -1644,7 +1646,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     defer { server.stop() }
     let host = server.origin
     let transport = try TransportOptionsBuilder()
-      .session(URLSession(configuration: .ephemeral))
+      .httpClient(URLSession(configuration: .ephemeral))
       .defaultHeaders(["Authorization": "Default fallback"])
       .build()
     let client = try Client(
@@ -2071,7 +2073,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     }
     defer { server.stop() }
     let transport = try TransportOptionsBuilder()
-      .session(URLSession(configuration: .ephemeral))
+      .httpClient(URLSession(configuration: .ephemeral))
       .defaultHeader(name: "X-Default", value: "from-client")
       .defaultHeader(name: "X-Wins", value: "default")
       .maxRetries(2)

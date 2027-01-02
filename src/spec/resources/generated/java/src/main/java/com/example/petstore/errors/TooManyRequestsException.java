@@ -11,11 +11,15 @@
 package com.example.petstore.errors;
 
 import com.example.petstore.ApiHttpResponse;
+import java.time.Duration;
 import javax.annotation.Nullable;
 
 /** Exception for HTTP 429 Too Many Requests. */
 public class TooManyRequestsException extends ClientException {
   @java.io.Serial private static final long serialVersionUID = 1L;
+
+  /** The wait given to the constructor, or null to read it from the response headers. */
+  @Nullable private final Duration retryAfter;
 
   /** Creates a new exception with an empty message and no response context. */
   public TooManyRequestsException() {
@@ -45,6 +49,7 @@ public class TooManyRequestsException extends ClientException {
       @Nullable String responseBody,
       @Nullable Object errorBody) {
     super(429, message, responseHeaders, responseBody, errorBody);
+    this.retryAfter = null;
   }
 
   /**
@@ -63,6 +68,7 @@ public class TooManyRequestsException extends ClientException {
       @Nullable Object errorBody,
       @Nullable Throwable cause) {
     super(429, message, responseHeaders, responseBody, errorBody, cause);
+    this.retryAfter = null;
   }
 
   /**
@@ -86,5 +92,77 @@ public class TooManyRequestsException extends ClientException {
       @Nullable String requestPath) {
     super(
         429, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath);
+    this.retryAfter = null;
+  }
+
+  /**
+   * Creates a new exception that carries the wait the server asked for.
+   *
+   * @param message the error message
+   * @param responseHeaders the HTTP response headers, if available
+   * @param responseBody the raw HTTP response body, if available
+   * @param errorBody the deserialized error body, if available
+   * @param cause the underlying failure, if any
+   * @param requestMethod the HTTP method of the request, if known
+   * @param requestPath the path of the request, if known; a query string is stripped
+   * @param retryAfter the wait the server asked for, or {@code null} when it named none
+   */
+  public TooManyRequestsException(
+      String message,
+      @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
+      @Nullable String responseBody,
+      @Nullable Object errorBody,
+      @Nullable Throwable cause,
+      @Nullable String requestMethod,
+      @Nullable String requestPath,
+      @Nullable Duration retryAfter) {
+    super(
+        429, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath);
+    this.retryAfter = retryAfter;
+  }
+
+  /**
+   * The wait the server asked for with its {@code Retry-After} header, in seconds or as an HTTP
+   * date.
+   *
+   * @return the wait, or {@code null} when the response named none or named one that cannot be read
+   *     (read from the headers when asked, so no constructor can throw)
+   */
+  @Nullable
+  public Duration getRetryAfter() {
+    if (retryAfter != null) {
+      return retryAfter;
+    }
+    return retryAfterOf(getResponseHeaders());
+  }
+
+  /**
+   * Reads the wait that the Retry-After header asks for.
+   *
+   * @param headers the response headers, if available
+   * @return the wait, or null when the header is absent or unreadable
+   */
+  @Nullable
+  private static Duration retryAfterOf(@Nullable ApiHttpResponse.ResponseHeaders headers) {
+    if (headers == null) {
+      return null;
+    }
+    String value = headers.firstValue("Retry-After").map(String::trim).orElse("");
+    if (value.isEmpty()) {
+      return null;
+    }
+    try {
+      if (value.matches("[0-9]+(\\.[0-9]+)?")) {
+        return Duration.ofMillis((long) (Double.parseDouble(value) * 1000.0));
+      }
+      java.time.Instant date =
+          java.time.ZonedDateTime.parse(
+                  value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+              .toInstant();
+      Duration wait = Duration.between(java.time.Instant.now(), date);
+      return wait.isNegative() ? Duration.ZERO : wait;
+    } catch (java.time.format.DateTimeParseException | ArithmeticException e) {
+      return null;
+    }
   }
 }

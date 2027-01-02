@@ -36,6 +36,27 @@ export interface Authenticator {
 }
 
 /**
+ * Capability of an {@link Authenticator} that holds a cached access token, which the client
+ * drops when the server refuses it with a 401 before it replays the call once. The OAuth2 and
+ * OpenID Connect authenticators implement it; API key, basic and bearer authenticators hold no
+ * token to drop and do not.
+ */
+export interface AccessTokenInvalidating extends Authenticator {
+  /**
+   * Drop whatever access token is cached, so that the next call fetches a new one.
+   */
+  invalidateAccessToken(): void;
+
+  /**
+   * Drop the cached access token only when it is the one that was refused; a newer token that
+   * another call obtained is kept.
+   *
+   * @param refusedToken the bearer token the server refused
+   */
+  invalidateRefusedToken(refusedToken: string): void;
+}
+
+/**
  * Internal no-auth sentinel.
  *
  * An operation declared `security: []` in the spec is explicitly

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Any, cast
 import pytest
 
@@ -732,7 +733,7 @@ class TestRequestContext:
 
     def test_the_error_factory_of_an_operation_is_chosen_by_exact_status_then_range_then_default(self) -> None:
         def factory(label: str) -> Any:
-            return lambda status, headers, body, method, path: ApiException(
+            return lambda method, path, status, headers, body: ApiException(
                 status_code=status, message=label, response_headers=headers, response_body=body
             )
 
@@ -1077,7 +1078,18 @@ class TestErrorBehaviours:
             def request(self, method: str, url: str, **kwargs: Any) -> _Reply:
                 return _Reply()
 
-        reply = DefaultApiClient(pool_manager=_Pool()).send_request('GET', 'https://api.example.com/x', {}, None)
+        reply = DefaultApiClient(http_client=_Pool()).send_request('GET', 'https://api.example.com/x', {}, None)
 
         error = ApiException.from_response(reply.status_code, reply.headers, reply.body)
         assert 'a\ufffdb\ufffd' in str(error)
+
+        many = ApiException.from_response(429, ResponseHeaders({'Retry-After': '7'}), '')
+        assert isinstance(many, TooManyRequestsException)
+        assert many.retry_after == timedelta(seconds=7)
+        assert TooManyRequestsException().retry_after is None
+        assert TooManyRequestsException(response_headers=ResponseHeaders({'retry-after': 'soon'})).retry_after is None
+        explicit = TooManyRequestsException(
+            response_headers=ResponseHeaders({'retry-after': '7'}), retry_after=timedelta(seconds=2)
+        )
+        assert explicit.retry_after == timedelta(seconds=2)
+

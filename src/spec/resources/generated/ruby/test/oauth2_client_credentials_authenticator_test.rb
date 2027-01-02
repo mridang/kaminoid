@@ -154,7 +154,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     end
     connection = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
     client = Petstore::Client::DefaultApiClient.new(
-      Petstore::Client::TransportOptions.builder.max_retries(2).connection(connection).build
+      Petstore::Client::TransportOptions.builder.max_retries(2).http_client(connection).build
     )
     token_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'http://localhost', 'my_client_id', 'my_client_secret', 'http://localhost/token', %w[read]

@@ -39,7 +39,7 @@ public class OAuth2AuthorizationCodeAuthenticator: BaseAuthenticator, HttpAwareA
   /* The exchanged flag lives in the token manager, which sets it under its
      own lock once an explicit exchange succeeds. */
   private var tokenExchanged: Bool {
-    tokenManager.exchanged
+    tokenManager.isExchanged
   }
 
   /// Creates a new authorization code authenticator.
@@ -258,7 +258,7 @@ public class OAuth2AuthorizationCodeAuthenticator: BaseAuthenticator, HttpAwareA
   /// ``exchangeCode(_:)`` was never called) or if token refresh failed.
   ///
   /// Equivalent to ``authHeaders()``.
-  public func authHeadersOrThrow() async throws -> [String: String] {
+  func authHeadersOrThrow() async throws -> [String: String] {
     guard tokenExchanged else {
       throw OAuth2AuthorizationCodeException.codeNotExchanged
     }

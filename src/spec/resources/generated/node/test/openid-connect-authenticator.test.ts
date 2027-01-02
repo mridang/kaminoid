@@ -616,8 +616,7 @@ describe("OpenIdConnectAuthenticator", () => {
     }) as typeof fetch;
     authenticator.setApiClient(
       new DefaultApiClient(
-        TransportOptions.builder().fetch(stub).build(),
-        testClock,
+        TransportOptions.builder().fetch(stub).clock(testClock).build(),
       ),
     );
 
@@ -647,8 +646,7 @@ describe("OpenIdConnectAuthenticator", () => {
     }) as typeof fetch;
     authenticator.setApiClient(
       new DefaultApiClient(
-        TransportOptions.builder().fetch(unavailable).build(),
-        testClock,
+        TransportOptions.builder().fetch(unavailable).clock(testClock).build(),
       ),
     );
 

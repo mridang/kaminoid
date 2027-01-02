@@ -62,6 +62,7 @@ module Petstore::Client
     # Methods RFC 9110 defines as idempotent, plus QUERY: only these are sent
     # again after a connection failed before any response.
     IDEMPOTENT_METHODS = %w[GET HEAD OPTIONS TRACE PUT DELETE QUERY].freeze
+    private_constant :STANDARD_METHODS, :IDEMPOTENT_METHODS
 
     # The upper-case methods that never get an idempotency key, because they are
     # safe to repeat.
@@ -163,6 +164,7 @@ module Petstore::Client
     private_constant :StreamSpec
 
     EXTRA_SENSITIVE_HEADER_NAMES = %w[x-api-key x-internal-key x-legacy'n&key].freeze
+    private_constant :EXTRA_SENSITIVE_HEADER_NAMES
 
     # BaseApi builds the query string itself, with the per-parameter style,
     # explode and allowReserved rules already applied, and hands Faraday the
@@ -254,12 +256,10 @@ module Petstore::Client
     # @overload initialize(transport_options)
     #   Creates a client configured from the given {TransportOptions}.
     #   @param transport_options [TransportOptions] transport configuration to apply
-    #   @param clock [#now, #monotonic, #sleep, nil] the clock for deadlines, retry backoff and
-    #     Retry-After dates; +nil+ uses {SystemClock}
-    def initialize(transport_options = nil, clock: nil)
+    def initialize(transport_options = nil)
       super()
       @transport_options = transport_options || TransportOptions.builder.build
-      @clock = clock || SystemClock.new
+      @clock = @transport_options.clock || SystemClock.new
       @closed = false
       @in_flight = 0
       @streams = [] # : Array[StreamBody]
@@ -403,7 +403,7 @@ module Petstore::Client
     # Streams that are still open are cancelled, not waited for: their next
     # read raises the RuntimeError of a closed client.
     #
-    # A connection supplied through {TransportOptions::Builder#connection}
+    # A connection supplied through {TransportOptions::Builder#http_client}
     # belongs to the caller and is never closed here.
     def close
       open_streams = [] # : Array[StreamBody]
@@ -749,7 +749,7 @@ module Petstore::Client
 
     # Closes the Faraday connection this client built, which shuts its
     # connection pool. A connection supplied through
-    # {TransportOptions::Builder#connection} is the caller's and is never
+    # {TransportOptions::Builder#http_client} is the caller's and is never
     # closed here.
     def release_connection
       conn = @lock.synchronize do
@@ -1143,7 +1143,7 @@ module Petstore::Client
 
       if deadline.nil?
         return buffered_dispatch(method, url, body, headers) do |request|
-          request.options.params_encoder = QueryParamsEncoder if @transport_options.connection
+          request.options.params_encoder = QueryParamsEncoder if @transport_options.http_client
         end
       end
 
@@ -1157,7 +1157,7 @@ module Petstore::Client
         buffered_dispatch(method, url, body, headers) do |request|
           # A supplied connection has its own encoder; the request-level one keeps
           # the query exactly as BaseApi built it.
-          request.options.params_encoder = QueryParamsEncoder if @transport_options.connection
+          request.options.params_encoder = QueryParamsEncoder if @transport_options.http_client
           request.options.timeout = remaining
           request.options.open_timeout = remaining
           request.options.write_timeout = remaining
@@ -1271,7 +1271,7 @@ module Petstore::Client
       hop = StreamBody.new(method: method.to_s.upcase, url: url, idle_ms: stream.idle_ms, clock: @clock)
       hop.start do |sink|
         response = dispatch(method, url, body, headers) do |request|
-          request.options.params_encoder = QueryParamsEncoder if @transport_options.connection
+          request.options.params_encoder = QueryParamsEncoder if @transport_options.http_client
           request.options.timeout = STREAM_READ_TIMEOUT_S
           if remaining
             request.options.open_timeout = remaining
@@ -1590,7 +1590,7 @@ module Petstore::Client
     # pool; the build step is delegated to {#build_connection} so tests can
     # stub it per-instance.
     def connection
-      supplied = @transport_options.connection
+      supplied = @transport_options.http_client
       return supplied if supplied
 
       @lock.synchronize { @connection ||= build_connection }

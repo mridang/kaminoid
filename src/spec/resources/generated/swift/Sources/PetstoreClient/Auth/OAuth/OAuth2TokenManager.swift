@@ -121,7 +121,7 @@ public final class OAuth2TokenManager: @unchecked Sendable {
 
     /// Of a restored token: the uptime that its wall-clock expiry stands for now.
     init(restoredAt wallExpiry: Date, on clock: any SDKClock) {
-      uptime = clock.uptime().timeInterval + wallExpiry.timeIntervalSince(clock.now())
+      uptime = clock.monotonic().timeInterval + wallExpiry.timeIntervalSince(clock.now())
     }
 
     init(uptime: TimeInterval) {
@@ -129,11 +129,11 @@ public final class OAuth2TokenManager: @unchecked Sendable {
     }
 
     func hasPassed(on clock: any SDKClock) -> Bool {
-      clock.uptime().timeInterval >= uptime
+      clock.monotonic().timeInterval >= uptime
     }
 
     func wallTime(on clock: any SDKClock) -> Date {
-      clock.now() + (uptime - clock.uptime().timeInterval)
+      clock.now() + (uptime - clock.monotonic().timeInterval)
     }
   }
 
@@ -558,7 +558,7 @@ public final class OAuth2TokenManager: @unchecked Sendable {
 
   /// Whether the session came from ``exchange(tokenURL:params:extraHeaders:idTokenCheck:)``
   /// or ``restoreToken(_:)`` and has not been revoked.
-  public var exchanged: Bool {
+  public var isExchanged: Bool {
     lock.withLock { _exchanged }
   }
 
@@ -629,7 +629,8 @@ public final class OAuth2TokenManager: @unchecked Sendable {
 
   private func expiry(of result: TokenResult) -> TokenExpiry? {
     guard result.hasExpiresIn else { return nil }
-    return TokenExpiry(uptime: Self.expiry(for: result.expiresIn, now: clock.uptime().timeInterval))
+    return TokenExpiry(
+      uptime: Self.expiry(for: result.expiresIn, now: clock.monotonic().timeInterval))
   }
 
   /// RFC 6749 section 5.1 says expires_in is a JSON number, but real-world

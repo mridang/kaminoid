@@ -151,6 +151,9 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
 
     token = manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
     _(token).must_equal 'tok_abc'
+
+    _(Petstore::Client::Auth::OAuth::OAuth2TokenManager.include?(Petstore::Client::Auth::AccessTokenInvalidating)).must_equal true
+    _(Petstore::Client::Auth::HttpAwareAuthenticator.method_defined?(:invalidate_access_token)).must_equal false
   end
 
   it 'a token response with an empty or non string access token or a non object body is refused' do
@@ -526,7 +529,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     end
     connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
     transport = Petstore::Client::TransportOptions.builder.default_headers({ 'X-Api-Secret' => 'api-only' })
-                                                .connection(connection).build
+                                                .http_client(connection).build
     client = Petstore::Client::DefaultApiClient.new(transport)
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -545,7 +548,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
       end
     end
     connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).build
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = Petstore::Client::DefaultApiClient.new(transport)
 
@@ -1182,6 +1185,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
       )
     )
     grant = { 'grant_type' => 'client_credentials' }
+
+    twin = Petstore::Client::Auth::OAuth::OAuth2Token.new(access_token: Petstore::Client::SecretString.new('saved'))
+    same = Petstore::Client::Auth::OAuth::OAuth2Token.new(access_token: Petstore::Client::SecretString.new('saved'))
+    _(twin).must_equal same
+    _(twin.hash).must_equal same.hash
+    _(twin).wont_equal Petstore::Client::Auth::OAuth::OAuth2Token.new(access_token: Petstore::Client::SecretString.new('other'))
 
     _(manager.get_access_token('https://auth.example.com/token', grant)).must_equal 'saved'
     _(client.call_count).must_equal 0

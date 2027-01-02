@@ -418,7 +418,7 @@ public final class SseStream<T> implements Iterator<ServerSentEvent<T>>, AutoClo
       if (headers != null && (status == 429 || status == 502 || status == 503 || status == 504)) {
         String value = headers.firstValue("retry-after").orElse(null);
         if (value != null) {
-          long millis = AbstractApiClient.retryAfterMillis(value, clock.instant());
+          long millis = AbstractApiClient.retryAfterMillis(value, clock.now());
           return millis >= 0 ? millis : null;
         }
       }

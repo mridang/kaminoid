@@ -158,6 +158,31 @@ class GeneratedFileLayoutTest {
             + " declared in pkg/secret and pkg/secret_string.go re-exports it as an alias (D288)");
     allow(
         ALLOWED_EXTRA,
+        "java",
+        "accesstokeninvalidating",
+        "the capability a 401 replay asks of the authenticators that cache a renewable token has a file of its own (D1157)");
+    allow(
+        ALLOWED_EXTRA,
+        "php",
+        "accesstokeninvalidating",
+        "the capability a 401 replay asks of the authenticators that cache a renewable token has a file of its own (D1157)");
+    allow(
+        ALLOWED_EXTRA,
+        "ruby",
+        "accesstokeninvalidating",
+        "the capability a 401 replay asks of the authenticators that cache a renewable token has a file of its own (D1157)");
+    allow(
+        ALLOWED_EXTRA,
+        "php",
+        "challengeauthenticator",
+        "the challenge contract of the digest dispatch is an interface in a file of its own (D192)");
+    allow(
+        ALLOWED_EXTRA,
+        "php",
+        "clocks",
+        "the clock an API client carries is picked by a small helper of its own (D1157)");
+    allow(
+        ALLOWED_EXTRA,
         "csharp",
         "patchvalue",
         "a T? cannot tell an absent key from a null, so a PATCH body property has a type of its own (D460)");

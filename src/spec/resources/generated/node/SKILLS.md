@@ -369,7 +369,7 @@ const client = new Client(authenticator, transport);
 
 `TransportOptions.builder().idempotencyHeader('Idempotency-Key')` (off by default) adds one generated key to every call whose method is not GET, HEAD, OPTIONS or TRACE; every retry of the call sends the same value, and a key you send yourself is kept.
 
-Set `clock` in the `ClientOptions` argument, as `{ clock }`, to inject the clock the SDK reads time from and waits on: an object with `now()`, `monotonic()` and `sleep(ms, signal)` (by default `systemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder().jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
+Set `TransportOptions.builder().clock(clock)` to inject the clock the SDK reads time from and waits on: an object with `now()`, `monotonic()` and `sleep(ms, signal)` (by default `systemClock`). It supplies the time for token expiry, `Retry-After` dates and call deadlines, and the waits for retries and reconnects. A test passes a clock it moves forward itself, so nothing waits in real time. `TransportOptions.builder().jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
 
 `TransportOptions.builder().contentDecoder(name, decoder)` registers a response decoder for a `Content-Encoding` the SDK has no codec for: on a buffered call the name is advertised in `Accept-Encoding` after the built-in codecs and a body sent with it is decoded through the decoder, a function from the encoded body bytes to the decoded bytes.
 

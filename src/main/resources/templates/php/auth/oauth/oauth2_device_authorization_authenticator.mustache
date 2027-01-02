@@ -6,9 +6,11 @@ use {{invokerPackage}}\AbstractApiClient;
 use {{invokerPackage}}\CancellationScope;
 use {{invokerPackage}}\CancellationToken;
 use {{invokerPackage}}\Sleeper;
+use {{invokerPackage}}\Clocks;
 use {{invokerPackage}}\SystemClock;
 use {{invokerPackage}}\SystemSleeper;
 use Psr\Clock\ClockInterface;
+use {{invokerPackage}}\Auth\AccessTokenInvalidating;
 use {{invokerPackage}}\Auth\BaseAuthenticator;
 use {{invokerPackage}}\Auth\HttpAwareAuthenticator;
 use {{invokerPackage}}\Errors\CancelledException;
@@ -32,7 +34,7 @@ use {{invokerPackage}}\Errors\OAuth2TokenException;
  * @category Class
  * @package  {{invokerPackage}}
  */
-class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
     /** The grant type of a device access token request (RFC 8628 section 3.4). */
     private const string DEVICE_CODE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
@@ -110,7 +112,7 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
     public function setApiClient(ApiClient $apiClient): void
     {
         $this->tokenManager->setApiClient($apiClient);
-        $this->clock = SystemClock::of($apiClient);
+        $this->clock = Clocks::forClient($apiClient);
         $this->sleeper = $apiClient instanceof AbstractApiClient ? $apiClient->sleeper() : new SystemSleeper();
     }
 

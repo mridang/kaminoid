@@ -879,7 +879,7 @@ describe('BaseApi', () => {
         init?.signal?.throwIfAborted();
         return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
       }) as typeof fetch;
-      const client = new DefaultApiClient(TransportOptions.builder().fetch(moving).build(), clock);
+      const client = new DefaultApiClient(TransportOptions.builder().fetch(moving).clock(clock).build());
       const call = () => new TestableApi(client, new Configuration({ baseUrl: 'https://api.example.com' })).callForResult(
         'GET', '/items', {}, {}, null, ['application/json'], 'application/json', null, undefined, { timeout: 1_000, maxRetries: 0 });
 
@@ -3354,8 +3354,8 @@ describe('BaseApi idempotency key and retry notification', () => {
       return new Response('{}', { status: step[0], headers: { 'content-type': 'application/json', ...step[1] } });
     }) as unknown as typeof fetch;
     const clock = new FakeClock();
-    const options = edit(TransportOptions.builder().fetch(stub).jitter(false).maxRetries(2)).build();
-    return { client: new DefaultApiClient(options, clock), clock, seen };
+    const options = edit(TransportOptions.builder().fetch(stub).jitter(false).maxRetries(2).clock(clock)).build();
+    return { client: new DefaultApiClient(options), clock, seen };
   }
 
   /* An authenticator that gives a new token each time it is asked and can drop one after a 401. */
@@ -4688,7 +4688,7 @@ describe('BaseApi challenge callback', () => {
 
   /** A transport that never waits; its clock is moved by hand. */
   function transport(clock = new FakeClock(), builder = TransportOptions.builder()): DefaultApiClient {
-    const client = new DefaultApiClient(builder.build(), clock);
+    const client = new DefaultApiClient(builder.clock(clock).build());
     opened.push(client);
     return client;
   }
@@ -5201,7 +5201,7 @@ describe('BaseApi challenge callback', () => {
       backchannelSignIn(
         server.url, `${server.url}/bc-authorize`, `${server.url}/token`, 'my-client', 'my-secret', 'ada@example.com')
     );
-    const client = new {{clientClassName}}(authenticator, undefined, { clock });
+    const client = new {{clientClassName}}(authenticator, TransportOptions.builder().clock(clock).build());
     opened.push(client);
     return client;
   }

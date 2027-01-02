@@ -1,4 +1,5 @@
 {{>api_info}}
+import dataclasses
 import asyncio
 import gzip
 import inspect
@@ -53,7 +54,7 @@ from {{packageName}}.auth import (
     BearerAuthenticator,
     ChallengeCallback,
 )
-from {{packageName}}.auth.authenticator import Authenticator
+from {{packageName}}.auth.authenticator import AccessTokenInvalidating, Authenticator
 from {{packageName}}.{{clientClassFile}} import {{clientClassName}}
 from {{packageName}}.auth.oauth.oauth2_client_credentials_authenticator import OAuth2ClientCredentialsAuthenticator
 from {{packageName}}.secret_string import {{secretTypeName}}
@@ -521,7 +522,7 @@ class TestPerCallOptions:
                 return _OkResponse()
 
         pool = _Pool()
-        client = DefaultApiClient(TransportOptions.builder().timeout(60000).build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().timeout(60000).build(), http_client=pool)
         api = StubApi(api_client=client, config=Configuration(base_url='https://example.test'))
 
         await api.call_result(
@@ -1494,7 +1495,7 @@ class TestCloseFinishesCallsInFlight:
             _GatedResponse(503, {'retry-after': '0'}, b''),
             _GatedResponse(200, {'content-type': 'application/json'}, _PET_REPLY.encode()),
         ])
-        client = DefaultApiClient(TransportOptions.builder().build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().build(), http_client=pool)
         client._owns_pool = True
         api = PetApi(api_client=client, config=Configuration(base_url='http://localhost'))
         call = asyncio.ensure_future(api.get_pet_by_id(1))
@@ -2052,7 +2053,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
     ) -> None:
         pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'application/json'}, b'{}'))
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
         await api.attach_pet_files(1, AttachPetFilesOptions(file=BodySource.of(b'\x89PNG'), caption='hello'))
@@ -2073,7 +2074,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
         from {{packageName}}.value_serializer import EncodedPart, NestedEncoding
 
         pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'application/json'}, b'{}'))
-        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool)
+        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool)
         part = EncodedPart(Medication(drugName='1', dosage='2'), 'multipart/mixed', {}, NestedEncoding({}, [], None))
 
         client.send_request(
@@ -2108,14 +2109,14 @@ class TestDateOnlyParamsSerializeWithoutTime:
             nested = EncodedPart([part], 'multipart/mixed', {}, NestedEncoding({}, [], PartEncoding(None, {})))
             for item in (part, nested):
                 pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'application/json'}, b'{}'))
-                client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool)
+                client = DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool)
                 client.send_request('POST', 'https://example.test/items', {}, OrderedParts([item]))
                 assert f'Content-Disposition: {head}' in pool.seen_bodies[0].decode()
 
     async def test_a_multipart_part_whose_encoding_lists_several_content_types_is_sent_with_the_one_the_caller_picks(self) -> None:
         pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'application/json'}, b'{}'))
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
         await api.attach_pet_image(1, AttachPetImageOptions(image=BodySource.of(b'\x89PNG'), image_content_type='image/jpeg'))
@@ -2127,7 +2128,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
     async def test_a_multipart_part_whose_encoding_lists_several_content_types_sends_the_sdk_default_when_none_is_picked(self) -> None:
         pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'application/json'}, b'{}'))
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
         await api.attach_pet_image(1, AttachPetImageOptions(image=BodySource.of(b'\x89PNG')))
@@ -2139,7 +2140,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
     async def test_a_chosen_content_type_outside_the_declared_list_is_refused_and_nothing_is_sent(self) -> None:
         pool = _ScriptedPool()
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
         with pytest.raises(SerializationException, match=re.escape(
@@ -2151,7 +2152,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
     async def test_a_supplied_part_header_with_no_fixed_value_is_sent_on_its_part_after_the_fixed_headers(self) -> None:
         pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'application/json'}, b'{}'))
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
         await api.attach_pet_image(1, AttachPetImageOptions(image=BodySource.of(b'\x89PNG'), note='hello', note_x_note_id='n-1'))
@@ -2163,7 +2164,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
     async def test_a_part_header_value_holding_a_line_break_is_refused_and_nothing_is_sent(self) -> None:
         pool = _ScriptedPool()
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
         with pytest.raises(SerializationException, match=re.escape(
@@ -2177,7 +2178,7 @@ class TestDateOnlyParamsSerializeWithoutTime:
     async def test_a_part_header_the_caller_does_not_supply_is_not_sent_and_the_fixed_one_still_is(self) -> None:
         pool = _ScriptedPool(_FakeResponse(200, {'content-type': 'application/json'}, b'{}'))
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
         await api.attach_pet_image(1, AttachPetImageOptions(image=BodySource.of(b'\x89PNG'), note='hello'))
@@ -2776,7 +2777,7 @@ def _retry_api(server: ScriptedServer, **options: Any) -> StubApi:
     if 'jitter' in options:
         builder.jitter(options['jitter'])
     return StubApi(
-        api_client=DefaultApiClient(builder.build(), clock=options.get('clock')),
+        api_client=DefaultApiClient(builder.clock(options.get('clock')).build()),
         config=Configuration(base_url=server.url),
     )
 
@@ -3080,7 +3081,7 @@ class TestAutomaticRetries:
         pool = _SilentAfterFirstPool()
         options = TransportOptions.builder().timeout(5000).build()
         api = StubApi(
-            api_client=DefaultApiClient(options, pool_manager=pool, clock=fake_clock),
+            api_client=DefaultApiClient(dataclasses.replace(options, clock=fake_clock), http_client=pool),
             config=Configuration(base_url='http://127.0.0.1'),
         )
 
@@ -3132,7 +3133,7 @@ class TestAutomaticRetries:
         pool = _SlowPool()
         options = TransportOptions.builder().timeout(2000).max_retries(3).build()
         api = StubApi(
-            api_client=DefaultApiClient(options, pool_manager=pool, clock=fake_clock),
+            api_client=DefaultApiClient(dataclasses.replace(options, clock=fake_clock), http_client=pool),
             config=Configuration(base_url='http://127.0.0.1'),
         )
 
@@ -3181,7 +3182,7 @@ class TestAutomaticRetries:
         pool = _TimingOutPool()
         builder = TransportOptions.builder().max_retries(3)
         api = StubApi(
-            api_client=DefaultApiClient(builder.build(), pool_manager=pool),
+            api_client=DefaultApiClient(builder.build(), http_client=pool),
             config=Configuration(base_url='http://127.0.0.1'),
         )
 
@@ -3412,6 +3413,9 @@ class TestAutomaticRetries:
 
         assert result.status_code == 200
         assert len(server.requests) == 2
+        with pytest.raises(TypeError):
+            BodySource('bytes')  # type: ignore[call-arg]
+        assert repr(BodySource.of(b'abc')) == repr(BodySource.of(b'abc').with_filename('a.bin'))
 
     async def test_cancelling_the_caller_during_the_wait_stops_the_retrying(self, scripted: Any) -> None:
         server = scripted((503, {'Retry-After': '30'}, '{}'), _OK)
@@ -3427,7 +3431,7 @@ class TestAutomaticRetries:
 
 
 
-class OAuthStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator):
+class OAuthStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator, AccessTokenInvalidating):
     """Authenticator with the token-drop hook of the OAuth2 authenticators.
 
     Like them it is an HttpAwareAuthenticator, so a requirement that names it with
@@ -3449,6 +3453,9 @@ class OAuthStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator):
         self.invalidations += 1
         self.token = f't{self.invalidations + 1}'
 
+    def invalidate_refused_token(self, refused_token: str) -> None:
+        self.invalidate_access_token()
+
     def get_auth_headers(self) -> dict[str, str]:
         self.fetches += 1
         if self._fail_second_fetch and self.fetches > 1:
@@ -3458,7 +3465,7 @@ class OAuthStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator):
         return {'Authorization': f'Bearer {self.token}'}
 
 
-class _RenewedElsewhereAuthenticator(StubAuthenticator):
+class _RenewedElsewhereAuthenticator(StubAuthenticator, AccessTokenInvalidating):
     """A token authenticator whose cached token another call renews once t1 has been sent."""
 
     def __init__(self) -> None:
@@ -3574,6 +3581,15 @@ class TestUnauthorizedReplay:
 
         assert auth.invalidations == 1
         assert [r['authorization'] for r in server.requests] == ['Bearer t1', 'Bearer t2']
+
+        import {{packageName}}.auth as auth_package
+
+        assert issubclass(OAuth2ClientCredentialsAuthenticator, auth_package.AccessTokenInvalidating)
+        assert issubclass(OpenIdConnectAuthenticator, auth_package.AccessTokenInvalidating)
+        assert not issubclass(BearerAuthenticator, auth_package.AccessTokenInvalidating)
+{{#pySdk.digestAuthExportLines}}
+        assert issubclass(auth_package.DigestAuthenticator, auth_package.ChallengeAuthenticator)
+{{/pySdk.digestAuthExportLines}}
 
     async def test_a_multipart_body_of_replayable_parts_is_replayed_after_a_401_response(self, scripted: Any) -> None:
         server = scripted((401, {}, '{}'), _OK)
@@ -3884,8 +3900,8 @@ def _challenge_transport(
     if on_loop:
         from {{packageName}}._httpx_api_client import HttpxApiClient
 
-        return HttpxApiClient(options, clock)
-    return DefaultApiClient(options, clock=clock)
+        return HttpxApiClient(dataclasses.replace(options, clock=clock))
+    return DefaultApiClient(dataclasses.replace(options, clock=clock))
 
 
 def _challenge_api(
@@ -4389,7 +4405,7 @@ class TestChallengeCallback:
         authenticator.set_challenge_callback(backchannel_sign_in(
             server.url, server.url + '/bc-authorize', server.url + '/token', 'my-client', 'my-secret',
             'ada@example.com'))
-        return {{clientClassName}}(authenticator, clock=clock)
+        return {{clientClassName}}(authenticator, TransportOptions.builder().clock(clock).build())
 
     async def test_the_ciba_recipe_of_the_readme_polls_at_the_pace_of_the_server_and_sends_the_call_with_the_new_token(
         self, challenging: Any, fake_clock: Any
@@ -4771,7 +4787,7 @@ class _SendAdvancingClient(DefaultApiClient):
     """A transport that moves the fake clock on while it sends, as a slow network would."""
 
     def __init__(self, transport_options: TransportOptions, clock: Any, seconds: float) -> None:
-        super().__init__(transport_options, clock=clock)
+        super().__init__(dataclasses.replace(transport_options, clock=clock))
         self._send_clock = clock
         self._send_seconds = seconds
 
@@ -4789,7 +4805,7 @@ def _hook_api(server: ScriptedServer, hook: Any, **options: Any) -> StubApi:
     if 'send_advance' in options:
         api_client: ApiClient = _SendAdvancingClient(builder.build(), options['clock'], options['send_advance'])
     else:
-        api_client = DefaultApiClient(builder.build(), clock=options.get('clock'))
+        api_client = DefaultApiClient(builder.clock(options.get('clock')).build())
     return StubApi(
         api_client=api_client,
         config=Configuration(base_url=server.url, call_hook=hook),
@@ -4884,7 +4900,7 @@ class TestCallHook:
         server = scripted((200, {}, '[]'))
         hook = _RecordingHook()
         api = PetApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).build(), clock=fake_clock),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(0).clock(fake_clock).build()),
             config=Configuration(base_url=server.url, call_hook=hook),
         )
 
@@ -5172,7 +5188,7 @@ class TestRetryNotification:
         )
         hook = _RecordingHook(log=log)
         options = TransportOptions.builder().jitter(False).build()
-        api = _hook_stub(DefaultApiClient(options, pool_manager=pool, clock=_LoggingClock()), hook)
+        api = _hook_stub(DefaultApiClient(dataclasses.replace(options, clock=_LoggingClock()), http_client=pool), hook)
 
         await _hooked_get(api)
 
@@ -5268,7 +5284,7 @@ class TestRetryNotification:
 def _keyed_client(pool: Any, builder: Any = None) -> DefaultApiClient:
     """A client over ``pool`` that names the idempotency header and never really waits long."""
     options = (builder or TransportOptions.builder()).idempotency_header('{{idempotency.exampleHeader}}').build()
-    return DefaultApiClient(options, pool_manager=pool)
+    return DefaultApiClient(options, http_client=pool)
 
 
 def _busy() -> '_FakeResponse':
@@ -5325,7 +5341,7 @@ class TestIdempotencyKey:
         # A credential header stays a credential when it is named as the idempotency header.
         named = TransportOptions.builder().idempotency_header('Authorization').build()
         pool = _ScriptedPool(elsewhere, _done())
-        await _send_keyed(_hook_stub(DefaultApiClient(named, pool_manager=pool), None))
+        await _send_keyed(_hook_stub(DefaultApiClient(named, http_client=pool), None))
         assert [_header_of(headers, 'Authorization') is None for headers in pool.seen_headers] == [False, True]
 
     async def test_an_idempotency_key_the_caller_sends_in_the_default_or_per_call_headers_is_kept_in_any_case_of_its_name_and_repeated_on_every_retry(self) -> None:
@@ -5356,7 +5372,7 @@ class TestIdempotencyKey:
     async def test_without_the_idempotency_header_option_no_key_is_added_a_safe_method_gets_none_and_each_call_gets_its_own_key(self) -> None:
         async def keys_of(method: str, named: bool = True) -> list[Optional[str]]:
             pool = _ScriptedPool(_done(), _done())
-            client = _keyed_client(pool) if named else DefaultApiClient(pool_manager=pool)
+            client = _keyed_client(pool) if named else DefaultApiClient(http_client=pool)
             api = _hook_stub(client, None)
             await _send_keyed(api, method)
             await _send_keyed(api, method)
@@ -5371,10 +5387,13 @@ class TestIdempotencyKey:
             assert len(set(keys)) == 2, method
 
 
-class _TokenAuthenticator(StubAuthenticator):
+class _TokenAuthenticator(StubAuthenticator, AccessTokenInvalidating):
     """A credential whose token can be dropped, for the replay after a 401."""
 
     def invalidate_access_token(self) -> None:
+        return None
+
+    def invalidate_refused_token(self, refused_token: str) -> None:
         return None
 
 
@@ -5596,7 +5615,7 @@ class _ScriptedPool:
 def _pool_api(pool: Any, max_retries: int = 0, follow_redirects: bool = True) -> StubApi:
     options = TransportOptions.builder().max_retries(max_retries).follow_redirects(follow_redirects).build()
     return StubApi(
-        api_client=DefaultApiClient(options, pool_manager=pool),
+        api_client=DefaultApiClient(options, http_client=pool),
         config=Configuration(base_url='https://example.test'),
     )
 
@@ -5696,7 +5715,7 @@ class TestRetryOutcomesAndBodyReplay:
 
         pool = _TlsPool()
         api = StubApi(
-            api_client=DefaultApiClient(TransportOptions.builder().max_retries(2).build(), pool_manager=pool),
+            api_client=DefaultApiClient(TransportOptions.builder().max_retries(2).build(), http_client=pool),
             config=Configuration(base_url='https://example.test'),
         )
 
@@ -5824,7 +5843,7 @@ class TestRetryOutcomesAndBodyReplay:
     async def test_credential_default_headers_are_not_sent_to_another_origin_after_a_redirect(self) -> None:
         pool = _ScriptedPool(_FakeResponse(302, {'location': 'https://other.example.test/'}), _FakeResponse(200, {}, b'{}'))
         options = TransportOptions.builder().max_retries(0).follow_redirects(True).default_header('X-Api-Key', 'secret').build()
-        api = StubApi(api_client=DefaultApiClient(options, pool_manager=pool), config=Configuration(base_url='https://example.test'))
+        api = StubApi(api_client=DefaultApiClient(options, http_client=pool), config=Configuration(base_url='https://example.test'))
 
         await api.call('GET', '/x', {}, {}, None, ['application/json'], 'application/json', None)
 
@@ -6013,7 +6032,7 @@ class TestBinaryStreams:
 
         server = raw_server(script)
         transport = TransportOptions.builder().timeout(1500).max_retries(5).jitter(False).build()
-        api = _stream_api(DefaultApiClient(transport, clock=fake_clock), base_url=server.base_url)
+        api = _stream_api(DefaultApiClient(dataclasses.replace(transport, clock=fake_clock)), base_url=server.base_url)
 
         with pytest.raises(ServerException) as failure:
             await api.stream('GET', '/items/blob')
@@ -6129,7 +6148,7 @@ class TestBinaryStreams:
         from {{packageName}}.errors import NetworkTimeoutException
 
         server = raw_server(lambda connection: connection.hold())
-        client = DefaultApiClient(clock=fake_clock)
+        client = DefaultApiClient(TransportOptions.builder().clock(fake_clock).build())
         # The deadline is an instant of the fake clock, far from any real monotonic
         # reading, so a client that read another clock would not time out in 300 ms.
         deadline = fake_clock.monotonic() + 0.3
@@ -6150,7 +6169,7 @@ class TestBinaryStreams:
         from {{packageName}}.errors import NetworkTimeoutException
 
         server = scripted((503, {'Retry-After': '1'}, '{}'), _OK)
-        client = DefaultApiClient(TransportOptions.builder().timeout(1500).build(), clock=fake_clock)
+        client = DefaultApiClient(TransportOptions.builder().timeout(1500).clock(fake_clock).build())
         auth = _AdvancesClockOnRetry(fake_clock, 1.0)
 
         with pytest.raises(NetworkTimeoutException):
@@ -6546,7 +6565,7 @@ def _transport(async_transport: bool, options: TransportOptions, clock: Any = No
     """One of the two built-in transports, urllib3 or httpx2, with the same options."""
     from {{packageName}}._httpx_api_client import HttpxApiClient
 
-    return HttpxApiClient(options, clock) if async_transport else DefaultApiClient(options, clock=clock)
+    return HttpxApiClient(dataclasses.replace(options, clock=clock)) if async_transport else DefaultApiClient(dataclasses.replace(options, clock=clock))
 
 
 async def _until(reached: Callable[[], bool]) -> None:
@@ -6842,7 +6861,7 @@ class TestRulesOfOneCall:
             text += f',"{max(decimals)}":"12"'
         pool = _ScriptedPool(_FakeResponse(200, {}))
         client = {{clientClassName}}(
-            BearerAuthenticator('https://example.test', 'token'), pool_manager=cast(Any, pool)
+            BearerAuthenticator('https://example.test', 'token'), http_client=cast(Any, pool)
         )
 
         await client.request('POST', '/items', body=body)
@@ -6906,7 +6925,7 @@ class TestRulesOfOneCall:
                         config.default_header(name, value)
                 pool = _ScriptedPool(*(_FakeResponse(200, {}) for _ in range(20)))
                 api = StubApi(
-                    api_client=DefaultApiClient(options.build(), pool_manager=pool), config=config.build()
+                    api_client=DefaultApiClient(options.build(), http_client=pool), config=config.build()
                 )
                 per_call = _RequestCall(headers=dict(entries)) if layer == 'call' else None
                 for _ in range(20):
@@ -7016,3 +7035,4 @@ class TestLanguageSpecifics:
         # ... and it was computed off the event-loop thread.
         assert auth.auth_thread_id is not None
         assert auth.auth_thread_id != loop_thread_id
+

@@ -86,10 +86,10 @@ from ..errors import (
 from ..errors.serialization_exception import SerializationException
 from ..auth._challenge_responder import ChallengeResponder, challenge_to_answer
 from ..auth.auth_server_client import AuthServerClient
-from ..auth.authenticator import Authenticator
+from ..auth.authenticator import AccessTokenInvalidating, Authenticator
 from ..auth.base_authenticator import BaseAuthenticator
 from ..auth.http_aware_authenticator import HttpAwareAuthenticator
-from ..auth.digest_authenticator import ChallengeAuthenticator
+from ..auth.authenticator import ChallengeAuthenticator
 
 T = TypeVar("T")
 _P = ParamSpec("_P")
@@ -1736,11 +1736,10 @@ class BaseApi:
                         send,
                         observer,
                     )
-        invalidate = getattr(auth, "invalidate_access_token", None)
         if (
             response.status_code == 401
             and replayable
-            and callable(invalidate)
+            and isinstance(auth, AccessTokenInvalidating)
             and (deadline is None or clock.monotonic() < deadline)
         ):
             # A revoked or rotated token keeps failing while it is cached: drop
@@ -2268,7 +2267,9 @@ class _AllOfAuthenticator(Authenticator):
         return merged
 
 
-class _AllOfHttpAwareAuthenticator(_AllOfAuthenticator, HttpAwareAuthenticator):
+class _AllOfHttpAwareAuthenticator(
+    _AllOfAuthenticator, HttpAwareAuthenticator, AccessTokenInvalidating
+):
     """The composite of requirements that include a token authenticator."""
 
     def set_api_client(self, api_client: ApiClient) -> None:
@@ -2278,31 +2279,24 @@ class _AllOfHttpAwareAuthenticator(_AllOfAuthenticator, HttpAwareAuthenticator):
 
     def invalidate_access_token(self) -> None:
         for part in self._parts:
-            invalidate = getattr(part, "invalidate_access_token", None)
-            if callable(invalidate):
-                invalidate()
+            if isinstance(part, AccessTokenInvalidating):
+                part.invalidate_access_token()
 
     def invalidate_refused_token(self, refused_token: str) -> None:
         for part in self._parts:
-            if callable(getattr(part, "invalidate_access_token", None)):
-                _drop_refused_token(part, {"Authorization": f"Bearer {refused_token}"})
+            if isinstance(part, AccessTokenInvalidating):
+                part.invalidate_refused_token(refused_token)
 
 
-def _drop_refused_token(auth: Any, headers: Dict[str, str]) -> None:
+def _drop_refused_token(auth: AccessTokenInvalidating, headers: Dict[str, str]) -> None:
     """Drop the access token that a request sent with ``headers`` was refused with.
 
     A newer token that another call obtained is kept. An authenticator without
-    ``invalidate_refused_token``, or a request without a Bearer token, drops
-    whatever token is cached.
+    a request without a Bearer token drops whatever token is cached.
     """
-    invalidate = getattr(auth, "invalidate_refused_token", None)
     for name, value in headers.items():
-        if (
-            name.lower() == "authorization"
-            and value.startswith("Bearer ")
-            and callable(invalidate)
-        ):
-            invalidate(value[len("Bearer ") :])
+        if name.lower() == "authorization" and value.startswith("Bearer "):
+            auth.invalidate_refused_token(value[len("Bearer ") :])
             return
     auth.invalidate_access_token()
 

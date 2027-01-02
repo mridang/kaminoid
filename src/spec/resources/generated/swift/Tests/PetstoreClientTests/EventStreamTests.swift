@@ -625,7 +625,7 @@ import Testing
 
     func now() -> Date { Date(timeIntervalSince1970: 1_700_000_000) }
 
-    func uptime() -> Duration { waited }
+    func monotonic() -> Duration { waited }
 
     func sleep(for duration: Duration) async throws {
       lock.withLock { total += duration }

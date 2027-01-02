@@ -15,6 +15,7 @@ import com.example.petstore.ApiHttpResponse;
 import com.example.petstore.Clock;
 import com.example.petstore.SecretString;
 import com.example.petstore.SystemClock;
+import com.example.petstore.auth.AccessTokenInvalidating;
 import com.example.petstore.auth.BaseAuthenticator;
 import com.example.petstore.auth.HttpAwareAuthenticator;
 import com.example.petstore.errors.ApiException;
@@ -52,7 +53,7 @@ import javax.annotation.Nullable;
  * (proxy, TLS, timeouts) as regular API calls.
  */
 public class OpenIdConnectAuthenticator extends BaseAuthenticator
-    implements HttpAwareAuthenticator {
+    implements HttpAwareAuthenticator, AccessTokenInvalidating {
 
   private static final Pattern MAX_AGE_PATTERN =
       Pattern.compile("max-age=(\\d+)", Pattern.CASE_INSENSITIVE);
@@ -174,7 +175,7 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
       throw cancelled;
     }
     try {
-      if (delegate != null && clock.instant().isBefore(discoveryExpiry)) {
+      if (delegate != null && clock.now().isBefore(discoveryExpiry)) {
         return delegate;
       }
       if (apiClient == null) {
@@ -256,7 +257,7 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
       discoveredEndpoints = endpoints;
       discoveredIssuer = issuer;
       current.setApiClient(apiClient);
-      discoveryExpiry = clock.instant().plusSeconds(parseMaxAge(response.headers()));
+      discoveryExpiry = clock.now().plusSeconds(parseMaxAge(response.headers()));
       return current;
     } finally {
       lock.unlock();
@@ -442,7 +443,7 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
     if (exp == null || !exp.isNumber()) {
       throw new OAuth2TokenException("The id_token is malformed");
     }
-    if (clock.instant().getEpochSecond() >= exp.asDouble() + ID_TOKEN_CLOCK_SKEW_SECONDS) {
+    if (clock.now().getEpochSecond() >= exp.asDouble() + ID_TOKEN_CLOCK_SKEW_SECONDS) {
       throw new OAuth2TokenException("The id_token has expired");
     }
   }

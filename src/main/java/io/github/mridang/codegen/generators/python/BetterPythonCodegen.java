@@ -644,7 +644,7 @@ public class BetterPythonCodegen extends AbstractBetterCodegen implements Barrel
 
     /** The client arguments a scheme credential must not shadow. */
     private static final Set<String> CLIENT_ARGUMENT_NAMES =
-            Set.of("self", "authenticator", "transport_options", "pool_manager", "call_hook");
+            Set.of("self", "authenticator", "transport_options", "pool_manager", "http_client", "call_hook");
 
     /**
      * The keyword argument that carries the credential of a security scheme.

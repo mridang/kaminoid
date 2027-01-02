@@ -12,6 +12,7 @@ package com.example.petstore.auth.oauth
 import com.example.petstore.ApiClient
 import com.example.petstore.Clock
 import com.example.petstore.SystemClock
+import com.example.petstore.auth.AccessTokenInvalidating
 import com.example.petstore.auth.BaseAuthenticator
 import com.example.petstore.auth.HttpAwareAuthenticator
 import com.example.petstore.errors.OAuth2ServerException
@@ -49,7 +50,8 @@ open class OAuth2DeviceAuthorizationAuthenticator(
     private val scopes: List<String>,
     private val refreshUrl: String? = null,
 ) : BaseAuthenticator(),
-    HttpAwareAuthenticator {
+    HttpAwareAuthenticator,
+    AccessTokenInvalidating {
     init {
         require(clientId.none { it == '\r' || it == '\n' || it == '\u0000' }) {
             "OAuth2 client id must not contain CR, LF, or NUL characters"
@@ -262,15 +264,6 @@ open class OAuth2DeviceAuthorizationAuthenticator(
     }
 
     private companion object {
-        /** The grant type of the device access token request (RFC 8628 section 3.4). */
-        const val DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-
-        /** The polling interval when the server names none (RFC 8628 section 3.2). */
-        const val DEFAULT_INTERVAL_SECONDS = 5L
-
-        /** The seconds a slow_down answer adds to the interval (RFC 8628 section 3.5). */
-        const val SLOW_DOWN_SECONDS = 5L
-
         val JSON = Json { ignoreUnknownKeys = true }
 
         fun isJsonLiteral(content: String): Boolean = content == "true" || content == "false" || content == "null" || content.toDoubleOrNull() != null
@@ -298,3 +291,12 @@ open class OAuth2DeviceAuthorizationAuthenticator(
             "deviceAuthorizationUrl=$deviceAuthorizationUrl, tokenUrl=$tokenUrl, " +
             "refreshUrl=$effectiveRefreshUrl, scopes=$scopes)"
 }
+
+/** The grant type of the device access token request (RFC 8628 section 3.4). */
+private const val DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+
+/** The polling interval when the server names none (RFC 8628 section 3.2). */
+private const val DEFAULT_INTERVAL_SECONDS = 5L
+
+/** The seconds a slow_down answer adds to the interval (RFC 8628 section 3.5). */
+private const val SLOW_DOWN_SECONDS = 5L

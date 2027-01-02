@@ -583,14 +583,14 @@ def _without_headers(
     }
 
 
-def _pool_manager_follows_redirects(pool_manager: Any) -> bool:
+def _pool_manager_follows_redirects(http_client: Any) -> bool:
     """Whether a caller-supplied pool manager has redirect retries switched on.
 
     urllib3 keeps the retry policy of a pool manager in its ``retries`` pool
     keyword. A ``Retry`` whose ``redirect`` is ``False`` or ``0`` does not
     follow redirects; any other ``Retry`` does.
     """
-    pool_kwargs = getattr(pool_manager, "connection_pool_kw", None)
+    pool_kwargs = getattr(http_client, "connection_pool_kw", None)
     if not isinstance(pool_kwargs, dict):
         return False
     retries = pool_kwargs.get("retries")
@@ -1275,56 +1275,57 @@ class DefaultApiClient:
     def __init__(
         self,
         transport_options: Optional[TransportOptions] = None,
-        pool_manager: Optional[Any] = None,
-        clock: Optional[Clock] = None,
+        http_client: Optional[Any] = None,
     ) -> None:
         """Create a new DefaultApiClient.
 
         Args:
             transport_options: Transport configuration to apply. If ``None``,
                 default transport options are used.
-            pool_manager: A urllib3 pool manager the caller owns, used in
+            http_client: A urllib3 pool manager the caller owns, used in
                 place of the one in ``transport_options``. The SDK
                 defaults (timeout, redirect policy, user agent, request id,
                 default headers) still apply on top of it. The client never
                 closes it, so the caller manages its lifecycle.
-            clock: The source of time for deadlines, retry backoff and
-                Retry-After dates. ``None`` uses :class:`SystemClock`.
 
         Raises:
-            ValueError: If ``pool_manager`` is combined with a proxy, a custom
+            ValueError: If ``http_client`` is combined with a proxy, a custom
                 CA bundle or disabled TLS verification in ``transport_options``:
                 those belong to the pool manager the caller built.
         """
         if transport_options is None:
             transport_options = TransportOptions.builder().build()
         self._transport_options = transport_options
-        if pool_manager is None:
-            pool_manager = transport_options.pool_manager
-        self._clock: Clock = SystemClock() if clock is None else clock
+        if http_client is None:
+            http_client = transport_options.http_client
+        self._clock: Clock = (
+            SystemClock()
+            if transport_options.clock is None
+            else transport_options.clock
+        )
         self._closed = False
         self._released = False
         self._active = 0
         self._lock = threading.Lock()
         self._inflight: set[RequestHandle] = set()
         self._streams: set[_OpenStream] = set()
-        self._owns_pool = pool_manager is None
+        self._owns_pool = http_client is None
 
-        if pool_manager is not None:
-            if _pool_manager_follows_redirects(pool_manager):
+        if http_client is not None:
+            if _pool_manager_follows_redirects(http_client):
                 raise ValueError(
-                    "A caller-supplied pool_manager follows redirects on its own, but the SDK "
+                    "A caller-supplied http_client follows redirects on its own, but the SDK "
                     "manages redirects itself; set follow_redirects and max_redirects on "
                     "TransportOptions and remove the redirect retries from the pool manager"
                 )
             _assert_pool_manager_compatible(
-                pool_manager,
+                http_client,
                 transport_options.proxy,
                 transport_options.ca_cert_path,
                 transport_options.verify_ssl,
             )
-            _assert_pool_manager_protocol(pool_manager, transport_options.http1_only)
-            self._pool_manager = pool_manager
+            _assert_pool_manager_protocol(http_client, transport_options.http1_only)
+            self._pool_manager = http_client
         else:
             # urllib3's default `maxsize=1` keeps a single connection per host,
             # but the async facade runs requests concurrently through

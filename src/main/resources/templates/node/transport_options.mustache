@@ -1,5 +1,6 @@
 {{>api_info}}
 
+import type { Clock } from './clock{{importFileExtension}}';
 import { VERSION } from './version{{importFileExtension}}';
 
 /**
@@ -409,6 +410,13 @@ export class TransportOptions {
   public readonly cancellationToken: AbortSignal | null;
 
   /**
+   * The clock the client reads time from and waits on: token expiry, OIDC discovery, the
+   * per-call deadline, retry backoff and event stream reconnects. `null` means the system clock.
+   * It is not part of the printable form.
+   */
+  public readonly clock: Clock | null;
+
+  /**
    * Create transport options directly. Prefer {@link TransportOptions.builder}; the
    * constructor applies the same validation, so an invalid proxy URL, timeout
    * or limit is rejected up front however the instance is created.
@@ -440,6 +448,7 @@ export class TransportOptions {
     fetch?: typeof fetch | null;
     fetchOptions?: Record<string, unknown> | null;
     cancellationToken?: AbortSignal | null;
+    clock?: Clock | null;
   }) {
     assertValidProxy(options.proxy);
     assertFetchCompatible(options);
@@ -481,6 +490,7 @@ export class TransportOptions {
     this.fetch = options.fetch ?? null;
     this.fetchOptions = options.fetchOptions == null ? null : Object.freeze({ ...options.fetchOptions });
     this.cancellationToken = options.cancellationToken ?? null;
+    this.clock = options.clock ?? null;
     Object.freeze(this);
   }
 
@@ -552,6 +562,7 @@ export class TransportOptions {
  * - `maxResponseBytes` -- `null` (no limit)
  * - `contentDecoders` -- none
  * - `cancellationToken` -- `null` (no client-level cancellation)
+ * - `clock` -- `null` (the system clock)
  * - `userAgent` -- a package-specific default string
  * - All other fields -- `null` or empty
  */
@@ -577,6 +588,7 @@ export class TransportOptionsBuilder {
   private _fetch: typeof fetch | null = null;
   private _fetchOptions: Record<string, unknown> | null = null;
   private _cancellationToken: AbortSignal | null = null;
+  private _clock: Clock | null = null;
 
   /**
    * Enable or disable TLS certificate verification.
@@ -865,6 +877,17 @@ export class TransportOptionsBuilder {
   }
 
   /**
+   * Set the clock the client reads time from and waits on.
+   *
+   * @param clock the clock for token expiry, deadlines, retry waits and reconnects, or `null` for the system clock
+   * @returns this builder
+   */
+  clock(clock: Clock | null): this {
+    this._clock = clock;
+    return this;
+  }
+
+  /**
    * Build and return an immutable TransportOptions instance.
    *
    * @returns the configured transport options
@@ -891,7 +914,8 @@ export class TransportOptionsBuilder {
       compressRequests: this._compressRequests,
       fetch: this._fetch,
       fetchOptions: this._fetchOptions == null ? null : { ...this._fetchOptions },
-      cancellationToken: this._cancellationToken
+      cancellationToken: this._cancellationToken,
+      clock: this._clock
     });
   }
 }

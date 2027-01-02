@@ -36,7 +36,7 @@ namespace PetstoreClient.Auth.OAuth;
 public partial class OpenIdConnectAuthenticator
     : BaseAuthenticator,
         IHttpAwareAuthenticator,
-        IInvalidatableAuthenticator
+        IAccessTokenInvalidating
 {
     private readonly string _host;
     private readonly Uri _openIdConnectUrl;

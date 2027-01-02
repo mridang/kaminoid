@@ -9,6 +9,8 @@
 
 import 'dart:async';
 
+import 'package:collection/collection.dart';
+
 import '../../secret_string.dart';
 
 /// One token an OAuth2 or OpenID Connect authenticator holds, in a form that
@@ -36,6 +38,23 @@ final class OAuth2Token {
   /// The scope set of an operation the token was requested for, empty for a
   /// token of the scopes the authenticator was configured with.
   final List<String> scopes;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OAuth2Token &&
+          accessToken == other.accessToken &&
+          refreshToken == other.refreshToken &&
+          expiresAt == other.expiresAt &&
+          const ListEquality<String>().equals(scopes, other.scopes);
+
+  @override
+  int get hashCode => Object.hash(
+    accessToken,
+    refreshToken,
+    expiresAt,
+    const ListEquality<String>().hash(scopes),
+  );
 
   /// Shows the expiry and the scopes; the two secrets stay redacted.
   @override

@@ -350,10 +350,10 @@ void main() {
     });
 
     test('the default clock stays near the wall clock and never steps back', () {
-      /* A Dart Clock reads the wall time and the monotonic time apart: now() and elapsed(). */
+      /* A Dart Clock reads the wall time and the monotonic time apart: now() and monotonic(). */
       const clock = SystemClock();
-      final first = clock.elapsed();
-      final second = clock.elapsed();
+      final first = clock.monotonic();
+      final second = clock.monotonic();
 
       expect(second, greaterThanOrEqualTo(first));
       expect(

@@ -31,6 +31,7 @@ module Petstore::Client
         'SHA-256' => Digest::SHA256,
         'SHA-256-SESS' => Digest::SHA256
       }.freeze
+      private_constant :HASHES
 
       attr_reader :host
 

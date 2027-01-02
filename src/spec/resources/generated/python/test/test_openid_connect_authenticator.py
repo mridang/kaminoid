@@ -40,6 +40,7 @@ from petstore_client.errors.oauth2_token_exception import OAuth2TokenException
 from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
 from petstore_client.clock import Clock
 from petstore_client.default_api_client import DefaultApiClient, RequestHandle
+from petstore_client.transport_options import TransportOptions
 from petstore_client.secret_string import SecretString
 
 
@@ -62,7 +63,7 @@ class _ScriptedApiClient(DefaultApiClient):
     """
 
     def __init__(self, *replies: Any, clock: Optional[Clock] = None) -> None:
-        super().__init__(clock=clock)
+        super().__init__(TransportOptions.builder().clock(clock).build())
         self.replies: List[Any] = list(replies)
         self.requests: List[_SentRequest] = []
 
@@ -803,7 +804,11 @@ class TestDiscoveryCacheLifetime:
 
         pool = _Pool()
         auth = _create_authenticator()
-        auth.set_api_client(DefaultApiClient(pool_manager=pool, clock=fake_clock))
+        auth.set_api_client(
+            DefaultApiClient(
+                TransportOptions.builder().clock(fake_clock).build(), http_client=pool
+            )
+        )
 
         assert auth.build_authorization_url().startswith(
             "https://auth.example.com/authorize?"

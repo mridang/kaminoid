@@ -30,6 +30,7 @@ module Petstore::Client
   class ByteStream
     # The size of the chunks {#each} yields and {#read_all} reads.
     CHUNK_SIZE = 16_384
+    private_constant :CHUNK_SIZE
 
     # @return [Integer] the HTTP status code of the response
     attr_reader :status_code

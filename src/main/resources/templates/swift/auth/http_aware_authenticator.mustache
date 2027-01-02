@@ -64,7 +64,7 @@ extension AccessTokenInvalidating {
 /// directly: ``authorization(method:requestTarget:)`` before every request, and
 /// ``acceptChallenge(_:)`` with the `WWW-Authenticate` value of a 401, after
 /// which the request is replayed once when the challenge was accepted.
-protocol ChallengeAuthenticating: Authenticator {
+public protocol ChallengeAuthenticator: Authenticator {
     /// The Authorization header for a request, or nil before any challenge was
     /// accepted. `requestTarget` is the path and query of the URL.
     func authorization(method: String, requestTarget: String) -> String?

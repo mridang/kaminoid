@@ -12,11 +12,11 @@ describe Petstore::Client::TransportOptions do
 
     # Limit: Ruby checks no argument type, so a value of any class can be given as the connection; elsewhere it is a compile error.
     it 'a value that is not an http client is refused when options are built' do
-      error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(Object.new).build }
+      error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.http_client(Object.new).build }
       _(error.message).must_include 'Faraday::Connection'
 
       conn = Faraday.new('http://localhost')
-      _(-> { Petstore::Client::TransportOptions.builder.connection(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
+      _(-> { Petstore::Client::TransportOptions.builder.http_client(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
     end
   end
 
@@ -119,8 +119,8 @@ describe Petstore::Client::TransportOptions do
     _(opts.default_headers).must_equal({ 'X-Custom' => 'value' })
     _(opts.inject_request_id).must_equal true
     connection = Faraday.new('http://localhost')
-    injected = Petstore::Client::TransportOptions.builder.connection(connection).build
-    _(injected.connection).must_be_same_as connection
+    injected = Petstore::Client::TransportOptions.builder.http_client(connection).build
+    _(injected.http_client).must_be_same_as connection
   end
 
   it 'the followRedirects option defaults to true with a null maxRedirects' do
@@ -418,7 +418,7 @@ describe Petstore::Client::TransportOptions do
   describe 'custom connection' do
     it 'supplying both a caller http client and a caller transport is refused at construction' do
       error = assert_raises(ArgumentError) do
-        Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).proxy('http://proxy:3128').build
+        Petstore::Client::TransportOptions.builder.http_client(Faraday.new('http://localhost')).proxy('http://proxy:3128').build
       end
       _(error.message).must_include 'proxy'
     end
@@ -432,20 +432,20 @@ describe Petstore::Client::TransportOptions do
 
     it 'a caller connection setting is accepted when no proxy or tls setting is configured' do
       connection = Faraday.new('http://localhost')
-      opts = Petstore::Client::TransportOptions.builder.connection(connection).build
-      _(opts.connection).must_be_same_as connection
+      opts = Petstore::Client::TransportOptions.builder.http_client(connection).build
+      _(opts.http_client).must_be_same_as connection
     end
 
     it 'a custom HTTP connection with TLS verification disabled is refused when options are built' do
       error = assert_raises(ArgumentError) do
-        Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).verify_ssl(false).build
+        Petstore::Client::TransportOptions.builder.http_client(Faraday.new('http://localhost')).verify_ssl(false).build
       end
       _(error.message).must_include 'verify_ssl'
     end
 
     it 'turning off certificate verification fails at construction on a client that cannot honour it' do
       error = assert_raises(ArgumentError) do
-        Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).verify_ssl(false).build
+        Petstore::Client::TransportOptions.builder.http_client(Faraday.new('http://localhost')).verify_ssl(false).build
       end
       _(error.message).must_include 'verify_ssl'
     end
@@ -457,21 +457,21 @@ describe Petstore::Client::TransportOptions do
         Petstore::Client::TransportOptions.builder.verify_ssl(false),
         Petstore::Client::TransportOptions.builder.ca_cert_path('/tmp/ca.pem')
       ].each do |builder|
-        error = assert_raises(ArgumentError) { builder.connection(conn).build }
+        error = assert_raises(ArgumentError) { builder.http_client(conn).build }
         _(error.message).must_equal(
           'A supplied Faraday::Connection owns its proxy and TLS settings; ' \
           'do not combine it with proxy, ca_cert_path or verify_ssl(false)'
         )
       end
-      options = Petstore::Client::TransportOptions.builder.connection(conn).follow_redirects(false).max_redirects(3).build
+      options = Petstore::Client::TransportOptions.builder.http_client(conn).follow_redirects(false).max_redirects(3).build
       _(options.max_redirects).must_equal 3
     end
 
     it 'a supplied HTTP client conflicts with sdk proxy and tls settings' do
       conn = Faraday.new('http://localhost')
-      _(-> { Petstore::Client::TransportOptions.builder.connection(conn).proxy('http://proxy:3128').build }).must_raise ArgumentError
-      _(-> { Petstore::Client::TransportOptions.builder.connection(conn).verify_ssl(false).build }).must_raise ArgumentError
-      _(-> { Petstore::Client::TransportOptions.builder.connection(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
+      _(-> { Petstore::Client::TransportOptions.builder.http_client(conn).proxy('http://proxy:3128').build }).must_raise ArgumentError
+      _(-> { Petstore::Client::TransportOptions.builder.http_client(conn).verify_ssl(false).build }).must_raise ArgumentError
+      _(-> { Petstore::Client::TransportOptions.builder.http_client(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
     end
 
     it 'a transport that follows redirects on its own is refused since the SDK manages redirects' do
@@ -480,7 +480,7 @@ describe Petstore::Client::TransportOptions do
       namespace = Module.new
       namespace.const_set(:FollowRedirects, Class.new(Faraday::Middleware))
       conn = Faraday.new('http://localhost') { |f| f.use namespace::FollowRedirects }
-      error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(conn).build }
+      error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.http_client(conn).build }
       _(error.message).must_include 'follow redirects'
     end
   end
@@ -490,8 +490,14 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
   it 'an injected HTTP client is none unless supplied and a supplied one is kept as the same instance' do
     conn = Faraday.new('http://localhost')
 
-    _(Petstore::Client::TransportOptions.builder.build.connection).must_be_nil
-    _(Petstore::Client::TransportOptions.builder.connection(conn).build.connection).must_be_same_as conn
+    _(Petstore::Client::TransportOptions.builder.build.http_client).must_be_nil
+    _(Petstore::Client::TransportOptions.builder.http_client(conn).build.http_client).must_be_same_as conn
+
+    clock = Petstore::Client::SystemClock.new
+
+    _(Petstore::Client::TransportOptions.builder.build.clock).must_be_nil
+    _(Petstore::Client::TransportOptions.builder.clock(clock).build.clock).must_be_same_as clock
+    _(Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.clock(clock).build).clock).must_be_same_as clock
   end
 
   it 'the transport options builder entry point carries the values set on it and the same defaults' do
@@ -522,7 +528,7 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
 
     _(opts.proxy).must_equal 'http://proxy.example.com:8080'
     _(opts.ca_cert_path).must_be_nil
-    _(opts.connection).must_be_nil
+    _(opts.http_client).must_be_nil
   end
 
   it 'the printable transport options show a proxy URL with no credentials exactly as configured' do

@@ -14030,9 +14030,9 @@ public static class ObjectSerializerTest
         {
             var body = new PetProfileUpdate
             {
-                Nickname = new PatchValue<string?>(null),
+                Nickname = PatchValue.OfNull<string?>(),
                 Listed = null,
-                Keeper = new PetKeeperUpdate { Phone = new PatchValue<string?>(null) },
+                Keeper = new PetKeeperUpdate { Phone = PatchValue.OfNull<string?>() },
             };
 
             Assert.Equal(

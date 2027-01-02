@@ -264,7 +264,7 @@ class DefaultApiClient extends AbstractApiClient
         if ($source->length() === 0) {
             return '';
         }
-        $chunks = $source->chunks();
+        $chunks = $source->open();
         $started = false;
 
         return static function (int $size) use ($chunks, &$started): string {

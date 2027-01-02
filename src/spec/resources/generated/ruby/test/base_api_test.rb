@@ -1917,7 +1917,7 @@ describe Petstore::Client::Api::BaseApi do
       end
     end
     connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(0).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(0).build
     sender = Petstore::Client::DefaultApiClient.new(transport)
     sender.send_request(:POST, 'https://api.example.com/test/echo', { 'Content-Type' => 'multipart/related' }, { 'note' => 'hello' })
     _(seen).must_match %r{\Amultipart/related; boundary=}
@@ -2443,7 +2443,7 @@ describe Petstore::Client::Api::BaseApi do
       end
     end
     connection = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(1).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(1).build
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(Petstore::Client::DefaultApiClient.new(transport), config, RotatingBearerAuthenticator.new)
     test_api.call('GET', '/items', {}, {}, nil, ['application/json'], 'application/json', nil)
@@ -2461,7 +2461,7 @@ describe Petstore::Client::Api::BaseApi do
       end
     end
     connection = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(1).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(1).build
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'http://localhost', 'api_key', nil, Petstore::Client::Auth::ApiKeyLocation::QUERY, api_key_provider: -> { "key-#{asked += 1}" }
@@ -2603,8 +2603,8 @@ describe Petstore::Client::Api::BaseApi do
       end
     end
     connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(2).timeout(10_000).build
-    Petstore::Client::DefaultApiClient.new(transport, clock: clock)
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(2).timeout(10_000).clock(clock).build
+    Petstore::Client::DefaultApiClient.new(transport)
   end
 
   def replay_get(client)
@@ -2630,7 +2630,7 @@ describe Petstore::Client::Api::BaseApi do
           end
         end
         connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
-        transport = Petstore::Client::TransportOptions.builder.connection(connection).default_headers(transport_headers).build
+        transport = Petstore::Client::TransportOptions.builder.http_client(connection).default_headers(transport_headers).build
         config = Petstore::Client::Configuration.builder.base_url('https://api.example.com').default_headers(config_headers).build
         api = TestableApi.new(Petstore::Client::DefaultApiClient.new(transport), config)
         20.times do
@@ -3098,14 +3098,14 @@ describe Petstore::Client::Api::BaseApi do
       end
     end
     connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
-    SeamDefaultApiClient.new(Petstore::Client::TransportOptions.builder.connection(connection).build)
+    SeamDefaultApiClient.new(Petstore::Client::TransportOptions.builder.http_client(connection).build)
   end
 
   # A DefaultApiClient over a ScriptedAdapter that does not wait between retries
   # and takes no jitter off a wait.
   def scripted_client(answers, seen, options = Petstore::Client::TransportOptions.builder, on_pause: nil)
     connection = Faraday.new { |f| f.adapter ScriptedAdapter, answers, seen }
-    SeamDefaultApiClient.new(options.connection(connection).build, jitter_sample: 0.0, on_pause: on_pause)
+    SeamDefaultApiClient.new(options.http_client(connection).build, jitter_sample: 0.0, on_pause: on_pause)
   end
 
   def keyed_options
@@ -3392,7 +3392,7 @@ describe Petstore::Client::Api::BaseApi do
     end
     connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
     client = SeamDefaultApiClient.new(
-      Petstore::Client::TransportOptions.builder.connection(connection).max_retries(2).build
+      Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(2).build
     )
     config = Petstore::Client::Configuration.builder.base_url('https://api.example.com').build
     body = Petstore::Client::BodySource.once(StringIO.new('payload'))
@@ -3601,7 +3601,7 @@ describe Petstore::Client::Api::BaseApi do
       stub.get('/items/7') { raise Faraday::TimeoutError }
     end
     connection = Faraday.new('https://api.example.com') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(0).build
+    transport = Petstore::Client::TransportOptions.builder.http_client(connection).max_retries(0).build
     hook = RecordingCallHook.new
 
     err = assert_raises(Petstore::Client::Errors::NetworkTimeoutException) do
@@ -3995,8 +3995,8 @@ data: b
     end
 
     def challenged_api(url, authenticator, clock: Petstore::Client::SystemClock.new, hook: nil)
-      transport = Petstore::Client::TransportOptions.builder.timeout(30_000).build
-      TestableApi.new(Petstore::Client::DefaultApiClient.new(transport, clock: clock), hook_config(hook, url), authenticator)
+      transport = Petstore::Client::TransportOptions.builder.timeout(30_000).clock(clock).build
+      TestableApi.new(Petstore::Client::DefaultApiClient.new(transport), hook_config(hook, url), authenticator)
     end
 
     def get(api, auth = nil)
@@ -4377,7 +4377,7 @@ data: b
       authenticator = bearer(url, 'old')
       authenticator.challenge_callback =
         backchannel_sign_in(url, "#{url}/bc-authorize", "#{url}/token", 'my-client', 'my-secret', 'ada@example.com')
-      [server, Petstore::Client::Petstore.with_authenticator(authenticator, clock: clock)]
+      [server, Petstore::Client::Petstore.with_authenticator(authenticator, Petstore::Client::TransportOptions.builder.clock(clock).build)]
     end
 
     it 'the CIBA recipe of the README polls at the pace of the server and sends the call with the new token' do

@@ -14,6 +14,7 @@ import com.example.petstore.ApiClient;
 import com.example.petstore.CancellationToken;
 import com.example.petstore.Clock;
 import com.example.petstore.SystemClock;
+import com.example.petstore.auth.AccessTokenInvalidating;
 import com.example.petstore.auth.BaseAuthenticator;
 import com.example.petstore.auth.HttpAwareAuthenticator;
 import com.example.petstore.errors.OAuth2ServerException;
@@ -47,7 +48,7 @@ import javax.annotation.Nullable;
  * </ol>
  */
 public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
-    implements HttpAwareAuthenticator {
+    implements HttpAwareAuthenticator, AccessTokenInvalidating {
 
   /** The grant type of the device access token request (RFC 8628 section 3.4). */
   private static final String DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
@@ -223,9 +224,9 @@ public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
   public void pollForToken(
       DeviceAuthorization authorization, @Nullable CancellationToken cancellation) {
     long interval = authorization.interval();
-    long started = clock.nanoTime();
+    long started = clock.monotonic();
     while (true) {
-      long elapsed = TimeUnit.NANOSECONDS.toSeconds(clock.nanoTime() - started);
+      long elapsed = TimeUnit.NANOSECONDS.toSeconds(clock.monotonic() - started);
       if (elapsed + interval > authorization.expiresIn()) {
         throw new OAuth2TokenException("Device authorization expired before the user approved it");
       }

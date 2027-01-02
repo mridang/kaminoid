@@ -940,6 +940,11 @@ public class BetterJavaCodegen extends AbstractBetterCodegen {
     @Override
     protected void planAuthFiles() {
         super.planAuthFiles();
+        /* The capability a 401 replay asks for: the authenticators that cache a renewable token. */
+        filePlan.add(
+                        "auth/access_token_invalidating.mustache",
+                        getAuthDir(),
+                        "AccessTokenInvalidating.java");
         filePlan.when(FileCondition.DIGEST, () -> {
             /* The challenge contract the dispatch hands the method and request target to (D192). */
             filePlan.add(

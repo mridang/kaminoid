@@ -230,7 +230,7 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
 
   /// A monotonic clock reading in milliseconds. Overridable so a test can
   /// move time on.
-  int monotonicMilliseconds() => _clock.elapsed().inMilliseconds;
+  int monotonicMilliseconds() => _clock.monotonic().inMilliseconds;
 
   /* A device authorization response that is not a JSON object, or lacks a
    * code or the verification URI, cannot be shown to the user. */

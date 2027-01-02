@@ -572,6 +572,9 @@ import Testing
     #expect(ConflictException(message: "x").statusCode == 409)
     #expect(UnprocessableEntityException(message: "x").statusCode == 422)
     #expect(TooManyRequestsException(message: "x").statusCode == 429)
+    #expect(TooManyRequestsException(message: "x").retryAfter == nil)
+    #expect(
+      TooManyRequestsException(message: "x", retryAfter: .seconds(3)).retryAfter == .seconds(3))
     #expect(PaymentRequiredException(message: "x").statusCode == 402)
     #expect(MethodNotAllowedException(message: "x").statusCode == 405)
     #expect(RequestTimeoutException(message: "x").statusCode == 408)
@@ -902,7 +905,7 @@ import Testing
   @Test("the error factory of an operation is chosen by exact status then range then default")
   func testTheErrorFactoryOfAnOperationIsChosenByExactStatusThenRangeThenDefault() {
     func labelled(_ label: String) -> ErrorFactory {
-      return { status, headers, body, _, _ in
+      return { _, _, status, headers, body in
         ApiException(
           statusCode: status, message: label, responseBody: body, responseHeaders: headers)
       }

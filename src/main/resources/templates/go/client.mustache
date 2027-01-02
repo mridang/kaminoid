@@ -209,6 +209,9 @@ func newClient(host string, authenticator Authenticator, credentials map[string]
 	}
 	clk := settings.clock
 	if clk == nil {
+		clk = transportOptions.clock
+	}
+	if clk == nil {
 		clk = clock.System{}
 	}
 	apiClient := newDefaultApiClient(transportOptions, clk)
