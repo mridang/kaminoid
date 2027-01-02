@@ -63,6 +63,28 @@ func TestClient_AClientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions(t *t
 	if client == nil {
 		t.Fatal("expected non-nil client")
 	}
+
+	// The builder's Clock and HttpClient options have a reader on the built options, like every other option.
+	{
+		defaults, err := {{packageName}}.NewTransportOptionsBuilder().Build()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if defaults.Clock() != nil || defaults.HttpClient() != nil {
+			t.Fatalf("expected no clock and no HTTP client by default")
+		}
+		supplied := &http.Client{}
+		options, err := {{packageName}}.NewTransportOptionsBuilder().Clock(fixedSdkClock{}).HttpClient(supplied).Build()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if _, ok := options.Clock().(fixedSdkClock); !ok {
+			t.Errorf("expected the clock set on the builder, got %T", options.Clock())
+		}
+		if options.HttpClient() != {{packageName}}.HttpDoer(supplied) {
+			t.Errorf("expected the HTTP client set on the builder")
+		}
+	}
 }
 
 
@@ -1710,29 +1732,6 @@ func TestClient_EveryNamedClientFactoryPassesTheDefaultQueryParametersOn(t *test
 		if got := <-seen; got != "1" {
 			t.Errorf("expected the default query parameter trace=1 on every request, got %q", got)
 		}
-	}
-}
-
-// The builder's Clock and HttpClient options have a reader on the built options, like every other option.
-func TestTransportOptions_ClockAndHttpClientHaveAccessors(t *testing.T) {
-	t.Parallel()
-	defaults, err := {{packageName}}.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if defaults.Clock() != nil || defaults.HttpClient() != nil {
-		t.Fatalf("expected no clock and no HTTP client by default")
-	}
-	supplied := &http.Client{}
-	options, err := {{packageName}}.NewTransportOptionsBuilder().Clock(fixedSdkClock{}).HttpClient(supplied).Build()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if _, ok := options.Clock().(fixedSdkClock); !ok {
-		t.Errorf("expected the clock set on the builder, got %T", options.Clock())
-	}
-	if options.HttpClient() != {{packageName}}.HttpDoer(supplied) {
-		t.Errorf("expected the HTTP client set on the builder")
 	}
 }
 

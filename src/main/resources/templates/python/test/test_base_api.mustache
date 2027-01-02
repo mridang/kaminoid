@@ -3413,6 +3413,9 @@ class TestAutomaticRetries:
 
         assert result.status_code == 200
         assert len(server.requests) == 2
+        with pytest.raises(TypeError):
+            BodySource('bytes')  # type: ignore[call-arg]
+        assert repr(BodySource.of(b'abc')) == repr(BodySource.of(b'abc').with_filename('a.bin'))
 
     async def test_cancelling_the_caller_during_the_wait_stops_the_retrying(self, scripted: Any) -> None:
         server = scripted((503, {'Retry-After': '30'}, '{}'), _OK)
@@ -3578,6 +3581,15 @@ class TestUnauthorizedReplay:
 
         assert auth.invalidations == 1
         assert [r['authorization'] for r in server.requests] == ['Bearer t1', 'Bearer t2']
+
+        import {{packageName}}.auth as auth_package
+
+        assert issubclass(OAuth2ClientCredentialsAuthenticator, auth_package.AccessTokenInvalidating)
+        assert issubclass(OpenIdConnectAuthenticator, auth_package.AccessTokenInvalidating)
+        assert not issubclass(BearerAuthenticator, auth_package.AccessTokenInvalidating)
+{{#pySdk.digestAuthExportLines}}
+        assert issubclass(auth_package.DigestAuthenticator, auth_package.ChallengeAuthenticator)
+{{/pySdk.digestAuthExportLines}}
 
     async def test_a_multipart_body_of_replayable_parts_is_replayed_after_a_401_response(self, scripted: Any) -> None:
         server = scripted((401, {}, '{}'), _OK)
@@ -7024,19 +7036,3 @@ class TestLanguageSpecifics:
         assert auth.auth_thread_id is not None
         assert auth.auth_thread_id != loop_thread_id
 
-
-class TestBodySourceFactoriesAndAuthCapabilities:
-    def test_a_body_source_takes_no_arguments_and_is_made_by_its_factories(self) -> None:
-        with pytest.raises(TypeError):
-            BodySource('bytes')  # type: ignore[call-arg]
-        assert repr(BodySource.of(b'abc')) == repr(BodySource.of(b'abc').with_filename('a.bin'))
-
-    def test_the_oauth_authenticators_and_digest_are_the_capability_classes(self) -> None:
-        import {{packageName}}.auth as auth
-
-        assert issubclass(OAuth2ClientCredentialsAuthenticator, auth.AccessTokenInvalidating)
-        assert issubclass(OpenIdConnectAuthenticator, auth.AccessTokenInvalidating)
-        assert not issubclass(BearerAuthenticator, auth.AccessTokenInvalidating)
-{{#decided.clientWhen.hasDigestAuth}}
-        assert issubclass(auth.DigestAuthenticator, auth.ChallengeAuthenticator)
-{{/decided.clientWhen.hasDigestAuth}}

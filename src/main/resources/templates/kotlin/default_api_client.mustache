@@ -159,6 +159,20 @@ class DefaultApiClient internal constructor(
      */
     constructor() : this(TransportOptions.builder().build())
 
+    /**
+     * Sends a token-endpoint request: it never follows a redirect and is never retried, so the
+     * credentials in the body are sent once and never replayed to another origin.
+     */
+    override suspend fun sendTokenRequest(
+        method: String,
+        url: String,
+        headers: Map<String, String>,
+        body: Any?,
+    ): ApiHttpResponse =
+        kotlinx.coroutines.withContext(CallSettings(null, 0)) {
+            sendRequest(method, url, headers, body, noRedirect = true, noDefaultHeaders = true)
+        }
+
     /** The clock this client reads time from: the one set in its [TransportOptions]. */
     override val clock: Clock
         get() = transportOptions.clock

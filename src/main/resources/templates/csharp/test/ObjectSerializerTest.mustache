@@ -5864,9 +5864,9 @@ public static class ObjectSerializerTest
         {
             var body = new PetProfileUpdate
             {
-                Nickname = PatchValue<string?>.OfNull(),
+                Nickname = PatchValue.OfNull<string?>(),
                 Listed = null,
-                Keeper = new PetKeeperUpdate { Phone = PatchValue<string?>.OfNull() },
+                Keeper = new PetKeeperUpdate { Phone = PatchValue.OfNull<string?>() },
             };
 
             Assert.Equal("{\"nickname\":null,\"keeper\":{\"phone\":null}}", _serializer.Serialize(body));

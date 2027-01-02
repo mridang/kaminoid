@@ -22,16 +22,6 @@ public readonly struct {{threeStateType}}<T> : IEquatable<{{threeStateType}}<T>>
         Value = value;
     }
 
-    /// <summary>A property that is left out of the body.</summary>
-    public static {{threeStateType}}<T> Absent => default;
-
-    /// <summary>A property that is written as the value.</summary>
-    /// <param name="value">The value.</param>
-    public static {{threeStateType}}<T> Of(T value) => new(value);
-
-    /// <summary>A property that is written as <c>null</c>.</summary>
-    public static {{threeStateType}}<T> OfNull() => new(default);
-
     /// <summary>The value, or null when the property is absent or null.</summary>
     public T? Value { get; }
 
@@ -46,7 +36,7 @@ public readonly struct {{threeStateType}}<T> : IEquatable<{{threeStateType}}<T>>
     [global::System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Usage",
         "CA2225:Operator overloads have named alternates",
-        Justification = "Of and OfNull are the named alternates."
+        Justification = "Absent, Of and OfNull of the companion class are the named alternates."
     )]
     public static implicit operator {{threeStateType}}<T>(T? value) => new(value);
 
@@ -74,6 +64,23 @@ public readonly struct {{threeStateType}}<T> : IEquatable<{{threeStateType}}<T>>
 
     /// <summary>The value as text, <c>null</c> or <c>absent</c>.</summary>
     public override string ToString() => _present ? ObjectSerializer.Describe(Value) : "absent";
+}
+
+/// <summary>Creates the three states of a <see cref="{{threeStateType}}{T}"/>.</summary>
+public static class {{threeStateType}}
+{
+    /// <summary>A property that is left out of the body.</summary>
+    /// <typeparam name="T">The nullable type of the value.</typeparam>
+    public static {{threeStateType}}<T> Absent<T>() => default;
+
+    /// <summary>A property that is written as the value.</summary>
+    /// <typeparam name="T">The nullable type of the value.</typeparam>
+    /// <param name="value">The value.</param>
+    public static {{threeStateType}}<T> Of<T>(T value) => new(value);
+
+    /// <summary>A property that is written as <c>null</c>.</summary>
+    /// <typeparam name="T">The nullable type of the value.</typeparam>
+    public static {{threeStateType}}<T> OfNull<T>() => new(default);
 }
 
 /// <summary>Reads and writes the value, or <c>null</c>; an absent property never reaches it.</summary>

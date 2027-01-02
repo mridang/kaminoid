@@ -254,7 +254,7 @@ def stubbed_client(authenticator)
     end
   end
   connection = Faraday.new { |f| f.adapter canned_adapter }
-  transport = {{moduleName}}::TransportOptions.builder.connection(connection).build
+  transport = {{moduleName}}::TransportOptions.builder.http_client(connection).build
   {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
 end
 ```
@@ -441,7 +441,7 @@ require '{{gemName}}'
 
 def client_with_connection(authenticator)
   connection = Faraday.new { |f| f.adapter :net_http }
-  transport = {{moduleName}}::TransportOptions.builder.connection(connection).build
+  transport = {{moduleName}}::TransportOptions.builder.http_client(connection).build
 
   {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
 end

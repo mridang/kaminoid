@@ -28,7 +28,6 @@ class TestTransportOptions:
         assert opts.http_client is supplied
         assert opts.proxy is None
 
-    def test_a_clock_is_carried_by_the_options_and_defaults_to_none(self) -> None:
         class _Frozen:
             pass
 

@@ -966,8 +966,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
       return new Response(null, { status: 302, headers: { Location: 'http://example.com/next' } });
     }) as unknown as typeof fetch;
     const client = new DefaultApiClient(
-      TransportOptions.builder().fetch(stub).followRedirects(true).timeout(1000).maxRetries(0).build(),
-      clock
+      TransportOptions.builder().fetch(stub).followRedirects(true).timeout(1000).maxRetries(0).clock(clock).build()
     );
     try {
       await expect(client.sendRequest('GET', 'http://example.com/start', {}, null)).rejects.toBeInstanceOf(NetworkTimeoutException);
@@ -1065,8 +1064,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
           return new Response('body', { status: 200 });
         }) as unknown as typeof fetch)
         .maxRetries(0)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const response = await client.sendRequest('GET', 'http://example.test/quick', {}, null, { timeout: 1000 });
@@ -1094,8 +1093,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
             started();
           })) as unknown as typeof fetch)
         .maxRetries(0)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const pending = client
@@ -1121,8 +1120,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
           return new Response('body', { status: 503, headers: { 'Retry-After': '1' } });
         }) as unknown as typeof fetch)
         .maxRetries(3)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const response = await client.sendRequest('GET', 'http://example.test/busy', {}, null, { timeout: 1500 });
@@ -1145,8 +1144,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
           return new Response('{}', { status: 503 });
         }) as unknown as typeof fetch)
         .maxRetries(3)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const response = await client.sendRequest('GET', 'http://example.test/flaky', {}, null, { timeout: 2000 });
@@ -1168,8 +1167,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
           return new Response('busy', { status: 503, headers: { 'Retry-After': '1' } });
         }) as unknown as typeof fetch)
         .maxRetries(3)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const response = await client.sendStreaming('GET', 'http://example.test/events', {}, null, { timeout: 1500 });
@@ -1191,8 +1190,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
           attempts++;
           return attempts === 1 ? new Response('busy', { status: 503, headers: { 'Retry-After': when } }) : new Response('ok', { status: 200 });
         }) as unknown as typeof fetch)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const response = await client.sendRequest('GET', 'http://example.test/busy', {}, null);
@@ -4326,8 +4325,8 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
         }) as unknown as typeof fetch)
         .maxRetries(1)
         .jitter(false)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     // Each call spends 1 s of its 1.5 s waiting. A budget shared by the calls would
     // have 0.5 s left for the second one and would refuse its retry.
@@ -4667,8 +4666,8 @@ describe('automatic retries (TransportOptions.maxRetries)', () => {
           return new Response('body', { status: 503, headers: { 'Retry-After': '1' } });
         }) as unknown as typeof fetch)
         .maxRetries(3)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const outlasted = await slow.sendRequest('GET', 'http://example.test/busy', {}, null, { timeout: 2000 });
@@ -5949,8 +5948,8 @@ describe('DefaultApiClient streaming', () => {
           hits++;
           return new Response(body, { status: 200 });
         }) as unknown as typeof fetch)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const response = await client.sendStreaming('GET', 'http://example.test/items/blob', {}, null);
@@ -5984,8 +5983,8 @@ describe('DefaultApiClient streaming', () => {
         .idleTimeout(300)
         .maxRetries(0)
         .fetch((async () => new Response(body, { status: 200 })) as unknown as typeof fetch)
-        .build(),
-      clock
+        .clock(clock)
+        .build()
     );
     try {
       const response = await client.sendStreaming('GET', 'http://example.test/items/blob', {}, null);

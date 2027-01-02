@@ -499,19 +499,17 @@ describe {{moduleName}}::TransportOptions do
 end
 
 describe {{moduleName}}::TransportOptions, 'builder entry point and printable form' do
-  it 'the clock is none unless supplied and a supplied one is kept as the same instance' do
-    clock = {{moduleName}}::SystemClock.new
-
-    _({{moduleName}}::TransportOptions.builder.build.clock).must_be_nil
-    _({{moduleName}}::TransportOptions.builder.clock(clock).build.clock).must_be_same_as clock
-    _({{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.clock(clock).build).clock).must_be_same_as clock
-  end
-
   it 'an injected HTTP client is none unless supplied and a supplied one is kept as the same instance' do
     conn = Faraday.new('http://localhost')
 
     _({{moduleName}}::TransportOptions.builder.build.http_client).must_be_nil
     _({{moduleName}}::TransportOptions.builder.http_client(conn).build.http_client).must_be_same_as conn
+
+    clock = {{moduleName}}::SystemClock.new
+
+    _({{moduleName}}::TransportOptions.builder.build.clock).must_be_nil
+    _({{moduleName}}::TransportOptions.builder.clock(clock).build.clock).must_be_same_as clock
+    _({{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.clock(clock).build).clock).must_be_same_as clock
   end
 
   it 'the transport options builder entry point carries the values set on it and the same defaults' do

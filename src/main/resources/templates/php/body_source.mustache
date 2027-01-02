@@ -292,7 +292,7 @@ final class BodySource
     {
         if ($this->kind === self::MULTIPART) {
             foreach ($this->pieces as $piece) {
-                yield from is_string($piece) ? self::of($piece)->read($size) : $piece->chunks($size);
+                yield from is_string($piece) ? self::of($piece)->read($size) : $piece->open($size);
             }
 
             return;
