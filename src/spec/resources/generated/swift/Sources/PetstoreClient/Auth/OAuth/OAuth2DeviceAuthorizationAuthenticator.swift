@@ -279,7 +279,7 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
   /// refresh.
   ///
   /// Equivalent to ``authHeaders()``.
-  public func authHeadersOrThrow() async throws -> [String: String] {
+  func authHeadersOrThrow() async throws -> [String: String] {
     guard tokenManager.exchanged else {
       throw OAuth2AuthorizationCodeException.deviceTokenNotPolled
     }

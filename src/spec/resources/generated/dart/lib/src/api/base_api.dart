@@ -538,7 +538,7 @@ class BaseApi {
             : null,
         compresses:
             transportClient is AbstractApiClient &&
-            transportClient.compressesRequests,
+            transportClient.compressRequests,
       ),
     );
   }
@@ -836,8 +836,8 @@ class BaseApi {
     final jitter = apiClient is ClockedApiClient
         ? (apiClient as ClockedApiClient).jitter
         : true;
-    var started = timeSource.elapsed();
-    int elapsedMs() => (timeSource.elapsed() - started).inMilliseconds;
+    var started = timeSource.monotonic();
+    int elapsedMs() => (timeSource.monotonic() - started).inMilliseconds;
     /* The headers of the last attempt, which name the token a 401 refused. */
     var sentHeaders = const <String, String>{};
     /* Whether the last attempt sent a compressed body. */
@@ -940,7 +940,7 @@ class BaseApi {
       if (challenged == null || reauthenticated) {
         return false;
       }
-      final askedAt = timeSource.elapsed();
+      final askedAt = timeSource.monotonic();
       final given = await _answeredByCallback(
         prepared,
         challenged,
@@ -949,7 +949,7 @@ class BaseApi {
       );
       /* A person may have had to answer, so the wait is no part of the time of
        * the call. */
-      started += timeSource.elapsed() - askedAt;
+      started += timeSource.monotonic() - askedAt;
       if (!given) {
         return false;
       }
@@ -2895,7 +2895,7 @@ class _CallRun {
     }
     /* The clock is read once the hook's start has returned, so the time the
      * hook itself takes is not part of the call's duration. */
-    _startedAt = _clock.elapsed();
+    _startedAt = _clock.monotonic();
     headers.forEach((name, value) {
       if (before[name] != value) {
         _edits[name] = value;
@@ -2927,7 +2927,7 @@ class _CallRun {
   /// the observer is given in its [CallOutcome]. Zero before the hook started.
   Duration _duration() {
     final started = _startedAt;
-    return started == null ? Duration.zero : _clock.elapsed() - started;
+    return started == null ? Duration.zero : _clock.monotonic() - started;
   }
 
   /// Runs [body] and tells the observer how it ended: [describe] gives the

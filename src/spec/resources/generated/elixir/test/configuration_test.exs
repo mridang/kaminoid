@@ -116,12 +116,12 @@ defmodule PetstoreClient.ConfigurationTest do
   end
 
   test "the default configuration and builder both use the base URL declared in the specification" do
-    assert PetstoreClient.Configuration.default().base_url == "/api/v3"
+    assert PetstoreClient.Configuration.default_configuration().base_url == "/api/v3"
     assert PetstoreClient.Configuration.new().base_url == "/api/v3"
   end
 
   test "the default configuration factory returns the spec base URL" do
-    config = PetstoreClient.Configuration.default()
+    config = PetstoreClient.Configuration.default_configuration()
 
     assert config.base_url == "/api/v3"
     assert config.default_headers == %{}
@@ -198,7 +198,7 @@ defmodule PetstoreClient.ConfigurationTest do
            end)
 
     PetstoreClient.Configuration.new(base_url: "https://elsewhere.example.com")
-    assert PetstoreClient.Configuration.default().base_url == "/api/v3"
+    assert PetstoreClient.Configuration.default_configuration().base_url == "/api/v3"
   end
 
   test "builder server resolves url" do
@@ -255,7 +255,7 @@ defmodule PetstoreClient.ConfigurationTest do
   end
 
   test "default configuration is stateless" do
-    config = PetstoreClient.Configuration.default()
+    config = PetstoreClient.Configuration.default_configuration()
     assert %PetstoreClient.Configuration{} = config
     assert config.base_url == "/api/v3"
   end

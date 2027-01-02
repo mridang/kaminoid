@@ -28,6 +28,11 @@ public enum PatchValue<Value> {
     return .value(value)
   }
 
+  /// A property that is written as `null`.
+  public static func ofNull() -> PatchValue<Value> {
+    return .null
+  }
+
   /// Whether the property is left out of the body.
   public var isAbsent: Bool {
     if case .absent = self {

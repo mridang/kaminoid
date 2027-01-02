@@ -258,7 +258,7 @@ public class OAuth2AuthorizationCodeAuthenticator: BaseAuthenticator, HttpAwareA
   /// ``exchangeCode(_:)`` was never called) or if token refresh failed.
   ///
   /// Equivalent to ``authHeaders()``.
-  public func authHeadersOrThrow() async throws -> [String: String] {
+  func authHeadersOrThrow() async throws -> [String: String] {
     guard tokenExchanged else {
       throw OAuth2AuthorizationCodeException.codeNotExchanged
     }

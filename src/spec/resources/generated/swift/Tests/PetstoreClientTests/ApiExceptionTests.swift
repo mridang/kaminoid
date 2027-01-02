@@ -902,7 +902,7 @@ import Testing
   @Test("the error factory of an operation is chosen by exact status then range then default")
   func testTheErrorFactoryOfAnOperationIsChosenByExactStatusThenRangeThenDefault() {
     func labelled(_ label: String) -> ErrorFactory {
-      return { status, headers, body, _, _ in
+      return { _, _, status, headers, body in
         ApiException(
           statusCode: status, message: label, responseBody: body, responseHeaders: headers)
       }

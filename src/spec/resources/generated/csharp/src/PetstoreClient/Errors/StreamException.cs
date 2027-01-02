@@ -28,4 +28,12 @@ public class StreamException : NetworkException
 
     public StreamException(string message, Exception innerException)
         : base(message, innerException) { }
+
+    public StreamException(
+        string message,
+        Exception innerException,
+        string? requestMethod,
+        string? requestPath
+    )
+        : base(message, innerException, requestMethod, requestPath) { }
 }

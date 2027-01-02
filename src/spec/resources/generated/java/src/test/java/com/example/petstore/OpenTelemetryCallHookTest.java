@@ -94,12 +94,12 @@ class OpenTelemetryCallHookTest {
     }
 
     @Override
-    public Instant instant() {
+    public Instant now() {
       return Instant.EPOCH.plusNanos(nanos);
     }
 
     @Override
-    public long nanoTime() {
+    public long monotonic() {
       return nanos;
     }
 

@@ -858,7 +858,11 @@ void main() {
           );
 
           expect(await _dataOf(stream), equals(['a']));
-          expect(clock.elapsed().inMilliseconds, equals(millis), reason: value);
+          expect(
+            clock.monotonic().inMilliseconds,
+            equals(millis),
+            reason: value,
+          );
         }
       },
     );

@@ -874,7 +874,7 @@ class TestRequestContext:
         self,
     ) -> None:
         def factory(label: str) -> Any:
-            return lambda status, headers, body, method, path: ApiException(
+            return lambda method, path, status, headers, body: ApiException(
                 status_code=status,
                 message=label,
                 response_headers=headers,

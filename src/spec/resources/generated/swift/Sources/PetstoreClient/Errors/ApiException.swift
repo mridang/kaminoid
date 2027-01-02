@@ -265,7 +265,7 @@ public class ApiException: OpenAPIException, LocalizedError, @unchecked Sendable
         factory = schemas["default"]
       }
       if let factory = factory {
-        return factory(statusCode, headers, body, requestMethod, requestPath)
+        return factory(requestMethod, requestPath, statusCode, headers, body)
       }
     }
     return fromResponse(
@@ -281,7 +281,7 @@ public class ApiException: OpenAPIException, LocalizedError, @unchecked Sendable
   ///   - status: The status error built for the response.
   ///   - cause: Why the body could not be decoded.
   /// - Returns: The same error, carrying the cause.
-  public static func statusFallback(_ status: ApiException, cause: Error) -> ApiException {
+  static func statusFallback(_ status: ApiException, cause: Error) -> ApiException {
     if status.underlyingError == nil {
       status.underlyingError = cause
     }
@@ -309,7 +309,7 @@ public class ApiException: OpenAPIException, LocalizedError, @unchecked Sendable
   /// of its own: it builds the status error, whose message is the description
   /// when the server sent no words.
   class func describedFactory(_ description: String?) -> ErrorFactory {
-    return { statusCode, headers, body, requestMethod, requestPath in
+    return { requestMethod, requestPath, statusCode, headers, body in
       statusError(
         statusCode: statusCode, headers: headers, body: body,
         requestMethod: requestMethod, requestPath: requestPath,

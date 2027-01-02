@@ -143,7 +143,7 @@ abstract class AbstractApiClient
 
   /// Whether the serialized body of a call is sent compressed. A default
   /// `Content-Encoding` header says that the caller encodes its bodies already.
-  bool get compressesRequests =>
+  bool get compressRequests =>
       _transportOptions.compressRequests &&
       !hasHeader(_defaultHeadersOfCall(), 'Content-Encoding');
 
@@ -1939,7 +1939,7 @@ class _BodyLimitExceeded implements Exception {
 }
 
 class _Deadline {
-  _Deadline(this.limit, this._clock) : _started = _clock.elapsed();
+  _Deadline(this.limit, this._clock) : _started = _clock.monotonic();
 
   /// The limit in milliseconds, or null when the request has no timeout.
   final int? limit;
@@ -1949,7 +1949,7 @@ class _Deadline {
   final Duration _started;
 
   /// Milliseconds since the request started, on the client's clock.
-  int get elapsedMilliseconds => (_clock.elapsed() - _started).inMilliseconds;
+  int get elapsedMilliseconds => (_clock.monotonic() - _started).inMilliseconds;
 }
 
 /// The body of one streamed response while it is open: it is read only as the

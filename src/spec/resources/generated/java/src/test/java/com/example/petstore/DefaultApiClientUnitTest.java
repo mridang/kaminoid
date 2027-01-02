@@ -4817,7 +4817,7 @@ class DefaultApiClientUnitTest {
     assertTrue(DefaultApiClient.isReplayableBody(new byte[] {1}));
     assertTrue(DefaultApiClient.isReplayableBody(Map.of("field", "value")));
     assertTrue(DefaultApiClient.isReplayableBody(BodySource.of(new byte[] {1})));
-    assertTrue(DefaultApiClient.isReplayableBody(BodySource.fromSupplier(() -> null)));
+    assertTrue(DefaultApiClient.isReplayableBody(BodySource.fromFactory(() -> null)));
     assertFalse(
         DefaultApiClient.isReplayableBody(
             BodySource.once(new java.io.ByteArrayInputStream(new byte[0]))));
@@ -6441,7 +6441,7 @@ class DefaultApiClientUnitTest {
     for (Object body :
         List.of(
             "x".getBytes(StandardCharsets.UTF_8),
-            BodySource.fromSupplier(() -> new java.io.ByteArrayInputStream(new byte[0])))) {
+            BodySource.fromFactory(() -> new java.io.ByteArrayInputStream(new byte[0])))) {
       RecordingHttpClient refused = redirectingOnceTo(307, "http://other.example/x");
       DefaultApiClient refusing =
           new DefaultApiClient(
@@ -6667,7 +6667,7 @@ class DefaultApiClientUnitTest {
     assertEquals(503, response.statusCode());
     assertEquals(1, transport.requests.size());
     assertEquals(
-        java.time.Duration.ofSeconds(2).toNanos(), clock.nanoTime(), "no pause before a retry");
+        java.time.Duration.ofSeconds(2).toNanos(), clock.monotonic(), "no pause before a retry");
   }
 
   @Test
@@ -6800,7 +6800,7 @@ class DefaultApiClientUnitTest {
   @DisplayName("a streamed chunk that is ready is returned without moving the client clock")
   void streamedChunkThatIsReadyIsReturnedWithoutMovingTheClientClock() throws Exception {
     ManualClock clock = new ManualClock();
-    long started = clock.nanoTime();
+    long started = clock.monotonic();
     try (RawServer server =
         RawServer.serve(
             (self, socket, hit, head) -> {
@@ -6814,7 +6814,7 @@ class DefaultApiClientUnitTest {
           client.sendStreaming(
               "GET", server.url("/items/blob"), Map.of(), null, null, null, null)) {
         assertEquals("ab", text(response.body().readNBytes(2)));
-        assertEquals(started, clock.nanoTime(), "a chunk that is ready must not move the clock");
+        assertEquals(started, clock.monotonic(), "a chunk that is ready must not move the clock");
       }
     }
   }
@@ -8361,7 +8361,7 @@ class DefaultApiClientUnitTest {
       BodySource[] sources = {
         BodySource.of(data),
         BodySource.ofFile(file),
-        BodySource.fromSupplier(() -> new java.io.ByteArrayInputStream(data), data.length),
+        BodySource.fromFactory(() -> new java.io.ByteArrayInputStream(data), data.length),
         BodySource.once(new java.io.ByteArrayInputStream(data), data.length)
       };
       for (BodySource source : sources) {
@@ -8381,7 +8381,7 @@ class DefaultApiClientUnitTest {
       assertEquals("BodySource[single use, 100000 bytes]", sources[3].toString());
       assertEquals(
           "BodySource[factory, length unknown]",
-          BodySource.fromSupplier(() -> new java.io.ByteArrayInputStream(data)).toString());
+          BodySource.fromFactory(() -> new java.io.ByteArrayInputStream(data)).toString());
     } finally {
       java.nio.file.Files.deleteIfExists(file);
     }
@@ -8414,7 +8414,7 @@ class DefaultApiClientUnitTest {
 
       java.util.List<CountingStream> opened = new java.util.concurrent.CopyOnWriteArrayList<>();
       BodySource factory =
-          BodySource.fromSupplier(
+          BodySource.fromFactory(
               () -> {
                 CountingStream stream = new CountingStream(patterned(5000));
                 opened.add(stream);
@@ -8488,7 +8488,7 @@ class DefaultApiClientUnitTest {
       java.util.concurrent.atomic.AtomicInteger opens =
           new java.util.concurrent.atomic.AtomicInteger();
       BodySource replayable =
-          BodySource.fromSupplier(
+          BodySource.fromFactory(
               () -> {
                 opens.incrementAndGet();
                 return new java.io.ByteArrayInputStream(data);
@@ -8560,7 +8560,7 @@ class DefaultApiClientUnitTest {
                     "PUT",
                     origin.url("/items/blob"),
                     Map.of(),
-                    BodySource.fromSupplier(() -> new java.io.ByteArrayInputStream(data)));
+                    BodySource.fromFactory(() -> new java.io.ByteArrayInputStream(data)));
         assertEquals(200, followed.statusCode(), status + ": a replayable body follows it");
         assertEquals(1, landed.size());
         assertTrue(java.util.Arrays.equals(data, landed.get(0).bytes()));
@@ -8588,12 +8588,12 @@ class DefaultApiClientUnitTest {
     }
 
     @Override
-    public synchronized java.time.Instant instant() {
+    public synchronized java.time.Instant now() {
       return now;
     }
 
     @Override
-    public synchronized long nanoTime() {
+    public synchronized long monotonic() {
       return nanos;
     }
 
@@ -8655,12 +8655,12 @@ class DefaultApiClientUnitTest {
     }
 
     @Override
-    public java.time.Instant instant() {
+    public java.time.Instant now() {
       return now;
     }
 
     @Override
-    public long nanoTime() {
+    public long monotonic() {
       return nanos;
     }
 

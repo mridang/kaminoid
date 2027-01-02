@@ -7426,7 +7426,7 @@ Future<void> main(List<String> args) async {
             [7],
           ]),
         );
-        expect(clock.elapsed(), equals(Duration.zero));
+        expect(clock.monotonic(), equals(Duration.zero));
       },
     );
 
@@ -7646,7 +7646,7 @@ Future<void> main(List<String> args) async {
 
         final resp = await call;
         expect(resp.statusCode, equals(200));
-        expect(clock.elapsed(), equals(const Duration(milliseconds: 1500)));
+        expect(clock.monotonic(), equals(const Duration(milliseconds: 1500)));
       },
     );
 
@@ -7796,7 +7796,7 @@ Future<void> main(List<String> args) async {
         );
 
         expect(sent, equals(2));
-        expect(clock.elapsed(), equals(const Duration(milliseconds: 1000)));
+        expect(clock.monotonic(), equals(const Duration(milliseconds: 1000)));
       },
     );
 

@@ -156,13 +156,12 @@ class OAuth2TokenManagerTest {
   void theDefaultClockStaysNearTheWallClockAndNeverStepsBack() {
     // A Java Clock has two readings: nanoTime never steps back, and instant is the wall clock.
     Clock clock = new com.example.petstore.SystemClock();
-    long first = clock.nanoTime();
-    long second = clock.nanoTime();
+    long first = clock.monotonic();
+    long second = clock.monotonic();
 
     assertTrue(second - first >= 0L);
     assertTrue(
-        Duration.between(clock.instant(), Instant.now()).abs().compareTo(Duration.ofSeconds(1))
-            < 0);
+        Duration.between(clock.now(), Instant.now()).abs().compareTo(Duration.ofSeconds(1)) < 0);
   }
 
   @Test
@@ -2153,12 +2152,12 @@ class OAuth2TokenManagerTest {
     }
 
     @Override
-    public Instant instant() {
+    public Instant now() {
       return now;
     }
 
     @Override
-    public long nanoTime() {
+    public long monotonic() {
       return nanos;
     }
 
@@ -2369,13 +2368,13 @@ class OAuth2TokenManagerTest {
                 answer(200, "{\"access_token\":\"device-token\",\"expires_in\":3600}")),
             new Clock() {
               @Override
-              public Instant instant() {
-                return inner.instant();
+              public Instant now() {
+                return inner.now();
               }
 
               @Override
-              public long nanoTime() {
-                return inner.nanoTime();
+              public long monotonic() {
+                return inner.monotonic();
               }
 
               @Override
@@ -2401,13 +2400,13 @@ class OAuth2TokenManagerTest {
                 answer(200, "{\"access_token\":\"device-token\",\"expires_in\":3600}")),
             new Clock() {
               @Override
-              public Instant instant() {
-                return inner.instant();
+              public Instant now() {
+                return inner.now();
               }
 
               @Override
-              public long nanoTime() {
-                return inner.nanoTime();
+              public long monotonic() {
+                return inner.monotonic();
               }
 
               @Override
@@ -2947,7 +2946,7 @@ class OAuth2TokenManagerTest {
   void
       theTokenListenerIsGivenEachTokenAGrantOrARefreshObtainsWithItsRefreshTokenAndExpiryAndNoCachedToken() {
     FakeClock clock = new FakeClock();
-    Instant start = clock.instant();
+    Instant start = clock.now();
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
         withClock(
@@ -2992,7 +2991,7 @@ class OAuth2TokenManagerTest {
                 bodies,
                 "{\"access_token\":\"tok2\",\"expires_in\":3600}"),
             clock));
-    manager.restoreToken(savedToken("saved", "saved-refresh", clock.instant().plusSeconds(60)));
+    manager.restoreToken(savedToken("saved", "saved-refresh", clock.now().plusSeconds(60)));
     Map<String, String> grant = Map.of("grant_type", "client_credentials");
 
     assertEquals("saved", manager.getAccessToken(TOKEN_URL, grant));
@@ -3478,12 +3477,12 @@ class OAuth2TokenManagerTest {
             fakeClient("{\"access_token\":\"tok\"}"),
             new Clock() {
               @Override
-              public Instant instant() {
+              public Instant now() {
                 return Instant.EPOCH;
               }
 
               @Override
-              public long nanoTime() {
+              public long monotonic() {
                 return 0;
               }
 

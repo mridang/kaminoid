@@ -920,13 +920,13 @@ void main() {
           ..enqueue('', statusCode: 503)
           ..enqueue('', statusCode: 429, headers: {'retry-after': '3'})
           ..enqueue(_issuerDiscovery);
-        final started = client.clock.elapsed();
+        final started = client.clock.monotonic();
 
         await (_createAuthenticator()..setApiClient(client))
             .buildAuthorizationUrl();
         expect(client.getCount, equals(3));
         expect(
-          client.clock.elapsed() - started,
+          client.clock.monotonic() - started,
           equals(const Duration(milliseconds: 3500)),
         );
 

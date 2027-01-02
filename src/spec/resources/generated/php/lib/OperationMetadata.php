@@ -62,6 +62,8 @@ final readonly class OperationMetadata
      *     security: list<list<array{scheme: string, scopes: list<string>}>>,
      *     extensions: array<string, string>
      * } $operation
+     *
+     * @internal Not part of the public API; the generated operation tables build it.
      */
     public static function fromArray(array $operation): self
     {

@@ -1978,7 +1978,7 @@ public class BaseApiTest {
                 + "&client_secret=my-secret&auth_req_id=req-1";
         assertEquals(List.of(poll, poll, poll), server.forms("/token"));
         assertEquals(List.of("Bearer old", "Bearer approved"), server.sent("/items/7"));
-        assertEquals(java.time.Duration.ofSeconds(2 + 2 + 7).toNanos(), clock.nanoTime());
+        assertEquals(java.time.Duration.ofSeconds(2 + 2 + 7).toNanos(), clock.monotonic());
       }
     }
 
@@ -6204,12 +6204,12 @@ public class BaseApiTest {
     }
 
     @Override
-    public java.time.Instant instant() {
+    public java.time.Instant now() {
       return java.time.Instant.EPOCH.plusNanos(nanos);
     }
 
     @Override
-    public long nanoTime() {
+    public long monotonic() {
       return nanos;
     }
 
@@ -6479,7 +6479,7 @@ public class BaseApiTest {
           public void retry(RetryInfo retry) {
             events.add("retry " + name);
             retries.add(retry);
-            times.add(info.clock().instant());
+            times.add(info.clock().now());
           }
         };
   }
@@ -7955,12 +7955,12 @@ public class BaseApiTest {
     Clock clock =
         new Clock() {
           @Override
-          public java.time.Instant instant() {
+          public java.time.Instant now() {
             return java.time.Instant.EPOCH;
           }
 
           @Override
-          public long nanoTime() {
+          public long monotonic() {
             return monotonic.get();
           }
 

@@ -1183,6 +1183,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     )
     grant = { 'grant_type' => 'client_credentials' }
 
+    twin = Petstore::Client::Auth::OAuth::OAuth2Token.new(access_token: Petstore::Client::SecretString.new('saved'))
+    same = Petstore::Client::Auth::OAuth::OAuth2Token.new(access_token: Petstore::Client::SecretString.new('saved'))
+    _(twin).must_equal same
+    _(twin.hash).must_equal same.hash
+    _(twin).wont_equal Petstore::Client::Auth::OAuth::OAuth2Token.new(access_token: Petstore::Client::SecretString.new('other'))
+
     _(manager.get_access_token('https://auth.example.com/token', grant)).must_equal 'saved'
     _(client.call_count).must_equal 0
 

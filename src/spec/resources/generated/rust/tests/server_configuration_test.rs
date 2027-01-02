@@ -347,14 +347,14 @@ fn a_server_variable_value_containing_replacement_patterns_is_substituted_litera
     );
 }
 
-/// SKILLS.md documents the `all_servers()` list next to the `server_N()`
+/// SKILLS.md documents the `all()` list next to the `server_N()`
 /// functions, like the other SDKs' Servers section.
 #[test]
 fn the_skills_guide_documents_every_generated_server() {
     let skills = include_str!("../SKILLS.md");
     assert!(
-        skills.contains("returning a `ServerConfiguration`, plus an `all_servers()` function returning a `Vec` of them."),
-        "the Servers section must mention all_servers()"
+        skills.contains("returning a `ServerConfiguration`, plus an `all()` function returning a `Vec` of them."),
+        "the Servers section must mention all()"
     );
 }
 
@@ -453,14 +453,14 @@ fn two_server_variables_built_with_the_same_default_description_and_allowed_valu
 
 #[test]
 fn the_generated_server_list_and_its_variables_cannot_be_changed_after_creation() {
-    let mut first = petstore::servers::all_servers();
+    let mut first = petstore::servers::all();
     let count = first.len();
     let variable_counts: Vec<usize> = first
         .iter()
         .map(|server| server.variables().len())
         .collect();
     first.clear();
-    let second = petstore::servers::all_servers();
+    let second = petstore::servers::all();
     assert_eq!(
         second.len(),
         count,
@@ -518,7 +518,7 @@ fn a_server_built_with_a_fixed_url_reports_exactly_that_url_unchanged() {
 
 #[test]
 fn the_list_of_all_generated_servers_keeps_the_order_in_which_they_are_declared() {
-    let all = petstore::servers::all_servers();
+    let all = petstore::servers::all();
     assert_eq!(
         all[0].url_template(),
         petstore::servers::server_0().url_template()

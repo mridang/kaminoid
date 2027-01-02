@@ -139,6 +139,17 @@ impl std::fmt::Debug for AuthenticationChallenge {
     }
 }
 
+/// The scheme, followed by the error when the challenge carries one. Like `Debug`, it
+/// never prints the header text.
+impl std::fmt::Display for AuthenticationChallenge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.error {
+            Some(error) => write!(f, "{} error={}", self.scheme, error),
+            None => f.write_str(&self.scheme),
+        }
+    }
+}
+
 /// One to nine decimal digits, or `None`.
 fn seconds_of(text: &str) -> Option<u32> {
     let is_seconds =

@@ -942,7 +942,7 @@ public final class DefaultApiClient extends AbstractApiClient {
      * redirect hop draws from the same deadline. */
     final long deadlineNanos =
         timeoutMillis != null
-            ? clock().nanoTime() + Duration.ofMillis(timeoutMillis).toNanos()
+            ? clock().monotonic() + Duration.ofMillis(timeoutMillis).toNanos()
             : 0L;
     if (timeoutMillis != null) {
       builder.timeout(Duration.ofMillis(timeoutMillis));
@@ -1063,7 +1063,7 @@ public final class DefaultApiClient extends AbstractApiClient {
           || (decision == null && !byDefault)) {
         return response;
       }
-      long delay = serverDelayMillis(response.headers(), clock().instant());
+      long delay = serverDelayMillis(response.headers(), clock().now());
       if (delay < 0L) {
         delay = backoffMillis(attemptNumber, jitterSample());
       }
@@ -1230,7 +1230,7 @@ public final class DefaultApiClient extends AbstractApiClient {
         HttpRequest.Builder redirectBuilder =
             requestBuilder(redirectUri).method(nextMethod, nextBody);
         if (timeoutMillis != null) {
-          long remainingNanos = deadlineNanos - clock().nanoTime();
+          long remainingNanos = deadlineNanos - clock().monotonic();
           if (remainingNanos <= 0) {
             discard.accept(response);
             throw new HttpTimeoutException("request timed out");
@@ -1302,7 +1302,7 @@ public final class DefaultApiClient extends AbstractApiClient {
       boolean byDefault)
       throws InterruptedException {
     if (call.timeoutMillis != null
-        && call.deadlineNanos - clock().nanoTime() <= retry.delay().toNanos()) {
+        && call.deadlineNanos - clock().monotonic() <= retry.delay().toNanos()) {
       return null;
     }
     if (shouldRetry != null && !shouldRetry.test(retry, byDefault)) {
@@ -1369,7 +1369,7 @@ public final class DefaultApiClient extends AbstractApiClient {
   HttpRequest buildAttempt(PreparedCall call, URI uri, Map<String, String> headers) {
     HttpRequest.Builder builder = requestBuilder(uri).method(call.method, call.bodyPublisher);
     if (call.timeoutMillis != null) {
-      long remainingNanos = call.deadlineNanos - clock().nanoTime();
+      long remainingNanos = call.deadlineNanos - clock().monotonic();
       if (remainingNanos <= 0L) {
         return null;
       }

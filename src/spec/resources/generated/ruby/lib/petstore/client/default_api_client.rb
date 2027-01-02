@@ -62,6 +62,7 @@ module Petstore::Client
     # Methods RFC 9110 defines as idempotent, plus QUERY: only these are sent
     # again after a connection failed before any response.
     IDEMPOTENT_METHODS = %w[GET HEAD OPTIONS TRACE PUT DELETE QUERY].freeze
+    private_constant :STANDARD_METHODS, :IDEMPOTENT_METHODS
 
     # The upper-case methods that never get an idempotency key, because they are
     # safe to repeat.
@@ -163,6 +164,7 @@ module Petstore::Client
     private_constant :StreamSpec
 
     EXTRA_SENSITIVE_HEADER_NAMES = %w[x-api-key x-internal-key x-legacy'n&key].freeze
+    private_constant :EXTRA_SENSITIVE_HEADER_NAMES
 
     # BaseApi builds the query string itself, with the per-parameter style,
     # explode and allowReserved rules already applied, and hands Faraday the

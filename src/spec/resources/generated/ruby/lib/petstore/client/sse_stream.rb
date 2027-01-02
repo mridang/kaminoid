@@ -37,6 +37,7 @@ module Petstore::Client
 
     # The statuses of a failed reconnect that are tried again.
     RECONNECTABLE_STATUSES = [408, 429, *(500..599).to_a].freeze
+    private_constant :MAX_RECONNECT_DELAY_MS, :RETRY_AFTER_CAP_MS, :RECONNECTABLE_STATUSES
 
     include Enumerable
 

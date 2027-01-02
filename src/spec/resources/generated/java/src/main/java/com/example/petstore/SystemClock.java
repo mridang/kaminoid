@@ -25,12 +25,12 @@ public final class SystemClock implements Clock {
   }
 
   @Override
-  public Instant instant() {
+  public Instant now() {
     return Instant.now();
   }
 
   @Override
-  public long nanoTime() {
+  public long monotonic() {
     return System.nanoTime();
   }
 

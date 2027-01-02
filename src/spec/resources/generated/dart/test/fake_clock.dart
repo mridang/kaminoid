@@ -24,7 +24,7 @@ class FakeClock implements Clock {
   DateTime now() => _wall;
 
   @override
-  Duration elapsed() => _elapsed;
+  Duration monotonic() => _elapsed;
 
   /// Steps the wall clock alone, as an operator or a time service does; the monotonic reading stays.
   void stepWall(Duration duration) {

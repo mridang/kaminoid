@@ -6294,7 +6294,7 @@ void main() {
         );
 
         expect(client.requests, equals(2));
-        expect(client.clock.elapsed(), equals(const Duration(seconds: 1)));
+        expect(client.clock.monotonic(), equals(const Duration(seconds: 1)));
       },
     );
 
@@ -11914,7 +11914,7 @@ void main() {
           server.sent('/items/7'),
           equals(['Bearer old', 'Bearer approved']),
         );
-        expect(clock.elapsed(), equals(const Duration(seconds: 2 + 2 + 7)));
+        expect(clock.monotonic(), equals(const Duration(seconds: 2 + 2 + 7)));
       },
     );
 

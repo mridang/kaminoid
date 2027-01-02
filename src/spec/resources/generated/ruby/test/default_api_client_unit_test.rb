@@ -1940,7 +1940,7 @@ describe 'DefaultApiClientUnit' do
     # such schemes or not, the constant MUST exist and every entry
     # MUST be lowercased so the cross-origin filter compares
     # case-insensitively.
-    names = Petstore::Client::DefaultApiClient::EXTRA_SENSITIVE_HEADER_NAMES
+    names = Petstore::Client::DefaultApiClient.const_get(:EXTRA_SENSITIVE_HEADER_NAMES)
     _(names).must_be_kind_of Array
     names.each do |n|
       _(n).must_equal n.downcase

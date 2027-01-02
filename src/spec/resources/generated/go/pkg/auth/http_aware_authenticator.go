@@ -81,17 +81,7 @@ type ApiClient interface {
 // Simple authenticators (Basic, Bearer, API Key) do not need HTTP access
 // and implement Authenticator directly.
 type HttpAwareAuthenticator interface {
-	/* Host returns the base URL of the API. */
-	Host() string
-
-	/* AuthHeaders returns the authentication headers to include in every request. */
-	AuthHeaders() map[string]string
-
-	/* QueryParams returns query parameters to include for authentication. */
-	QueryParams() map[string]string
-
-	/* CookieParams returns cookie parameters to include for authentication. */
-	CookieParams() map[string]string
+	Authenticator
 
 	/* SetApiClient injects the shared API client for making HTTP requests.
 	 *

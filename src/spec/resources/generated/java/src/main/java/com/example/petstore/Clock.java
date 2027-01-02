@@ -30,14 +30,14 @@ public interface Clock {
    *
    * @return the instant now
    */
-  Instant instant();
+  Instant now();
 
   /**
    * A monotonic reading in nanoseconds. Only the difference between two readings is meaningful.
    *
    * @return the monotonic reading now
    */
-  long nanoTime();
+  long monotonic();
 
   /**
    * Wait for the given duration. The SDK calls this for every wait it makes, so a fake clock that

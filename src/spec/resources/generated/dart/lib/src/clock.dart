@@ -24,7 +24,7 @@ abstract class Clock {
 
   /// Time elapsed since an arbitrary origin on a monotonic scale. Use it only to
   /// measure differences.
-  Duration elapsed();
+  Duration monotonic();
 
   /// Completes after [duration] has passed on this clock.
   Future<void> sleep(Duration duration);
@@ -62,7 +62,7 @@ class SystemClock extends Clock {
   DateTime now() => DateTime.now();
 
   @override
-  Duration elapsed() => _monotonic.elapsed;
+  Duration monotonic() => _monotonic.elapsed;
 
   @override
   Future<void> sleep(Duration duration) => Future<void>.delayed(duration);

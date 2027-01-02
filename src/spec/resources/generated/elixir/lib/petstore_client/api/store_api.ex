@@ -2267,7 +2267,7 @@ defmodule PetstoreClient.Api.StoreApi do
   ## Parameters
 
     * `api_client` - The HTTP transport client (optional, defaults to DefaultApiClient).
-    * `config` - API-level configuration (optional, defaults to Configuration.default()).
+    * `config` - API-level configuration (optional, defaults to Configuration.default_configuration()).
     * `authenticator` - The default credential (optional): used by an operation
       when none of `scheme_authenticators` matches the schemes it names.
     * `scheme_authenticators` - The credential of each security scheme, by the
@@ -2278,7 +2278,7 @@ defmodule PetstoreClient.Api.StoreApi do
           t()
   def new(
         api_client \\ nil,
-        config \\ PetstoreClient.Configuration.default(),
+        config \\ PetstoreClient.Configuration.default_configuration(),
         authenticator \\ nil,
         scheme_authenticators \\ %{}
       ) do

@@ -15,7 +15,7 @@ import Foundation
 /// `WWW-Authenticate: Digest` challenge; the SDK then answers the challenge and
 /// replays the request once. Later requests answer the remembered challenge up
 /// front, with the nonce count incremented.
-public class DigestAuthenticator: BaseAuthenticator, ChallengeAuthenticating, @unchecked Sendable {
+public class DigestAuthenticator: BaseAuthenticator, ChallengeAuthenticator, @unchecked Sendable {
   /// The part of a server's Digest challenge an answer needs.
   private struct Challenge {
     let realm: String
@@ -88,7 +88,9 @@ public class DigestAuthenticator: BaseAuthenticator, ChallengeAuthenticating, @u
     lock.withLock { fixedCnonce = cnonce }
   }
 
-  func authorization(method: String, requestTarget: String) -> String? {
+  /// The Authorization header for a request, or nil before any challenge was
+  /// accepted. `requestTarget` is the path and query of the URL.
+  public func authorization(method: String, requestTarget: String) -> String? {
     let turn: Turn? = lock.withLock {
       guard let current = self.challenge else { return nil }
       nonceCount += 1
@@ -131,7 +133,9 @@ public class DigestAuthenticator: BaseAuthenticator, ChallengeAuthenticating, @u
     return header
   }
 
-  func acceptChallenge(_ wwwAuthenticate: String) -> Bool {
+  /// Remembers the first Digest challenge of a `WWW-Authenticate` value and
+  /// returns whether there was one.
+  public func acceptChallenge(_ wwwAuthenticate: String) -> Bool {
     for offered in AuthenticationChallenge.parse(wwwAuthenticate)
     where offered.scheme.lowercased() == "digest" {
       let params = offered.parameters

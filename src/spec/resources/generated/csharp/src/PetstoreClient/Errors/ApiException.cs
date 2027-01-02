@@ -91,11 +91,16 @@ public partial class ApiException : OpenAPIException
         string message,
         ResponseHeaders? responseHeaders = null,
         string? responseBody = null,
-        object? errorBody = null
+        object? errorBody = null,
+        Exception? innerException = null,
+        string? requestMethod = null,
+        string? requestPath = null
     )
-        : base(message)
+        : base(message, innerException)
     {
         StatusCode = statusCode;
+        RequestMethod = string.IsNullOrEmpty(requestMethod) ? null : requestMethod;
+        RequestPath = string.IsNullOrEmpty(requestPath) ? null : StripQuery(requestPath);
         ResponseHeaders = responseHeaders;
         ResponseBody = responseBody;
         this.errorBody = errorBody;

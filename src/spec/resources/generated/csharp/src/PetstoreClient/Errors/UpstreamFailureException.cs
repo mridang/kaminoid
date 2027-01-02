@@ -45,14 +45,29 @@ public class UpstreamFailureException : ServerException
     /// <param name="responseHeaders">The HTTP response headers, if available.</param>
     /// <param name="responseBody">The raw HTTP response body, if available.</param>
     /// <param name="errorBody">The response body decoded as <see cref="UpstreamFailure"/>, if available.</param>
+    /// <param name="innerException">The underlying cause, if any.</param>
+    /// <param name="requestMethod">The HTTP method of the request, if known.</param>
+    /// <param name="requestPath">The path of the request, without its query string, if known.</param>
     public UpstreamFailureException(
         int statusCode,
         string message,
         ResponseHeaders? responseHeaders = null,
         string? responseBody = null,
-        UpstreamFailure? errorBody = null
+        UpstreamFailure? errorBody = null,
+        Exception? innerException = null,
+        string? requestMethod = null,
+        string? requestPath = null
     )
-        : base(statusCode, message, responseHeaders, responseBody, errorBody) { }
+        : base(
+            statusCode,
+            message,
+            responseHeaders,
+            responseBody,
+            errorBody,
+            innerException,
+            requestMethod,
+            requestPath
+        ) { }
 
     /// <summary>
     /// The response body decoded as <see cref="UpstreamFailure"/>, or null when it is not available.

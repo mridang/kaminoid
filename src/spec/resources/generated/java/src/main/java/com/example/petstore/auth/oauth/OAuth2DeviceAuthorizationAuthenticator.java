@@ -223,9 +223,9 @@ public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
   public void pollForToken(
       DeviceAuthorization authorization, @Nullable CancellationToken cancellation) {
     long interval = authorization.interval();
-    long started = clock.nanoTime();
+    long started = clock.monotonic();
     while (true) {
-      long elapsed = TimeUnit.NANOSECONDS.toSeconds(clock.nanoTime() - started);
+      long elapsed = TimeUnit.NANOSECONDS.toSeconds(clock.monotonic() - started);
       if (elapsed + interval > authorization.expiresIn()) {
         throw new OAuth2TokenException("Device authorization expired before the user approved it");
       }

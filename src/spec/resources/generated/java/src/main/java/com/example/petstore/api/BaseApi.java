@@ -1218,7 +1218,7 @@ public abstract class BaseApi {
     if (observer == null) {
       return sendAndDecode(stream, request, returnType, idleTimeoutMillis, successDecoder);
     }
-    final long observedFromNanos = apiClient.clock().nanoTime();
+    final long observedFromNanos = apiClient.clock().monotonic();
     request.retryListener = retry -> retryQuietly(observer, retry);
     final ApiResult<T> result;
     try {
@@ -1228,7 +1228,7 @@ public abstract class BaseApi {
           observer,
           outcomeOf(
               failure,
-              Duration.ofNanos(apiClient.clock().nanoTime() - observedFromNanos),
+              Duration.ofNanos(apiClient.clock().monotonic() - observedFromNanos),
               request.bodySize()));
       throw failure;
     }
@@ -1238,7 +1238,7 @@ public abstract class BaseApi {
             result.statusCode(),
             result.headers(),
             null,
-            Duration.ofNanos(apiClient.clock().nanoTime() - observedFromNanos),
+            Duration.ofNanos(apiClient.clock().monotonic() - observedFromNanos),
             request.bodySize()));
     return result;
   }
@@ -1305,7 +1305,7 @@ public abstract class BaseApi {
     final Challenged answerable = Challenged.of(configuredAuth);
     final Authenticator effectiveAuth =
         answerable == null ? configuredAuth : currentCredentials(answerable.configured());
-    final long callStartNanos = apiClient.clock().nanoTime();
+    final long callStartNanos = apiClient.clock().monotonic();
     final Map<String, String> authQuery =
         effectiveAuth == null ? Map.of() : effectiveAuth.getQueryParams();
     final String url = urlWithQuery(call, urlWithoutQuery, authQuery);
@@ -1337,7 +1337,7 @@ public abstract class BaseApi {
       /* A deadline spent while the credential was being obtained is a timeout: the
        * request never reaches the transport. */
       if (timeoutMillis != null
-          && apiClient.clock().nanoTime() - callStartNanos >= timeoutMillis * 1_000_000L) {
+          && apiClient.clock().monotonic() - callStartNanos >= timeoutMillis * 1_000_000L) {
         throw new com.example.petstore.errors.NetworkTimeoutException(
             "The call timed out before it was sent",
             new java.util.concurrent.TimeoutException("deadline already passed"),
@@ -1974,7 +1974,7 @@ public abstract class BaseApi {
       this.request = request;
       this.timeoutMillis = ownTimeout == null ? apiClient.timeoutMillis() : ownTimeout;
       this.maxRetries = ownRetries == null ? apiClient.maxRetries() : ownRetries;
-      this.startNanos = apiClient.clock().nanoTime();
+      this.startNanos = apiClient.clock().monotonic();
       this.retryListener =
           request.challenged != null
                   || auth instanceof HttpAwareAuthenticator
@@ -1999,7 +1999,7 @@ public abstract class BaseApi {
       if (timeoutMillis == null) {
         return null;
       }
-      long spent = Duration.ofNanos(apiClient.clock().nanoTime() - startNanos).toMillis();
+      long spent = Duration.ofNanos(apiClient.clock().monotonic() - startNanos).toMillis();
       if (spent >= timeoutMillis) {
         String message = "Request timed out after " + timeoutMillis + " ms";
         throw new com.example.petstore.errors.NetworkTimeoutException(
@@ -2083,7 +2083,7 @@ public abstract class BaseApi {
             String.join(", ", responseHeaders.allValues("WWW-Authenticate")));
     boolean given = false;
     if (challenge != null && replayableBody(request.body)) {
-      long askedNanos = apiClient.clock().nanoTime();
+      long askedNanos = apiClient.clock().monotonic();
       given =
           challenged
               .responder()
@@ -2092,7 +2092,7 @@ public abstract class BaseApi {
                   callInfoOf(request),
                   new AuthServerClient(apiClient),
                   challenged.runs());
-      budget.leaveOut(apiClient.clock().nanoTime() - askedNanos);
+      budget.leaveOut(apiClient.clock().monotonic() - askedNanos);
     }
     if (!given) {
       if (status == 401 && challenged.given() != null) {

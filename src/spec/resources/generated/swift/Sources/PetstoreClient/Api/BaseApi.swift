@@ -875,7 +875,7 @@ public class BaseApi: @unchecked Sendable {
   /// nil for any other authenticator and before any challenge was accepted.
   private static func challengeAnswer(_ auth: Authenticator, method: String, url: String) -> String?
   {
-    guard let challenger = auth as? ChallengeAuthenticating else { return nil }
+    guard let challenger = auth as? ChallengeAuthenticator else { return nil }
     return challenger.authorization(method: method, requestTarget: requestTarget(of: url))
   }
 
@@ -885,7 +885,7 @@ public class BaseApi: @unchecked Sendable {
     _ auth: Authenticator?, _ responseHeaders: ResponseHeaders, method: String, url: String
   ) -> String? {
     /* A server may send one line per scheme, so every line is read, joined as one value. */
-    guard let challenger = auth as? ChallengeAuthenticating,
+    guard let challenger = auth as? ChallengeAuthenticator,
       challenger.acceptChallenge(
         responseHeaders.values(forName: "WWW-Authenticate").joined(separator: ", "))
     else { return nil }

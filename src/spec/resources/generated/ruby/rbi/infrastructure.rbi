@@ -3265,6 +3265,15 @@ module Petstore::Client
 
         sig { returns(String) }
         def to_s; end
+
+        sig { params(arg0: T.untyped).returns(T::Boolean) }
+        def ==(arg0); end
+
+        sig { params(arg0: T.untyped).returns(T::Boolean) }
+        def eql?(arg0); end
+
+        sig { returns(Integer) }
+        def hash; end
       end
 
       class OAuth2TokenManager

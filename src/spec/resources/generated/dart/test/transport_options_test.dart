@@ -205,8 +205,8 @@ void main() {
 
     test('the expiry clock never goes backwards between two reads', () {
       const clock = SystemClock();
-      final first = clock.elapsed();
-      final second = clock.elapsed();
+      final first = clock.monotonic();
+      final second = clock.monotonic();
       expect(
         second,
         greaterThanOrEqualTo(first),

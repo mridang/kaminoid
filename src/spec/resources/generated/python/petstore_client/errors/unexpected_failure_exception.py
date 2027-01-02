@@ -69,11 +69,11 @@ class UnexpectedFailureException(ApiException):
         its exception is the description when the server sent no words."""
 
         def build(
+            request_method: Optional[str],
+            request_path: Optional[str],
             status_code: int,
             headers: Optional[ResponseHeaders],
             body: Optional[str],
-            request_method: Optional[str],
-            request_path: Optional[str],
         ) -> ApiException:
             return UnexpectedFailureException._build(
                 status_code, headers, body, request_method, request_path, description

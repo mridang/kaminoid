@@ -17,12 +17,12 @@ from petstore_client.transport_options import _is_sensitive_header
 T = TypeVar("T")
 
 # Builds the exception for one error schema an operation declares: it takes
-# the status code, the response headers, the raw body, the request method and
-# the request path. An operation hands the factories of its own declared error
+# the request method, the request path, the status code, the response headers
+# and the raw body. An operation hands the factories of its own declared error
 # responses to ``ApiException.from_response``, which picks the one for the
 # status that arrived.
 ErrorFactory = Callable[
-    [int, Optional[ResponseHeaders], Optional[str], Optional[str], Optional[str]],
+    [Optional[str], Optional[str], int, Optional[ResponseHeaders], Optional[str]],
     "ApiException",
 ]
 
@@ -304,7 +304,7 @@ class ApiException(OpenAPIException):
             if factory is None:
                 factory = error_schemas.get("default")
             if factory is not None:
-                return factory(status_code, headers, body, request_method, request_path)
+                return factory(request_method, request_path, status_code, headers, body)
         return ApiException._status_error(
             status_code, headers, body, request_method, request_path
         )
@@ -316,11 +316,11 @@ class ApiException(OpenAPIException):
         description when the server sent no words."""
 
         def build(
+            request_method: Optional[str],
+            request_path: Optional[str],
             status_code: int,
             headers: Optional[ResponseHeaders],
             body: Optional[str],
-            request_method: Optional[str],
-            request_path: Optional[str],
         ) -> "ApiException":
             return ApiException._status_error(
                 status_code,

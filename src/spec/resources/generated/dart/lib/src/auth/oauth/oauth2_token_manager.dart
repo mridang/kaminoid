@@ -355,7 +355,7 @@ class OAuth2TokenManager {
     throwIfCancelled([cancellationToken]);
     while (true) {
       if (_accessToken.isNotEmpty &&
-          (_tokenExpiry == null || _clock.elapsed() < _tokenExpiry!)) {
+          (_tokenExpiry == null || _clock.monotonic() < _tokenExpiry!)) {
         return _accessToken;
       }
 
@@ -771,21 +771,21 @@ class OAuth2TokenManager {
      * (preferable to caching a token of unknown lifetime forever). */
     final expiresIn = lifetimeSeconds(raw);
     if (expiresIn <= 0) {
-      return _clock.elapsed();
+      return _clock.monotonic();
     }
-    return _clock.elapsed() +
+    return _clock.monotonic() +
         (Duration(seconds: expiresIn) - _marginFor(expiresIn));
   }
 
   /* The monotonic reading of a wall-clock expiry, for a token that was saved and is restored. */
   Duration? _deadlineOf(DateTime? wallExpiry) => wallExpiry == null
       ? null
-      : _clock.elapsed() + wallExpiry.difference(_clock.now());
+      : _clock.monotonic() + wallExpiry.difference(_clock.now());
 
   /* The wall-clock expiry a monotonic reading stands for, for a token that is saved or shown. */
   DateTime? _wallInstantOf(Duration? deadline) => deadline == null
       ? null
-      : _clock.now().add(deadline - _clock.elapsed()).toUtc();
+      : _clock.now().add(deadline - _clock.monotonic()).toUtc();
 
   /// Defensive parse of the `expires_in` field per RFC 6749 §5.1.
   /// Returns null when unparseable or non-finite. Accepts integers, floors floats, parses digit strings
