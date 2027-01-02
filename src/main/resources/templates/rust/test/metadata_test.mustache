@@ -279,8 +279,8 @@ fn a_free_form_additional_properties_keeps_accepting_and_returning_any_json_valu
 
     assert_eq!(freeform.additional_properties.get("a").and_then(|v| v.as_i64()), Some(1));
     assert_eq!(freeform.additional_properties.get("b").and_then(|v| v.as_str()), Some("x"));
-    assert_eq!(freeform.additional_properties.get("c"), Some(&serde_json::json!([true])));
-    assert_eq!(freeform.additional_properties.get("d"), Some(&serde_json::Value::Null));
+    assert_eq!(freeform.additional_properties.get("c"), Some(&{{packageName}}::JsonValue::from(serde_json::json!([true]))));
+    assert_eq!(freeform.additional_properties.get("d"), Some(&{{packageName}}::JsonValue::from(serde_json::Value::Null)));
 }
 
 /// Equality covers the free-form additional properties: two models that differ
