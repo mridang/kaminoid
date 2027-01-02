@@ -5,10 +5,6 @@ import io.github.mridang.codegen.spec.AbstractReservedWordsSpec;
 @SuppressWarnings("NewClassNamingConvention")
 class NodeReservedWordsSpec extends AbstractReservedWordsSpec implements NodeSpec {
 
-  @Override
-  public String getDockerImage() {
-    return "node:26-slim";
-  }
 
   @Override
   protected String getDumpScriptResource() {

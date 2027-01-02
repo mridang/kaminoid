@@ -139,7 +139,7 @@ final class SharedRuntimeContainer {
           }
 
           GenericContainer<?> container =
-              new GenericContainer<>(spec.getRuntimeImage())
+              new GenericContainer<>(SpecImages.forSpec(spec))
                   .withNetwork(sharedNetwork)
                   .withFileSystemBind(
                       outputDir.toAbsolutePath().toString(), "/app", BindMode.READ_WRITE)
@@ -233,7 +233,7 @@ final class SharedRuntimeContainer {
           container.start();
 
           logger.info("Shared container started:");
-          logger.info("  - Image: {}", spec.getRuntimeImage());
+          logger.info("  - Image: {}", SpecImages.forSpec(spec));
           logger.info("  - Container ID: {}", container.getContainerId());
 
           try {
@@ -251,6 +251,15 @@ final class SharedRuntimeContainer {
                         container.copyFileToContainer(
                             MountableFile.forClasspathResource(resource), path));
 
+            /* The mounted cache folder belongs to the runner user, and a restored cache is
+             * extracted as that user. The tools run as root, and some of them refuse what
+             * root does not own: pip turns its cache off, and git will not use a repository
+             * of another owner, so SwiftPM clones its dependencies again on every run. The
+             * workflow gives the folder back to the runner user before it saves the cache. */
+            container.execInContainer(
+                "sh", "-c", "chown -R root:root " + containerCacheRoot + " 2>/dev/null || true");
+
+            long receivedBefore = receivedBytes(container);
             List<String> setupCommands = spec.getSetupCommands();
             for (String command : setupCommands) {
               logger.info("Running setup command for {}: {}", name, command);
@@ -276,6 +285,20 @@ final class SharedRuntimeContainer {
                         + result.getStderr());
               }
             }
+            /* What the setup fetched over the network: with warm caches this is the
+             * number to bring to zero. */
+            String received =
+                "Setup network: "
+                    + name
+                    + " received "
+                    + (receivedBytes(container) - receivedBefore) / 1024
+                    + " KiB";
+            logger.info(received);
+            java.nio.file.Files.writeString(
+                Path.of("build", "setup-network.log"),
+                received + System.lineSeparator(),
+                java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.APPEND);
             container.execInContainer("sh", "-c", "cp -a /work /work-snapshot");
           } catch (RuntimeException e) {
             throw e;
@@ -285,6 +308,19 @@ final class SharedRuntimeContainer {
 
           return container;
         });
+  }
+
+  /** The bytes the container has received on its network interfaces, loopback left out. */
+  private static long receivedBytes(GenericContainer<?> container) throws Exception {
+    String output =
+        container
+            .execInContainer(
+                "sh",
+                "-c",
+                "awk 'NR>2 && $1!=\"lo:\" {s+=$2} END {print s+0}' /proc/net/dev")
+            .getStdout()
+            .trim();
+    return output.isEmpty() ? 0 : Long.parseLong(output);
   }
 
   /* Every command a spec runs in a runtime container is bounded, so a stalled tool (an elixirc

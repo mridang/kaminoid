@@ -5,7 +5,6 @@ import java.util.List;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Verifies the generated Java SDK builds ahead of time with GraalVM native-image and that the
@@ -27,8 +26,6 @@ import org.testcontainers.utility.DockerImageName;
 @ResourceLock("generated-java")
 @EnabledIfSystemProperty(named = "wasm.graal", matches = "true")
 public class JavaGraalWasmSpec extends AbstractWasmSpec implements JavaSpec {
-
-  private static final String IMAGE = "container-registry.oracle.com/graalvm/native-image:25";
 
   private static final String PROBE_SOURCE =
       String.join(
@@ -74,15 +71,7 @@ public class JavaGraalWasmSpec extends AbstractWasmSpec implements JavaSpec {
           "  }\n",
           "}\n");
 
-  @Override
-  public DockerImageName getRuntimeImage() {
-    return DockerImageName.parse(IMAGE);
-  }
 
-  @Override
-  public String getDockerImage() {
-    return IMAGE;
-  }
 
   @Override
   public String getImageVariant() {
@@ -93,15 +82,6 @@ public class JavaGraalWasmSpec extends AbstractWasmSpec implements JavaSpec {
   @Override
   public List<String> getEntrypoint() {
     return List.of("/bin/sh", "-c", "exec \"$@\"", "sh");
-  }
-
-  /* The GraalVM image is Oracle Linux with no Maven, so Maven comes from the distribution. */
-  @Override
-  public List<String> getSetupCommands() {
-    return List.of(
-        "for i in 1 2 3 4 5; do microdnf -y install maven && break;"
-            + " echo \"microdnf attempt $i failed; retrying\" >&2; sleep 3; done;"
-            + " command -v mvn > /dev/null || { echo \"mvn missing after retries\" >&2; exit 1; }");
   }
 
   @Override

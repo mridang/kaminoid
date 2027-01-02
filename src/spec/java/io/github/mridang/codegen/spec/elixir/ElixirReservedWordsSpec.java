@@ -5,10 +5,6 @@ import io.github.mridang.codegen.spec.AbstractReservedWordsSpec;
 @SuppressWarnings("NewClassNamingConvention")
 class ElixirReservedWordsSpec extends AbstractReservedWordsSpec implements ElixirSpec {
 
-    @Override
-    public String getDockerImage() {
-        return "elixir:1.19";
-    }
 
     @Override
     protected String getDumpScriptResource() {

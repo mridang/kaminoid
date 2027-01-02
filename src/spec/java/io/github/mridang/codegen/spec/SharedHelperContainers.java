@@ -46,7 +46,7 @@ final class SharedHelperContainers {
     Path spec = Path.of("src/spec/resources/specs/petstore/openapi.yaml").toAbsolutePath();
 
     GenericContainer<?> chasm =
-        new GenericContainer<>("mridang/chasm:1.3.0")
+        new GenericContainer<>(SpecImages.helper("chasm"))
             .withExposedPorts(4010, 8443)
             .withCopyFileToContainer(MountableFile.forHostPath(spec), "/tmp/openapi.yaml")
             .withCopyFileToContainer(
@@ -75,7 +75,7 @@ final class SharedHelperContainers {
     started.add(chasm);
 
     GenericContainer<?> squid =
-        new GenericContainer<>("ubuntu/squid:6.10-24.10_beta")
+        new GenericContainer<>(SpecImages.helper("squid"))
             .withExposedPorts(3128, 3129)
             .withCopyFileToContainer(
                 MountableFile.forHostPath(fixtures.resolve("proxy/squid.conf")),
@@ -96,7 +96,7 @@ final class SharedHelperContainers {
     started.add(squid);
 
     GenericContainer<?> nginx =
-        new GenericContainer<>("nginx:1.29-alpine")
+        new GenericContainer<>(SpecImages.helper("nginx"))
             .withExposedPorts(8443, 8444, 8080)
             .withCopyFileToContainer(
                 MountableFile.forHostPath(fixtures.resolve("http2/nginx.conf")),

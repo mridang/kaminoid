@@ -5,7 +5,6 @@ import java.util.List;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Verifies the generated Go SDK compiles with TinyGo for its {@code wasm} and {@code wasip1}
@@ -21,17 +20,7 @@ import org.testcontainers.utility.DockerImageName;
 @EnabledIfSystemProperty(named = "wasm.tinygo", matches = "true")
 public class GoTinyGoWasmSpec extends AbstractWasmSpec implements GoSpec {
 
-  private static final String IMAGE = "tinygo/tinygo:0.42.0";
 
-  @Override
-  public DockerImageName getRuntimeImage() {
-    return DockerImageName.parse(IMAGE);
-  }
-
-  @Override
-  public String getDockerImage() {
-    return IMAGE;
-  }
 
   @Override
   public String getImageVariant() {

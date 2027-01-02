@@ -2,19 +2,17 @@ package io.github.mridang.codegen.spec;
 
 import java.util.List;
 import java.util.Map;
-import org.testcontainers.utility.DockerImageName;
 
 public interface LanguageSpec {
 
   String getGeneratorName();
 
-  DockerImageName getRuntimeImage();
-
   /**
-   * Names a variant of the runtime image, such as {@code -min} for the oldest runtime an SDK
-   * supports. It is part of the key of the shared container and of its cache directory, so a
-   * variant never reuses the container, or the build caches, of the default image. The default
-   * image has no variant.
+   * Names a variant of the runtime image, such as {@code -wasm} for the WebAssembly checks. The
+   * image of a language is described by {@code src/spec/resources/docker/<language>/Dockerfile},
+   * and a variant by {@code docker/<language><variant>/Dockerfile}. The variant is also part of
+   * the key of the shared container and of its cache directory, so a variant never reuses the
+   * container, or the build caches, of the default image. The default image has no variant.
    */
   default String getImageVariant() {
     return "";

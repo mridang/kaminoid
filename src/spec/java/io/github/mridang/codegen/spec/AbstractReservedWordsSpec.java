@@ -18,7 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
 @Testcontainers
-public abstract class AbstractReservedWordsSpec implements DockerImageSpec {
+public abstract class AbstractReservedWordsSpec implements LanguageSpec {
 
   protected abstract String getDumpScriptResource();
 
@@ -31,7 +31,7 @@ public abstract class AbstractReservedWordsSpec implements DockerImageSpec {
   @Test
   void reservedWordsShouldContainAllRuntimeKeywords() throws Exception {
     try (GenericContainer<?> container =
-        new GenericContainer<>(getDockerImage()).withCommand("tail", "-f", "/dev/null")) {
+        new GenericContainer<>(SpecImages.forSpec(this)).withCommand("tail", "-f", "/dev/null")) {
       container.start();
       container.copyFileToContainer(
           MountableFile.forClasspathResource(getDumpScriptResource()), "/scripts/dump.sh");
