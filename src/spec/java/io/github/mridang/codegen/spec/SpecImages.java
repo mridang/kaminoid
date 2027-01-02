@@ -10,8 +10,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,7 +77,7 @@ final class SpecImages {
     logger.info("Building {} from {}", tag, resource);
     new ImageFromDockerfile(tag, false).withFileFromClasspath("Dockerfile", resource).get();
     if (KEEP_TARBALLS) {
-      save(docker, repository, hash, tarball);
+      save(repository, hash, tarball);
     }
     return tag;
   }
@@ -102,25 +105,32 @@ final class SpecImages {
     }
   }
 
+  /*
+   * The tarballs are loaded and saved with the docker command, not through docker-java: its HTTP
+   * client logs every byte of a request or response at DEBUG, and for an image of a gigabyte or
+   * two that takes hours of CPU while the specs wait behind it.
+   */
   private static boolean load(DockerClient docker, Path tarball, String tag) {
-    try (InputStream in = Files.newInputStream(tarball)) {
-      logger.info("Loading {} from {}", tag, tarball);
-      docker.loadImageCmd(in).exec();
-      boolean loaded = exists(docker, tag);
-      if (loaded) {
-        /* The image is in Docker's store now. The tarball would take the same space again
-         * for the rest of the run, and a run that restored it exactly saves nothing. */
-        Files.deleteIfExists(tarball);
-      }
-      return loaded;
-    } catch (IOException | RuntimeException e) {
-      logger.warn("Could not load {}; building it instead", tarball, e);
+    logger.info("Loading {} from {}", tag, tarball);
+    if (!docker("load", "--input", tarball.toString())) {
+      logger.warn("Could not load {}; building it instead", tarball);
       return false;
     }
+    boolean loaded = exists(docker, tag);
+    if (loaded) {
+      /* The image is in Docker's store now. The tarball would take the same space again
+       * for the rest of the run, and a run that restored it exactly saves nothing. */
+      try {
+        Files.deleteIfExists(tarball);
+      } catch (IOException e) {
+        logger.warn("Could not delete {}", tarball, e);
+      }
+    }
+    return loaded;
   }
 
   /** A failure to save is only a missed cache entry, so it never fails a test. */
-  private static void save(DockerClient docker, String repository, String hash, Path tarball) {
+  private static void save(String repository, String hash, Path tarball) {
     try {
       Files.createDirectories(tarball.getParent());
       try (Stream<Path> stale = Files.list(tarball.getParent())) {
@@ -129,12 +139,40 @@ final class SpecImages {
         }
       }
       Path partial = tarball.resolveSibling(tarball.getFileName() + ".part");
-      try (InputStream in = docker.saveImageCmd(repository).withTag(hash).exec()) {
-        Files.copy(in, partial, StandardCopyOption.REPLACE_EXISTING);
+      if (docker("save", "--output", partial.toString(), repository + ":" + hash)) {
+        Files.move(partial, tarball, StandardCopyOption.ATOMIC_MOVE);
+      } else {
+        Files.deleteIfExists(partial);
+        logger.warn("Could not save {} to {}", repository, tarball);
       }
-      Files.move(partial, tarball, StandardCopyOption.ATOMIC_MOVE);
     } catch (IOException | RuntimeException e) {
       logger.warn("Could not save {} to {}", repository, tarball, e);
+    }
+  }
+
+  /** Runs the docker command with the given arguments and says whether it succeeded. */
+  private static boolean docker(String... arguments) {
+    List<String> command = new ArrayList<>();
+    command.add("docker");
+    command.addAll(List.of(arguments));
+    try {
+      Process process =
+          new ProcessBuilder(command)
+              .redirectErrorStream(true)
+              .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+              .start();
+      if (!process.waitFor(30, TimeUnit.MINUTES)) {
+        process.destroyForcibly();
+        logger.warn("{} did not finish in 30 minutes", command);
+        return false;
+      }
+      return process.exitValue() == 0;
+    } catch (IOException e) {
+      logger.warn("Could not run {}", command, e);
+      return false;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
     }
   }
 }
