@@ -29,8 +29,9 @@ test('the rendered error text shows the request line only when the method and pa
     expect((string) $err)->not->toContain('Request:');
 
     $slow = ApiException::fromResponse(429, new ResponseHeaders(['Retry-After' => '7']), 'x', null, '/items');
-    expect($slow)->toBeInstanceOf(\PetstoreClient\Errors\TooManyRequestsException::class)
-        ->and($slow->getRetryAfter()?->s)->toBe(7)
+    expect($slow)->toBeInstanceOf(\PetstoreClient\Errors\TooManyRequestsException::class);
+    assert($slow instanceof \PetstoreClient\Errors\TooManyRequestsException);
+    expect($slow->getRetryAfter()?->s)->toBe(7)
         ->and((new \PetstoreClient\Errors\TooManyRequestsException('slow down'))->getRetryAfter())->toBeNull();
 });
 

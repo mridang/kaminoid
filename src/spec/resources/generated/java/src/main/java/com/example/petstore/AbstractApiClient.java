@@ -466,9 +466,17 @@ public abstract class AbstractApiClient implements ApiClient {
    * Extended {@code sendRequest} that lets the caller keep the transport's default headers off this
    * single request. OpenID Connect discovery goes to the identity provider, a different origin, so
    * it carries only the SDK's own headers and never the caller's default headers (which may hold
-   * the API credentials). Redirects are still followed. A request that refuses redirects ({@code
-   * noRedirect}) carries credentials in its body, as an OAuth2 token request does, and is sent once
-   * and never retried.
+   * the API credentials). Redirects are followed unless {@code noRedirect} is set. A request that
+   * refuses redirects carries credentials in its body, as an OAuth2 token request does, and is sent
+   * once and never retried.
+   *
+   * @param method the HTTP method
+   * @param url the fully qualified URL
+   * @param headers the HTTP headers
+   * @param body the request body, or {@code null}
+   * @param noRedirect when {@code true}, do not follow 3xx responses
+   * @param noDefaultHeaders when {@code true}, send only {@code headers}
+   * @return the response
    */
   @Override
   public ApiHttpResponse sendRequest(
