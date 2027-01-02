@@ -2555,6 +2555,10 @@ The logging call hook (D1123) writes `operation.tags`, the tags joined with comm
 - **Errors.** The C# status errors and network errors take the cause, the request method and the request path, as the other SDKs do. The token error of Node and Dart takes a cause. Rust `SerializationException::with_response` is public.
 - **Challenge authenticators.** C# `IChallengeAuthenticator` and Swift `ChallengeAuthenticator` are public, as the other SDKs have them.
 - **Small additions.** `PatchValue.ofNull()` in Swift, value equality of `OAuth2Token` in Ruby and Dart, and `Display` for `AuthenticationChallenge` in Rust.
+- **Transport contract.** The per-request members are `idempotencyHeaderFor`, `attemptHeaderFor` and `compressRequestsFor` in Java, C#, Rust and Swift (Rust: `idempotency_header_for` and so on). `TransportOptions` carries the clock and the HTTP client (`httpClient`, `http_client`; Node and Python renamed `fetch` and `pool_manager`).
+- **Body source.** `fromFactory` in Java and Kotlin (was `fromSupplier`), `open` in Kotlin and PHP (was `chunks`), and a private constructor in Python.
+- **Authenticators.** A capability type `AccessTokenInvalidating` for authenticators that can drop a refused token, and a public `ChallengeAuthenticator` in every language that has Digest.
+- **Errors.** `TooManyRequestsException.retryAfter` (the wait the header asks for, zero when absent or unreadable) in every SDK.
 - **No longer public.** Helper constants and methods of the default client, the streams and the authenticators in Kotlin, C#, PHP, Ruby, Swift and Elixir (`@doc false` in Elixir, `@internal` in PHP, `private_constant` in Ruby).
 
 **Not changed, on purpose.** The differences that the language forces: Java's `DelegatingApiClient` for Android, PHP's separate streaming interface and PSR-20 clock, and the builders of Java and Kotlin.
