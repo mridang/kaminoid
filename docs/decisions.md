@@ -2557,7 +2557,7 @@ The logging call hook (D1123) writes `operation.tags`, the tags joined with comm
 - **Small additions.** `PatchValue.ofNull()` in Swift, value equality of `OAuth2Token` in Ruby and Dart, and `Display` for `AuthenticationChallenge` in Rust.
 - **Transport contract.** The per-request members are `idempotencyHeaderFor`, `attemptHeaderFor` and `compressRequestsFor` in Java, C#, Rust and Swift (Rust: `idempotency_header_for` and so on). `TransportOptions` carries the clock and the HTTP client (`httpClient`, `http_client`; Node and Python renamed `fetch` and `pool_manager`).
 - **Body source.** `fromFactory` in Java and Kotlin (was `fromSupplier`), `open` in Kotlin and PHP (was `chunks`), and a private constructor in Python.
-- **Authenticators.** A capability type `AccessTokenInvalidating` for authenticators that can drop a refused token, and a public `ChallengeAuthenticator` in every language that has Digest.
+- **Authenticators.** A capability type for authenticators that can drop a refused token: `AccessTokenInvalidating` (Go: `AccessTokenInvalidator`; Rust and Elixir keep these as trait and behaviour functions). A public `ChallengeAuthenticator` type in the languages that have a separate type for it (Rust uses provided trait methods, Ruby a duck type).
 - **Errors.** `TooManyRequestsException.retryAfter` (the wait the header asks for, zero when absent or unreadable) in every SDK.
 - **No longer public.** Helper constants and methods of the default client, the streams and the authenticators in Kotlin, C#, PHP, Ruby, Swift and Elixir (`@doc false` in Elixir, `@internal` in PHP, `private_constant` in Ruby).
 
