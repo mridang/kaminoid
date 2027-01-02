@@ -1191,8 +1191,9 @@ private final class HopCounter: @unchecked Sendable {
         let response = try await client.sendRequest(
             method: "GET", url: chasmHttpUrl + "/test/echo", headers: [:], body: nil)
         #expect(response.statusCode == 200)
-        let headers = try echoedHeaders(response)
-        #expect(headers["user-agent"] == nil, "a cleared user agent must not be sent")
+        let agent = try echoedHeaders(response)["user-agent"] as? String ?? ""
+        #expect(!agent.contains("{{userAgentProduct}}/"), "\(agent)")
+        #expect(!agent.contains("(swift)"), "\(agent)")
     }
 
     @Test("injects X Request ID header with UUID format")

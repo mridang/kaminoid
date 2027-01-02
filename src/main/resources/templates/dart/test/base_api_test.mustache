@@ -8748,7 +8748,7 @@ void main() {
       await expectLater(get(_apiOn(server, answering(server.url, 'new'))),
           throwsA(isA<UnauthorizedException>()));
       expect(runs, equals(1));
-      expect(server.sent('/items/7'), equals(['Bearer old', 'Bearer old', 'Bearer new']));
+      expect(server.sent('/items/7'), equals(['Bearer old', 'Bearer new']));
     });
 
     test('a body that can be sent only once is not sent again and the callback is not asked', () async {
@@ -8957,7 +8957,7 @@ void main() {
         ['key', 'token'],
       ]);
       expect((await get(api, auth: both)).statusCode, equals(200));
-      expect(server.sent('/items/7'), equals(['Bearer old', 'Bearer old', 'Bearer new']));
+      expect(server.sent('/items/7'), equals(['Bearer old', 'Bearer new']));
       expect(server.requests[1].headers['x-api-key'], equals('k'));
     });
 

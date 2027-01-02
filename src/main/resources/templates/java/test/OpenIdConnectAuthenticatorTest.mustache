@@ -248,7 +248,7 @@ class OpenIdConnectAuthenticatorTest {
 
             assertTrue(auth.buildAuthorizationUrl(null).startsWith(base + "/authorize?"));
             assertEquals(2, sent.get());
-            assertThrows(ApiException.class, () -> auth.exchangeCode("code"));
+            assertThrows({{invokerPackage}}.errors.OAuth2ServerException.class, () -> auth.exchangeCode("code"));
             assertEquals(1, tokenPosts.get(), "the token request is sent once and never retried");
         } finally {
             server.stop(0);

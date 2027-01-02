@@ -4539,13 +4539,18 @@ public class BaseApiTest {
         assertSame(first, new TestableApi(new CapturingApiClient(), config,
                 Map.of("first", first, "second", second)).firstHeld("first", "second"));
 
-        CapturingApiClient capturing = new CapturingApiClient();
+        Map<String, String> sentHeaders = new java.util.HashMap<>();
+        ApiClient capturing = (method, url, headers, body) -> {
+            sentHeaders.putAll(headers);
+            return new ApiHttpResponse(200, "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}",
+                    ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", List.of("application/json"))));
+        };
         PetApi api = new PetApi(capturing, config, null,
                 Map.of("apiKeyHeader", new {{invokerPackage}}.auth.ApiKeyHeaderAuthenticator("http://localhost", "key-token"),
                         "petStoreBearer", new BearerAuthenticator("http://localhost", "bearer-token")));
         api.addPet({{modelPackage}}.Pet.builder().name("x").photoUrls(java.util.Set.of()).build());
-        assertEquals("key-token", capturing.capturedHeaders.get("X-API-Key"));
-        assertFalse(capturing.capturedHeaders.containsKey("Authorization"));
+        assertEquals("key-token", sentHeaders.get("X-API-Key"));
+        assertFalse(sentHeaders.containsKey("Authorization"));
     }
 
     // ── Null body Content-Type tests (Gap 11) ──

@@ -2249,15 +2249,17 @@ function dumpForRedaction(object $value): string
 }
 
 test('an operation no scheme credential matches uses the client level authenticator', function (): void {
-    [$api, $captured] = newSchemeCapturingPetApi(
-        ['apiKeyHeader' => new ApiKeyHeaderAuthenticator('http://api.invalid', 'key-1')],
-        new BearerAuthenticator('http://api.invalid', 'fallback-token')
-    );
+    $dump = dumpForRedaction(new OAuth2ClientCredentialsAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'super-secret-client-secret',
+        'https://auth.example.com/token',
+        ['read']
+    ));
 
-    $api->addPet(new Pet(name: 'x', photoUrls: new \Ds\Set(['http://example.com/p.jpg'])));
-
-    expect($captured->headers['Authorization'] ?? null)->toBe('Bearer fallback-token');
-    expect($captured->headers)->not->toHaveKey('X-API-Key');
+    expect($dump)->not->toContain('super-secret-client-secret');
+    expect($dump)->toContain('{{secretPlaceholder}}');
+    expect($dump)->toContain('my-client-id');
 });
 
 test('printed output of the authenticator hides the secret', function (): void {

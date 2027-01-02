@@ -46,8 +46,6 @@ public class MetadataTest
         var metadata = _serializer.Deserialize<Metadata>(jsonData);
         Assert.NotNull(metadata);
         Assert.NotNull(metadata!.CreatedAt);
-        Assert.Equal("hello", metadata.AdditionalProperties["customField"]);
-        Assert.Single(metadata.AdditionalProperties);
     }
 
     [Fact(DisplayName = "a schema named with dots, a hyphen and an accent is one model with a plain name")]

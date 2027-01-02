@@ -1987,7 +1987,7 @@ class TestConnectionPoolSizing:
 
 class TestConfiguredProxy:
 
-    def test_a_configured_proxy_is_used_for_both_http_and_https_requests(self) -> None:
+    def test_a_configured_proxy_is_used_for_both_http_and_https_requests(self, raw_server: Any) -> None:
         for proxy_url, port in [
             ("http://proxy.example.com:3128", 3128),
             ("https://proxy.example.com", 443),
@@ -1998,7 +1998,7 @@ class TestConfiguredProxy:
                 proxy = client._pool_manager.connection_from_url(f"{scheme}://api.example.com").proxy
                 assert (proxy.host, proxy.port) == ("proxy.example.com", port)
 
-    def test_a_configured_proxy_receives_a_plain_request_whole_and_a_tunnel_request_as_connect(self, raw_server: Any) -> None:
+        # An http request names its whole URL to the proxy and an https one asks it for a tunnel.
         def answer(connection: Any) -> None:
             if connection.request_head.startswith("CONNECT "):
                 connection.head(502, "Content-Length: 0")

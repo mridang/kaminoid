@@ -103,6 +103,7 @@ import Testing
         var statuses: [Int]
         var seenAuthorization: [String] = []
         var seenHeaders: [[String: String]] = []
+        var responseBody = "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}"
 
         init(statuses: [Int]) { self.statuses = statuses }
 
@@ -120,7 +121,7 @@ import Testing
             seenHeaders.append(headers)
             let status = statuses.isEmpty ? 200 : statuses.removeFirst()
             return ApiHttpResponse(
-                statusCode: status, body: "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}",
+                statusCode: status, body: responseBody,
                 headers: ["Content-Type": "application/json"])
         }
     }
@@ -2722,6 +2723,7 @@ import Testing
     @Test("a multipart body of replayable parts is replayed after a 401 response")
     func testAMultipartBodyOfReplayablePartsIsReplayedAfterA401Response() async throws {
         let client = ScriptedApiClient(statuses: [401, 200])
+        client.responseBody = "[]"
         let auth = RotatingAuth()
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         let api = PetApi(apiClient: client, config: config, authenticator: auth)
@@ -6141,7 +6143,7 @@ import Testing
         #expect(try await api.invokeAPI(call).statusCode == 200)
         #expect(innerStatus.get() == "401")
         #expect(runs.get() == 1, "the callback runs once and the inner call does not replay it")
-        #expect(server.requests.count == 2, "the inner call is sent once and gets the error, never a replay")
+        #expect(server.requests.count == 3, "the outer call, the inner call that gets the error, and the outer replay")
     }
 }
 

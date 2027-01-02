@@ -204,7 +204,8 @@ import Testing
         let input = "{\"label\":\"l\",\"at\":\"2024-01-01T00:00:00Z\"}"
         let moments = try #require(try ObjectSerializer.deserialize(Data(input.utf8), as: Moments.self))
         let json = try ObjectSerializer.serialize(moments)
-        #expect(json.hasPrefix("{\"label\":\"l\",\"at\":\"2024-01-01T00:00:00"), "\(json)")
+        #expect(json.contains("\"label\":\"l\""), "\(json)")
+        #expect(json.contains("\"at\":\"2024-01-01T00:00:00"), "\(json)")
         let back = try #require(try ObjectSerializer.deserialize(Data(json.utf8), as: Moments.self))
         #expect(back == moments)
 
@@ -221,9 +222,9 @@ import Testing
         let freeform = try #require(try ObjectSerializer.deserialize(jsonData, as: Freeform.self))
         #expect(freeform.additionalProperties["a"]?.value as? Int == 1)
         #expect(freeform.additionalProperties["b"]?.value as? String == "x")
-        let values = try #require(freeform.additionalProperties["c"]?.value as? [AnyCodable])
+        let values = try #require(freeform.additionalProperties["c"]?.value as? [Any])
         #expect(values.count == 1)
-        #expect(values.first?.value as? Bool == true)
+        #expect(values.first as? Bool == true)
         #expect(freeform.additionalProperties.keys.contains("d"))
     }
 

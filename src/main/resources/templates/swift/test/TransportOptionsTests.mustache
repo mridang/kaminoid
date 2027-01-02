@@ -542,7 +542,7 @@ import FoundationNetworking
         #expect(!shown.contains(token))
         #expect(shown.contains("user:***@proxy.example.com:8080"))
         #expect(shown.contains("***"))
-        #expect(shown.contains("X-Trace"))
+        #expect(shown.lowercased().contains("x-trace"))
         #expect(shown.contains("visible"))
     }
 

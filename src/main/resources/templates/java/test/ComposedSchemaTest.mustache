@@ -1055,10 +1055,9 @@ class ComposedSchemaTest {
         @Test
         @DisplayName("the accessor of a value type variant not held is empty rather than zero")
         void theAccessorOfAValueTypeVariantNotHeldIsEmptyRatherThanZero() {
-            java.math.BigDecimal seconds = new java.math.BigDecimal("45");
-            {{modelPackage}}.DossierSeconds held = {{modelPackage}}.DossierSeconds.ofBigDecimal(seconds);
-            assertThat(held.asBigDecimal()).contains(seconds);
-            assertThat(held.asBigDecimal2()).isEmpty();
+            {{modelPackage}}.ReadingLevel held = {{modelPackage}}.ReadingLevel.ofLong(45L);
+            assertThat(held.asLong()).contains(45L);
+            assertThat(held.asString()).isEmpty();
         }
 
         @Test

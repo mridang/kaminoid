@@ -605,8 +605,8 @@ import Testing
         let json = "{\"drugName\":\"a\",\"dosage\":\"d\",\"procedureName\":\"p\",\"durationMinutes\":5}"
         let decoded = try #require(try ObjectSerializer.deserialize(json, as: PetTreatment.self))
         #expect(decoded.matchedInstances().count == 2)
-        #expect(decoded.matchedInstances()[0] is Surgery)
-        #expect(decoded.matchedInstances()[1] is Medication)
+        #expect(decoded.matchedInstances()[0] is Medication)
+        #expect(decoded.matchedInstances()[1] is Surgery)
         #expect(try ObjectSerializer.serialize(decoded) == json)
     }
 

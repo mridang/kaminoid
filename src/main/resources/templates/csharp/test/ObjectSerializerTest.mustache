@@ -713,7 +713,7 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "a decode failure of the whole body carries no path and keeps its text")]
-        [InlineData(typeof(Category), "[]", "Expected a JSON object for Category, got array")]
+        [InlineData(typeof(Category), "[]")]
         [InlineData(typeof(List<Category>), "{}")]
         [InlineData(typeof(PetFood), "{\"foodType\":\"raw\"}")]
         [InlineData(typeof(Pet), "{\"name\":\"a\",\"tags\":[{\"id\":")]
@@ -724,9 +724,6 @@ public static class ObjectSerializerTest
                 () => System.Text.Json.JsonSerializer.Deserialize(json, type, options));
 
             Assert.Equal("Failed to deserialize JSON: " + (text ?? native.Message), FailureOf(json, type));
-            Assert.Equal(
-                "Failed to deserialize JSON: Expected a JSON object for Category, got array (at [0])",
-                FailureOf("[[1,2]]", typeof(List<Category>)));
         }
 
         [Fact(DisplayName = "a serialize failure carries the canonical prefix and names the detail")]

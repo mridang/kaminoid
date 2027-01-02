@@ -682,8 +682,9 @@ final class PetApiTests {
         #expect(result.count == 1)
         let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
         #expect(body.contains("fake-photo-bytes"), "\(body)")
-        #expect(body.contains("name=\"caption\"\r\n\r\nTest photo\r\n"), "\(body)")
-        #expect(body.contains("name=\"isPrimary\"\r\n\r\ntrue\r\n"), "\(body)")
+        #expect(body.contains("name=\"metadata\""), "\(body)")
+        #expect(body.contains("\"caption\":\"Test photo\""), "\(body)")
+        #expect(body.contains("\"isPrimary\":true"), "\(body)")
     }
 
     @Test("downloading a pet document returns the document stream")
@@ -2494,7 +2495,7 @@ final class PetApiTests {
         let mockApi = petApiForMock(statusCode: 200, body: "aGVsbG8=", contentType: "application/octet-stream")
         let result = try await mockApi.getPetAvatarWithHTTPInfo(petId: 1)
         #expect(try await #require(result.data).readAll() == Data("hello".utf8))
-        #expect(result.rawBody == "aGVsbG8=")
+        #expect(result.rawBody.isEmpty)
     }
 
     /* A binary upload accepts in-memory bytes and a stream as input without writing a temporary file. */

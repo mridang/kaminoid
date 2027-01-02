@@ -1224,6 +1224,8 @@ defmodule {{moduleName}}.DefaultApiClientTest do
         assert response.status_code == 200
         {protocol, echo} = response.body |> Jason.decode!() |> pop_in(["headers", "x-protocol"])
         assert echo["headers"]["x-team"] == "core"
+        # A streamed body is framed by the protocol (chunked or a length), so the framing headers are not compared.
+        echo = update_in(echo, ["headers"], &Map.drop(&1, ["transfer-encoding", "content-length"]))
         {echo, protocol}
       end
     end

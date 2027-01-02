@@ -113,7 +113,7 @@ internal static class ValueSerializer
     /// <summary>
     /// Percent-encodes a value for use as a URL path segment, preserving
     /// the OAS 3.0 sub-delimiters used by matrix/label/simple styles
-    /// (<c>; = , : @ ! $ &#38; ' ( ) * +</c>) and the unreserved characters.
+    /// (<c>; = , : @ ! $ ' ( ) * +</c> and the ampersand) and the unreserved characters.
     /// </summary>
     public static string EncodePathSegment(string value)
     {
