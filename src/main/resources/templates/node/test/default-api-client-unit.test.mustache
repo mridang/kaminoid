@@ -1040,8 +1040,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
               : new Response('hello', { status: 200 });
           }) as unknown as typeof fetch)
           .maxRetries(3)
-          .build(),
-        successClock
+          .clock(successClock)
+          .build()
       );
       try {
         const response = await successClient.sendStreaming('GET', 'http://example.test/events', {}, null, { timeout: 1500 });
