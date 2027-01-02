@@ -55,163 +55,163 @@ jobs:
           docker-cache: 'false'
           caches: |
             - name: csharp
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/csharp*
               key-files:
                 - src/main/resources/templates/csharp/**
                 - src/spec/java/**/spec/csharp/*Spec.java
             - name: csharp-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/csharp*
               key-files:
                 - src/spec/resources/docker/csharp*/Dockerfile
             - name: dart
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/dart*
               key-files:
                 - src/main/resources/templates/dart/**
                 - src/spec/java/**/spec/dart/*Spec.java
             - name: dart-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/dart*
               key-files:
                 - src/spec/resources/docker/dart*/Dockerfile
             - name: elixir
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/elixir*
               key-files:
                 - src/main/resources/templates/elixir/**
                 - src/spec/java/**/spec/elixir/*Spec.java
             - name: elixir-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/elixir*
               key-files:
                 - src/spec/resources/docker/elixir*/Dockerfile
             - name: go
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/go*
               key-files:
                 - src/main/resources/templates/go/**
                 - src/spec/java/**/spec/go/*Spec.java
             - name: go-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/go*
               key-files:
                 - src/spec/resources/docker/go*/Dockerfile
             - name: java
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/java*
               key-files:
                 - src/main/resources/templates/java/**
                 - src/spec/java/**/spec/java/*Spec.java
             - name: java-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/java*
               key-files:
                 - src/spec/resources/docker/java*/Dockerfile
             - name: kotlin
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/kotlin*
               key-files:
                 - src/main/resources/templates/kotlin/**
                 - src/spec/java/**/spec/kotlin/*Spec.java
             - name: kotlin-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/kotlin*
               key-files:
                 - src/spec/resources/docker/kotlin*/Dockerfile
             - name: node
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/node*
               key-files:
                 - src/main/resources/templates/node/**
                 - src/spec/java/**/spec/node/*Spec.java
             - name: node-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/node*
               key-files:
                 - src/spec/resources/docker/node*/Dockerfile
             - name: php
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/php*
               key-files:
                 - src/main/resources/templates/php/**
                 - src/spec/java/**/spec/php/*Spec.java
             - name: php-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/php*
               key-files:
                 - src/spec/resources/docker/php*/Dockerfile
             - name: python
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/python*
               key-files:
                 - src/main/resources/templates/python/**
                 - src/spec/java/**/spec/python/*Spec.java
             - name: python-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/python*
               key-files:
                 - src/spec/resources/docker/python*/Dockerfile
             - name: ruby
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/ruby*
               key-files:
                 - src/main/resources/templates/ruby/**
                 - src/spec/java/**/spec/ruby/*Spec.java
             - name: ruby-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/ruby*
               key-files:
                 - src/spec/resources/docker/ruby*/Dockerfile
             - name: rust
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/rust*
               key-files:
                 - src/main/resources/templates/rust/**
                 - src/spec/java/**/spec/rust/*Spec.java
             - name: rust-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/rust*
               key-files:
                 - src/spec/resources/docker/rust*/Dockerfile
             - name: swift
-              version: 99
+              version: 101
               paths:
                 - ~/.cache/openapi-gen/swift*
               key-files:
                 - src/main/resources/templates/swift/**
                 - src/spec/java/**/spec/swift/*Spec.java
             - name: swift-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/swift*
               key-files:
                 - src/spec/resources/docker/swift*/Dockerfile
             - name: helpers-image
-              version: 100
+              version: 99
               paths:
                 - ~/.cache/openapi-gen-images/helpers
               key-files:
@@ -267,20 +267,19 @@ jobs:
         # A failing spec must not stop the caches from being saved: the path and Docker
         # caches save only when the job succeeds.
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 32
         run: |
           # A watchdog prints what the run is doing every ten minutes after the first 25: the
           # threads of the test JVM, the containers and the disk, and the last commands that
           # were started. A hang then shows where it is stuck.
           (
-            sleep 1200
-            while true; do
-              echo "=== WATCHDOG $(date -u +%H:%M)"
-              df -h / | tail -1
+            sleep 720
+            for n in 1 2 3 4; do
+              echo "=== WATCHDOG $n $(date -u +%H:%M)"
               docker ps -a --format '{{.Image}} {{.Status}}' | head -20
               for p in $(jps -q); do
-                echo "--- JVM $p $(jps -l | grep "^$p " | cut -c1-80)"
-                jcmd "$p" Thread.print 2>&1 | grep -B1 -A22 -E 'io\.github\.mridang|SpecImages|SharedRuntime|SharedHelper|dockerjava|testcontainers|TIMED_WAITING|BLOCKED' | head -260
+                echo "--- JVM $p $(jps -l | grep "^$p " | cut -c1-60)"
+                jcmd "$p" Thread.print 2>&1 | head -700
               done
               sleep 300
             done
