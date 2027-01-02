@@ -1,5 +1,18 @@
 {{>api_info}}
 
+defmodule {{moduleName}}.Auth.ChallengeAuthenticator do
+  @moduledoc """
+  The capability of an authenticator that answers a `WWW-Authenticate` challenge, such as HTTP Digest:
+  the SDK hands it the challenge of a 401 and replays the request with the answer.
+  """
+
+  @doc "Reads the `WWW-Authenticate` values and remembers a challenge it can answer. Returns whether one was accepted."
+  @callback accept_challenge(term(), String.t() | [String.t()]) :: boolean()
+
+  @doc "The `Authorization` value answering the remembered challenge for one request, or `nil` before any was accepted."
+  @callback authorization(term(), String.t(), String.t()) :: String.t() | nil
+end
+
 defmodule {{moduleName}}.Auth.DigestAuthenticator do
   @moduledoc """
   Authenticator for HTTP Digest authentication (RFC 7616).
@@ -13,6 +26,8 @@ defmodule {{moduleName}}.Auth.DigestAuthenticator do
   """
 
   use {{moduleName}}.Auth.BaseAuthenticator
+
+  @behaviour {{moduleName}}.Auth.ChallengeAuthenticator
 
   @type t :: %__MODULE__{
           host: String.t(),
@@ -92,6 +107,7 @@ defmodule {{moduleName}}.Auth.DigestAuthenticator do
   or `nil` before any challenge was accepted. Each answer counts the nonce up by
   one and draws a fresh client nonce.
   """
+  @impl {{moduleName}}.Auth.ChallengeAuthenticator
   @spec authorization(t(), String.t(), String.t()) :: String.t() | nil
   def authorization(%__MODULE__{} = self, method, request_target) do
     taken =
@@ -113,6 +129,7 @@ defmodule {{moduleName}}.Auth.DigestAuthenticator do
   line) and remembers the first one this authenticator can answer, resetting the
   nonce count. Returns whether a challenge was accepted.
   """
+  @impl {{moduleName}}.Auth.ChallengeAuthenticator
   @spec accept_challenge(t(), String.t() | [String.t()]) :: boolean()
   def accept_challenge(%__MODULE__{} = self, www_authenticate) do
     chosen =

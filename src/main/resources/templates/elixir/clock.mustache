@@ -15,7 +15,7 @@ defmodule {{moduleName}}.Clock do
   @callback now() :: DateTime.t()
 
   @doc "A monotonic time in milliseconds: only differences between two readings mean anything."
-  @callback monotonic_ms() :: integer()
+  @callback monotonic() :: integer()
 
   @doc "Blocks the caller for `milliseconds` on this clock."
   @callback sleep(milliseconds :: non_neg_integer()) :: :ok
@@ -40,7 +40,7 @@ defmodule {{moduleName}}.Clock do
     def now, do: DateTime.utc_now()
 
     @impl true
-    def monotonic_ms, do: :erlang.monotonic_time(:millisecond)
+    def monotonic, do: :erlang.monotonic_time(:millisecond)
 
     @impl true
     def sleep(milliseconds) do

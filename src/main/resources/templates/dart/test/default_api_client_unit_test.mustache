@@ -5901,8 +5901,8 @@ Future<void> main(List<String> args) async {
                 http.StreamedResponse(body.stream, 200)))
             .maxRetries(0)
             .idleTimeout(300)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
       final response = await client.sendStreaming(
           'GET', 'https://api.example.com/feed', {}, null);
@@ -5929,8 +5929,8 @@ Future<void> main(List<String> args) async {
             }))
             .maxRetries(0)
             .idleTimeout(300)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
       final response = await client.sendStreaming(
           'GET', 'https://api.example.com/feed', {}, null);
@@ -5968,8 +5968,8 @@ Future<void> main(List<String> args) async {
               return Completer<http.Response>().future;
             }))
             .maxRetries(0)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
       final pending = client
           .sendRequest('GET', 'http://example.test/slow', {}, null, timeout: 1000)
@@ -5989,8 +5989,8 @@ Future<void> main(List<String> args) async {
       final server = await _silentServer();
       addTearDown(server.close);
       final client = DefaultApiClient(
-        transportOptions: TransportOptionsBuilder().maxRetries(0).timeout(60000).build(),
-        clock: clock,
+        transportOptions: TransportOptionsBuilder().maxRetries(0).timeout(60000).clock(clock)
+            .build(),
       );
       addTearDown(client.close);
 
@@ -6057,8 +6057,8 @@ Future<void> main(List<String> args) async {
             .httpClient(MockClient((request) => release.future))
             .maxRetries(0)
             .timeout(60000)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
 
       final call = client.sendRequest('GET', 'https://api.example.com/items/1', {}, null);
@@ -6094,8 +6094,8 @@ Future<void> main(List<String> args) async {
             .httpClient(MockClient.streaming((request, _) =>
                 Completer<http.StreamedResponse>().future))
             .maxRetries(0)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
 
       final failure = expectLater(
@@ -6127,8 +6127,8 @@ Future<void> main(List<String> args) async {
               return Completer<http.StreamedResponse>().future;
             }))
             .maxRetries(1)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
       Object? failure;
       final call = _StreamingApi(client)
@@ -6165,8 +6165,8 @@ Future<void> main(List<String> args) async {
                   headers: {'retry-after': '1'}));
             }))
             .maxRetries(3)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
 
       await expectLater(
@@ -6188,8 +6188,8 @@ Future<void> main(List<String> args) async {
             .httpClient(MockClient.streaming((request, _) async =>
                 http.StreamedResponse(body.stream, 200)))
             .maxRetries(0)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
 
       final failure = expectLater(
@@ -6216,8 +6216,8 @@ Future<void> main(List<String> args) async {
             }))
             .maxRetries(0)
             .timeout(1000)
+            .clock(clock)
             .build(),
-        clock: clock,
       );
       addTearDown(client.close);
 

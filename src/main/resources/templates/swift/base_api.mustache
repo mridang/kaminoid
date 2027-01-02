@@ -233,7 +233,7 @@ public class BaseApi: @unchecked Sendable {
         func begin(info: @autoclosure () -> CallInfo, headers: inout [String: String]) throws {
             guard let hook = hook else { return }
             observer = try hook.start(info: info(), headers: &headers)
-            started = clock.uptime()
+            started = clock.monotonic()
         }
 
         /// What the transport calls before the wait of each retry, or nil when
@@ -270,7 +270,7 @@ public class BaseApi: @unchecked Sendable {
         /// The time since the clock was read just after the hook's start returned, on
         /// the client's clock. The time the hook itself takes is not counted.
         private func elapsed() -> Duration {
-            return clock.uptime() - started
+            return clock.monotonic() - started
         }
 
         /// Tells the observer, if there is one, that the call has ended. An
@@ -638,7 +638,7 @@ public class BaseApi: @unchecked Sendable {
     ) {
         try Self.validatePerCall(timeout: params.timeout, maxRetries: params.maxRetries, rawQuery: params.rawQuery)
         let clock = apiClient.clock
-        let callStart = clock.uptime()
+        let callStart = clock.monotonic()
         let budget = CallBudget(params, apiClient: apiClient)
         let call = try await prepareCall(params, run: run)
         var headers = call.headers
@@ -646,7 +646,7 @@ public class BaseApi: @unchecked Sendable {
         /* A deadline spent while the credential was being obtained is a timeout: the
          * request never reaches the transport. */
         if let timeout = params.timeout,
-            clock.uptime() - callStart >= .milliseconds(timeout)
+            clock.monotonic() - callStart >= .milliseconds(timeout)
         {
             throw NetworkTimeoutException(
                 message: "The call timed out before it was sent",
@@ -771,11 +771,11 @@ public class BaseApi: @unchecked Sendable {
         let header = responseHeaders.values(forName: "WWW-Authenticate").joined(separator: ", ")
         var isGiven = false
         if call.isReplayable, let challenge = ChallengeResponder.toAnswer(header) {
-            let asked = apiClient.clock.uptime()
+            let asked = apiClient.clock.monotonic()
             isGiven = try await challenged.responder.answer(
                 challenge, call: callInfo(params, url: call.url), authServer: AuthServerClient(apiClient: apiClient),
                 runsWhenSent: challenged.sent.runs)
-            budget.leaveOut(apiClient.clock.uptime() - asked)
+            budget.leaveOut(apiClient.clock.monotonic() - asked)
         }
         guard isGiven else {
             if status == {{{challenges.unauthorizedStatus}}}, let refused = challenged.sent.given {
@@ -918,7 +918,7 @@ public class BaseApi: @unchecked Sendable {
             let limits = (apiClient as? DefaultApiClient)?.callLimits
             let callClock = apiClient.clock
             clock = callClock
-            started = callClock.uptime()
+            started = callClock.monotonic()
             timeout = params.timeout ?? limits?.timeout
             maxRetries = params.maxRetries ?? limits?.maxRetries
         }
@@ -941,7 +941,7 @@ public class BaseApi: @unchecked Sendable {
             var left = params
             left.maxRetries = maxRetries.map { max($0 - lock.withLock { retriesUsed }, 0) }
             if let timeout = timeout {
-                let spent = (clock.uptime() - lock.withLock { started }).components
+                let spent = (clock.monotonic() - lock.withLock { started }).components
                 let remaining =
                     timeout - Int(spent.seconds) * 1000 - Int(spent.attoseconds / 1_000_000_000_000_000)
                 left.timeout = remaining
@@ -1212,7 +1212,7 @@ public class BaseApi: @unchecked Sendable {
         /* A serialised body is compressed once, so every attempt sends the same
          * bytes. The header goes on with the bytes, in the send loop. */
         if let plain = serializedBody as? Data, !plain.isEmpty, !Self.hasHeader("Content-Encoding", in: headers),
-            (apiClient as? DefaultApiClient)?.compressesRequests(omitting: omitted) == true
+            apiClient.compressRequestsFor(omitDefaultHeaders: omitted)
         {
             controls.compressed = CompressedBody(GzipEncoder.compress(plain))
         }
@@ -1267,13 +1267,7 @@ public class BaseApi: @unchecked Sendable {
     private func addIdempotencyKey(
         method: String, to headers: inout [String: String], omitting omitted: [String]
     ) {
-        let named: String?
-        if let client = apiClient as? DefaultApiClient {
-            named = client.idempotencyHeader(omitting: omitted)
-        } else {
-            named = apiClient.idempotencyHeader
-        }
-        guard let name = named, !safeMethods.contains(method.uppercased()), !Self.hasHeader(name, in: headers)
+        guard let name = apiClient.idempotencyHeaderFor(omitDefaultHeaders: omitted), !safeMethods.contains(method.uppercased()), !Self.hasHeader(name, in: headers)
         else { return }
         headers[name] = UUID().uuidString.lowercased()
     }
@@ -1282,7 +1276,7 @@ public class BaseApi: @unchecked Sendable {
     /// options name for it (D962), unless a header of that name is there, and
     /// returns the name when it did; the send loop counts on from there.
     private func addAttemptNumber(to headers: inout [String: String], omitting omitted: [String]) -> String? {
-        guard let name = (apiClient as? DefaultApiClient)?.attemptHeader(omitting: omitted),
+        guard let name = apiClient.attemptHeaderFor(omitDefaultHeaders: omitted),
             !Self.hasHeader(name, in: headers)
         else { return nil }
         headers[name] = "1"

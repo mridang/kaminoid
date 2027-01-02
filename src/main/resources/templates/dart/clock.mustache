@@ -7,8 +7,8 @@ import 'dart:async';
 /// deadlines and the transport budget) and waits (retry backoff, event stream
 /// reconnects and device-flow polling).
 ///
-/// Pass a different clock to [DefaultApiClient] or the client's `clock`
-/// parameter to make time deterministic in tests. The default is [SystemClock].
+/// Pass a different clock to [TransportOptionsBuilder.clock] to make time
+/// deterministic in tests. The default is [SystemClock].
 abstract class Clock {
   const Clock();
 
@@ -21,30 +21,40 @@ abstract class Clock {
 
   /// Completes after [duration] has passed on this clock.
   Future<void> sleep(Duration duration);
+}
 
+/// Internal: a clock that can run an action after a delay and cancel it. Not
+/// exported from the package barrel; the SDK reaches it through [scheduleOn].
+abstract interface class SchedulingClock {
   /// Runs [action] once [duration] has passed on this clock, and returns the
   /// function that cancels it before then. Cancelling after [action] ran does
-  /// nothing. The SDK uses it for the end-to-end deadline and the idle timeout,
-  /// so a test that moves the clock fires them without waiting.
-  ///
-  /// The default waits with [sleep], so it cannot release the wait early; the
-  /// clocks the SDK ships override it.
-  void Function() schedule(Duration duration, void Function() action) {
-    var cancelled = false;
-    unawaited(sleep(duration).then((_) {
-      if (!cancelled) {
-        action();
-      }
-    }));
-    return () {
-      cancelled = true;
-    };
+  /// nothing.
+  void Function() schedule(Duration duration, void Function() action);
+}
+
+/// Runs [action] once [duration] has passed on [clock], and returns the
+/// function that cancels it before then. The SDK uses it for the end-to-end
+/// deadline and the idle timeout, so a test that moves a scheduling clock fires
+/// them without waiting. A clock that does not schedule is waited on with
+/// [Clock.sleep], which cannot release the wait early. Internal.
+void Function() scheduleOn(Clock clock, Duration duration, void Function() action) {
+  if (clock is SchedulingClock) {
+    return (clock as SchedulingClock).schedule(duration, action);
   }
+  var cancelled = false;
+  unawaited(clock.sleep(duration).then((_) {
+    if (!cancelled) {
+      action();
+    }
+  }));
+  return () {
+    cancelled = true;
+  };
 }
 
 /// The system clock: [DateTime.now], a monotonic [Stopwatch], [Future.delayed]
 /// and [Timer].
-class SystemClock extends Clock {
+class SystemClock extends Clock implements SchedulingClock {
   const SystemClock();
 
   static final Stopwatch _monotonic = Stopwatch()..start();

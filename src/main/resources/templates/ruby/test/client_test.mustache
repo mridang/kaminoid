@@ -169,7 +169,7 @@ describe 'Client' do
     keywords = {{moduleName}}::{{clientClassName}}.instance_method(:initialize).parameters
                                                   .filter_map { |kind, name| name if kind == :key }
 
-    _(keywords).must_equal %i[{{#rubyClientSchemes}}{{argName}} {{/rubyClientSchemes}}call_hook default_query_params clock]
+    _(keywords).must_equal %i[{{#rubyClientSchemes}}{{argName}} {{/rubyClientSchemes}}call_hook default_query_params]
 
     parameters = {{moduleName}}::{{clientClassName}}.instance_method(:initialize).parameters
 
@@ -181,7 +181,7 @@ describe 'Client' do
   it 'a client constructor takes the credential of each scheme' do
     server, seen = request_server(json_reply(200, '{}'))
     keywords = {{moduleName}}::{{clientClassName}}.instance_method(:initialize).parameters.filter_map { |kind, name| name if kind == :key }
-    credentials = (keywords - %i[call_hook default_query_params clock]).to_h do |name|
+    credentials = (keywords - %i[call_hook default_query_params]).to_h do |name|
       [name, {{moduleName}}::Auth::BearerAuthenticator.new(server.url(''), "token-#{name}")]
     end
     client = {{moduleName}}::{{clientClassName}}.new(nil, nil, **credentials)
@@ -364,7 +364,7 @@ describe 'Client' do
       end
     end
     conn = Faraday.new { |f| f.adapter :test, stubs }
-    transport = {{moduleName}}::TransportOptions.builder.connection(conn).build
+    transport = {{moduleName}}::TransportOptions.builder.http_client(conn).build
     authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
     client = {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
     api_client = client.instance_variable_get(:@api_client)
@@ -378,7 +378,7 @@ describe 'Client' do
 
   it 'close on a client with a supplied transport leaves that transport usable' do
     conn = RecordingCloseConnection.new
-    transport = {{moduleName}}::TransportOptions.builder.connection(conn).build
+    transport = {{moduleName}}::TransportOptions.builder.http_client(conn).build
     authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
 
     {{moduleName}}::{{clientClassName}}.new(authenticator, transport).close
@@ -441,7 +441,7 @@ describe 'Client' do
   end
 
   it 'an injected transport is shared by every api group of a client' do
-    transport = {{moduleName}}::TransportOptions.builder.connection(RecordingCloseConnection.new).build
+    transport = {{moduleName}}::TransportOptions.builder.http_client(RecordingCloseConnection.new).build
     authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
     client = {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
     clients = [] #: Array[untyped]

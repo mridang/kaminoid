@@ -345,7 +345,8 @@ public class BaseApiTest {
 
     /** A token authenticator whose invalidation moves it on to the next token. */
     static class RotatingTokenAuthenticator
-            implements {{invokerPackage}}.auth.HttpAwareAuthenticator {
+            implements {{invokerPackage}}.auth.HttpAwareAuthenticator,
+                    {{invokerPackage}}.auth.AccessTokenInvalidating {
 
         int token = 1;
         int invalidations = 0;

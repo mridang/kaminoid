@@ -392,7 +392,8 @@ describe '{{moduleName}}::EventStream' do
       clock = FakeClock.new
       stream = {{moduleName}}::SseStream.open(opener: script("data: a\n\n", busy, no_content), decoder: nil, terminator: nil,
                                             options: fast, has_body: false, method: 'GET', path: '/events',
-                                            clock: clock, jitter: false)
+                                            api_client: {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.clock(clock).build),
+                                            jitter: false)
 
       _(data_of(stream)).must_equal ['a']
       _((clock.sleeps.sum * 1000).round).must_equal millis, value

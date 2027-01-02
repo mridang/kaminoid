@@ -23,10 +23,19 @@ class TestTransportOptions:
     def test_a_caller_connection_setting_is_accepted_when_no_proxy_or_tls_setting_is_configured(self) -> None:
         supplied = urllib3.PoolManager()
 
-        opts = TransportOptions.builder().pool_manager(supplied).build()
+        opts = TransportOptions.builder().http_client(supplied).build()
 
-        assert opts.pool_manager is supplied
+        assert opts.http_client is supplied
         assert opts.proxy is None
+
+    def test_a_clock_is_carried_by_the_options_and_defaults_to_none(self) -> None:
+        class _Frozen:
+            pass
+
+        frozen: Any = _Frozen()
+
+        assert TransportOptions.builder().build().clock is None
+        assert TransportOptions.builder().clock(frozen).build().clock is frozen
 
     def test_the_timeout_defaults_to_60_seconds(self) -> None:
         opts = TransportOptions.builder().build()
@@ -547,7 +556,7 @@ class TestTransportOptionsBehaviours:
 
     def test_a_custom_http_connection_with_tls_verification_disabled_is_refused_when_options_are_built(self) -> None:
         with pytest.raises(ValueError, match='verify_ssl'):
-            TransportOptions.builder().pool_manager(urllib3.PoolManager()).verify_ssl(False).build()
+            TransportOptions.builder().http_client(urllib3.PoolManager()).verify_ssl(False).build()
 
     def test_a_proxy_setting_the_client_cannot_apply_fails_construction_rather_than_being_dropped(self) -> None:
         with pytest.raises(ValueError):

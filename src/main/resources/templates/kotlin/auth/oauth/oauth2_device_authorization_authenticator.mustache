@@ -7,6 +7,7 @@ import {{invokerPackage}}.Clock
 import {{invokerPackage}}.SystemClock
 import {{invokerPackage}}.auth.BaseAuthenticator
 import {{invokerPackage}}.auth.HttpAwareAuthenticator
+import {{invokerPackage}}.auth.AccessTokenInvalidating
 import {{invokerPackage}}.errors.OAuth2ServerException
 import {{invokerPackage}}.errors.OAuth2TokenException
 import kotlin.time.Duration.Companion.seconds
@@ -43,7 +44,7 @@ open class OAuth2DeviceAuthorizationAuthenticator(
     private val tokenUrl: String,
     private val scopes: List<String>,
     private val refreshUrl: String? = null,
-) : BaseAuthenticator(), HttpAwareAuthenticator {
+) : BaseAuthenticator(), HttpAwareAuthenticator, AccessTokenInvalidating {
 
     init {
         require(clientId.none { it == '\r' || it == '\n' || it == '\u0000' }) {

@@ -701,8 +701,8 @@ BearerAuthenticator answering(String host, String? newToken) =>
 DefaultApiClient transport({Clock? clock, Map<String, String> defaultHeaders = const {}}) {
   final client = DefaultApiClient(
     transportOptions:
-        TransportOptionsBuilder().defaultHeaders(defaultHeaders).build(),
-    clock: clock ?? const SystemClock(),
+        TransportOptionsBuilder().defaultHeaders(defaultHeaders).clock(clock ?? const SystemClock())
+            .build(),
   );
   addTearDown(client.close);
   return client;
@@ -9069,7 +9069,7 @@ void main() {
             clientSecret: 'my-secret',
             loginHint: 'ada@example.com',
           )),
-        clock: clock,
+        transportOptions: TransportOptionsBuilder().clock(clock).build(),
       );
       addTearDown(client.close);
       return client;

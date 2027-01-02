@@ -8,7 +8,7 @@ library;
 export 'src/api/{{classFilename}}.dart';
 {{/dartApis}}
 export 'src/api_client.dart';
-export 'src/clock.dart';
+export 'src/clock.dart' hide SchedulingClock, scheduleOn;
 export 'src/secret_string.dart';
 {{#threeStateSections}}
 export 'src/patch_value.dart';

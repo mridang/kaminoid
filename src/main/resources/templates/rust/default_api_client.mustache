@@ -672,18 +672,18 @@ impl ApiClient for DefaultApiClient {
     }
 
     fn idempotency_header(&self) -> Option<String> {
-        self.idempotency_header_omitting(&[])
+        self.idempotency_header_for(&[])
     }
 
-    fn idempotency_header_omitting(&self, omitted: &[String]) -> Option<String> {
+    fn idempotency_header_for(&self, omitted: &[String]) -> Option<String> {
         self.unless_default(self.transport_options.idempotency_header()?, omitted)
     }
 
-    fn attempt_header(&self, omitted: &[String]) -> Option<String> {
+    fn attempt_header_for(&self, omitted: &[String]) -> Option<String> {
         self.unless_default(self.transport_options.attempt_header()?, omitted)
     }
 
-    fn compresses_requests(&self, omitted: &[String]) -> bool {
+    fn compress_requests_for(&self, omitted: &[String]) -> bool {
         self.transport_options.compress_requests() && self.unless_default("Content-Encoding", omitted).is_some()
     }
 

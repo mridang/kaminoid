@@ -1,5 +1,7 @@
 {{>api_info}}
+from {{packageName}}.auth.authenticator import AccessTokenInvalidating as AccessTokenInvalidating
 from {{packageName}}.auth.authenticator import Authenticator as Authenticator
+from {{packageName}}.auth.authenticator import ChallengeAuthenticator as ChallengeAuthenticator
 from {{packageName}}.auth.base_authenticator import BaseAuthenticator as BaseAuthenticator
 from {{packageName}}.auth.http_aware_authenticator import HttpAwareAuthenticator as HttpAwareAuthenticator
 from {{packageName}}.auth.auth_server_client import AuthServerClient as AuthServerClient
@@ -18,7 +20,9 @@ from {{packageName}}.auth.api_key_location import ApiKeyLocation as ApiKeyLocati
 {{/decided.clientWhen.hasApiKeyAuth}}
 
 __all__ = [
+    'AccessTokenInvalidating',
     'Authenticator',
+    'ChallengeAuthenticator',
     'BaseAuthenticator',
     'HttpAwareAuthenticator',
     'AuthServerClient',

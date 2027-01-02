@@ -31,7 +31,7 @@ open class DigestAuthenticator internal constructor(
     password: String?,
     usernameVariable: String,
     passwordVariable: String,
-) : BaseAuthenticator() {
+) : BaseAuthenticator(), ChallengeAuthenticator {
 
     /**
      * Creates an authenticator that reads `{{envUsernameVariable}}` and
@@ -91,7 +91,7 @@ open class DigestAuthenticator internal constructor(
      * The `Authorization` header value that answers the remembered challenge, or null before any
      * challenge was accepted. Each answer increments the nonce count.
      */
-    internal fun authorization(method: String, requestTarget: String): String? {
+    override fun authorization(method: String, requestTarget: String): String? {
         val (current, count) =
             synchronized(lock) {
                 val remembered = challenge ?: return null
@@ -134,7 +134,7 @@ open class DigestAuthenticator internal constructor(
      * Reads a `WWW-Authenticate` header value and remembers the first Digest challenge this
      * authenticator can answer, resetting the nonce count. Returns whether one was accepted.
      */
-    internal fun acceptChallenge(wwwAuthenticate: String): Boolean {
+    override fun acceptChallenge(wwwAuthenticate: String): Boolean {
         val params = AuthenticationChallenge.parse(wwwAuthenticate).firstOrNull { isAnswerable(it) }?.parameters
             ?: return false
         val accepted = Challenge(

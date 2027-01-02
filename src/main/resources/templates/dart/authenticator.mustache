@@ -34,6 +34,20 @@ abstract class Authenticator {
   Map<String, String> cookieParams();
 }
 
+/// An [Authenticator] that answers a `WWW-Authenticate` challenge, as HTTP
+/// Digest does: nothing is sent until the server challenges, then the SDK hands
+/// the challenge over and replays the request once with the answer.
+abstract interface class ChallengeAuthenticator implements Authenticator {
+  /// Reads the challenges of a `WWW-Authenticate` value (several header lines
+  /// joined with a comma) and remembers the first one this authenticator can
+  /// answer. Returns whether a challenge was accepted.
+  bool acceptChallenge(String wwwAuthenticate);
+
+  /// The `Authorization` header value that answers the remembered challenge for
+  /// [method] and [requestTarget], or null when no challenge has been accepted.
+  String? authorization(String method, String requestTarget);
+}
+
 /// Internal no-auth marker for operations declared `security: []` in the spec.
 ///
 /// Such operations are explicitly unauthenticated: the client-level

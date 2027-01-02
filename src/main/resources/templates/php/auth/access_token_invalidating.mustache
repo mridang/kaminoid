@@ -1,0 +1,27 @@
+{{>api_info}}
+namespace {{invokerPackage}}\Auth;
+
+/**
+ * An {@see Authenticator} that caches an access token a 401 can renew. The OAuth2 and OpenID Connect
+ * authenticators implement it; API key, basic and bearer authenticators do not, so a 401 on their
+ * requests is never replayed.
+ *
+ * @category Interface
+ * @package  {{invokerPackage}}
+ */
+interface AccessTokenInvalidating extends Authenticator
+{
+    /**
+     * Drops the cached access token and keeps the refresh token, so the next token call is a
+     * refresh grant first.
+     */
+    public function invalidateAccessToken(): void;
+
+    /**
+     * Drops the cached access token only when it is the one the server refused, so a token that
+     * another call obtained in the meantime is kept.
+     *
+     * @param string $refusedToken the access token of the refused request
+     */
+    public function invalidateRefusedToken(#[\SensitiveParameter] string $refusedToken): void;
+}

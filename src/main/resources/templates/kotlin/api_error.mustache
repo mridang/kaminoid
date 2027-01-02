@@ -4,6 +4,7 @@ package {{invokerPackage}}.errors
 
 import {{invokerPackage}}.ObjectSerializer
 import {{invokerPackage}}.ResponseHeaders
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -283,7 +284,12 @@ open class ApiException : {{rootErrorClassName}} {
                 404 -> NotFoundException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 409 -> ConflictException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 422 -> UnprocessableEntityException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
-                429 -> TooManyRequestsException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
+                429 ->
+                    TooManyRequestsException(
+                        message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath,
+                        responseHeaders?.get("Retry-After")?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+                            ?.let { (it * 1000).toLong().milliseconds },
+                    )
                 402 -> PaymentRequiredException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 405 -> MethodNotAllowedException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)
                 408 -> RequestTimeoutException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

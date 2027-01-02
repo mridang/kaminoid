@@ -30,13 +30,4 @@ final class SystemClock implements ClockInterface
     {
         return $this->start->modify(sprintf('+%d microseconds', intdiv(hrtime(true) - $this->startNanos, 1000)));
     }
-
-    /**
-     * The clock an API client carries: the injected clock of an {@see AbstractApiClient}, or the
-     * system clock for any other client.
-     */
-    public static function of(object $apiClient): ClockInterface
-    {
-        return $apiClient instanceof AbstractApiClient ? $apiClient->clock() : new self();
-    }
 }

@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+
+{{>api_info}}
+
+module {{moduleName}}
+  module Auth
+    # Capability of an authenticator that caches an access token: it can drop
+    # the cached token so that the next request obtains a new one. The API
+    # classes call it when a request answers 401, before replaying the request
+    # once. The OAuth2 authenticators and the token manager include it.
+    module AccessTokenInvalidating
+      # Drop the cached access token so the next request obtains a new one. A
+      # refresh token, when there is one, is kept.
+      #
+      # @return [void]
+      def invalidate_access_token
+        raise NotImplementedError, "#{self.class}#invalidate_access_token must be implemented"
+      end
+
+      # Drop the cached access token only when it is still +refused_token+, the
+      # one a request was refused with. A newer token that another call has
+      # obtained meanwhile is kept.
+      #
+      # @param refused_token [String] the token the API refused
+      # @return [void]
+      def invalidate_refused_token(refused_token)
+        raise NotImplementedError, "#{self.class}#invalidate_refused_token must be implemented"
+      end
+    end
+  end
+end

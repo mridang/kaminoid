@@ -293,7 +293,7 @@ func stubbedClient(authenticator: Authenticator) throws -> {{clientClassName}} {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [CannedResponse.self]
     let transport = try TransportOptions.builder()
-        .session(URLSession(configuration: configuration))
+        .httpClient(URLSession(configuration: configuration))
         .build()
     return try {{clientClassName}}(authenticator: authenticator, transportOptions: transport)
 }
@@ -481,7 +481,7 @@ Pagination covers the token cursor, id cursor, offset, page number, `Link` heade
 
 ### Custom HTTP client
 
-To send requests through your own `URLSession`, pass it to `TransportOptions.builder().session(mySession)`. The SDK keeps its timeout, user agent and headers on top and never invalidates the session; combining it with `proxy`, `caCertPath` or `verifySsl(false)` throws a `ConfigurationException`.
+To send requests through your own `URLSession`, pass it to `TransportOptions.builder().httpClient(mySession)`. The SDK keeps its timeout, user agent and headers on top and never invalidates the session; combining it with `proxy`, `caCertPath` or `verifySsl(false)` throws a `ConfigurationException`.
 
 An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A plain `http` URL uses HTTP/1.1. URLSession has no setting for the protocol, so `TransportOptionsBuilder.http1Only(true)` cannot keep calls on HTTP/1.1 and `build()` refuses it. A supplied HTTP client chooses its own protocol, so it cannot be combined with `http1Only`.
 

@@ -216,7 +216,7 @@ class TestClientSchemeCredentials:
         parameters = inspect.signature({{clientClassName}}.__init__).parameters
 
         assert list(parameters) == [
-            'self', 'authenticator', 'transport_options', 'pool_manager', 'call_hook', 'clock',
+            'self', 'authenticator', 'transport_options', 'http_client', 'call_hook',
             'default_query_params'{{#pySdk.schemes}}, '{{paramName}}'{{/pySdk.schemes}},
         ]
 
@@ -406,7 +406,7 @@ class TestClientClose:
 
     async def test_closing_a_client_never_closes_a_transport_the_caller_supplied(self) -> None:
         pool = _SlowPool()
-        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), pool_manager=pool)
+        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), http_client=pool)
         request = asyncio.ensure_future(_send(client))
         try:
             assert await asyncio.to_thread(pool.started.wait, 5)
@@ -453,7 +453,7 @@ class TestClientPoolManager:
 
     def test_close_on_a_client_with_a_supplied_transport_leaves_that_transport_usable(self) -> None:
         pool = _OwnedPool()
-        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), pool_manager=pool)
+        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), http_client=pool)
 
         client.close()
 
@@ -468,7 +468,7 @@ class TestClientPoolManager:
                 return super().request(*args, **kwargs)
 
         pool = _CountingPool()
-        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), pool_manager=pool)
+        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), http_client=pool)
         client.close()
 
         with pytest.raises(RuntimeError, match='closed'):
@@ -477,7 +477,7 @@ class TestClientPoolManager:
 
     def test_closing_the_sdk_client_does_not_close_an_http_client_or_session_the_caller_supplied(self) -> None:
         pool = _OwnedPool()
-        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), pool_manager=pool)
+        client = {{clientClassName}}(BearerAuthenticator('{{{basePathLiteral}}}', 'test-token'), http_client=pool)
 
         client.close()
 
@@ -495,13 +495,13 @@ class TestClientPoolManager:
 
         pool = _OwnedPool()
 
-        with {{clientClassName}}.with_token('{{{basePathLiteral}}}', 'test-token', pool_manager=pool):
+        with {{clientClassName}}.with_token('{{{basePathLiteral}}}', 'test-token', http_client=pool):
             pass
 
         assert pool.cleared is False
 
         supplied = _RecordingPool()
-        client = DefaultApiClient(TransportOptions.builder().user_agent('sdk-agent/1.0').build(), pool_manager=supplied)
+        client = DefaultApiClient(TransportOptions.builder().user_agent('sdk-agent/1.0').build(), http_client=supplied)
 
         response = client.send_request('GET', '{{{basePathLiteral}}}/echo', {}, None)
 
@@ -526,7 +526,7 @@ class TestCallerTransportWithoutClose:
                 return _Reply()
 
         pool = _SendOnlyPool()
-        client = DefaultApiClient(pool_manager=pool)
+        client = DefaultApiClient(http_client=pool)
 
         response = client.send_request('GET', '{{{basePathLiteral}}}/x', {}, None)
 

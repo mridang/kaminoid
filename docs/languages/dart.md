@@ -120,6 +120,8 @@ The twelve generators register these options once and read them the same way (D1
 - A security scheme the API marks `deprecated: true` keeps its authenticator, and the authenticator's class comment says so (no `@Deprecated` annotation, D190); a scheme that declares `oauth2MetadataUrl` exposes it as `static const String metadataUrl` on its authenticator (for example `MachineAuthClientCredentialsAuthenticator.metadataUrl`), which the SDK never fetches.
 - The generic OAuth 2 and OpenID Connect authenticators take their credentials as required positional arguments and read no environment variable (D422, D1001); `refreshUrl` and `clientAuthMethod` are named and optional. The authenticator generated for a security scheme keeps its named arguments and reads the variables of its scheme.
 - The OAuth2 device authorization flow (D191) is `OAuth2DeviceAuthorizationAuthenticator(host, clientId, deviceAuthorizationUrl, tokenUrl, scopes, {refreshUrl})`: `requestDeviceAuthorization()` returns a `DeviceAuthorization` value (in the same file) and `pollForToken()` waits through the overridable `sleepBeforePoll` and `monotonicMilliseconds`, the same seam style as `BaseApi.sleepBeforeRetry`, since Dart has no package-private members.
+- `ChallengeAuthenticator` is the interface of an authenticator that answers a `WWW-Authenticate` challenge: `acceptChallenge(wwwAuthenticate)` returns whether it took one, and `authorization(method, requestTarget)` returns the `Authorization` value or null. `DigestAuthenticator` implements it.
+- `TooManyRequestsException.retryAfter` is a `Duration?` read from `Retry-After-Ms` or `Retry-After`, capped at 60 seconds, null when neither is understood.
 - HTTP Digest (D192) is `DigestAuthenticator(host:, username:, password:, usernameVariable:, passwordVariable:, environment:)`, reading `<PREFIX>_USERNAME` and `<PREFIX>_PASSWORD` like Basic; it sends nothing until the server's 401 challenge, which the SDK answers before replaying the request once. Dart's core libraries have no MD5 or SHA-256, so both are written in plain Dart inside the authenticator, like the PKCE SHA-256, and no package is added.
 - The client takes one optional credential per distinct security scheme, named after the scheme (`Client(petStoreBearer: ..., adminBasic: ...)`), plus an optional default `authenticator` that serves an operation no scheme credential matches. Each operation uses the credential of the scheme its spec names (the first it lists that you configured); there is no per-call override. The base URL comes from the first credential given, and a client built with none is refused with `ArgumentError`.
 - A cookie parameter is sent raw when every character is a legal RFC 6265 cookie-octet; otherwise the call fails with `ArgumentError` before anything is sent, and a `style: form` cookie is percent-encoded. Percent-encode a raw value yourself if you need to send one with other characters.
@@ -154,7 +156,7 @@ The twelve generators register these options once and read them the same way (D1
 
 The SDK reads the time from one clock and waits on it. The wall-clock time decides token expiry, the `exp` of an id_token, the OIDC discovery max-age and the date of a `Retry-After` header; the monotonic time measures call deadlines and the transport budget; and the clock's sleep is the wait of retry backoff, event-stream reconnects and device-flow polling. The default is the system clock, and nothing needs configuring. Pass your own clock to decide time yourself, for example in a test that moves the clock by hand so that nothing waits in real time. Retry jitter is a separate setting on the transport options, not part of the clock: `jitter` is true by default and takes up to 25% off each retry and reconnect wait, and false makes every wait exactly the computed delay.
 
-In Dart a clock extends `Clock` (`now()`, `monotonic()` and `sleep(duration)`) and is passed as the client parameter `clock`; the default is `SystemClock()`, and `jitter(false)` on the transport options builder turns jitter off. `Clock.schedule(duration, action)` runs `action` after `duration` and returns a function that cancels it, `CallOutcome` has a `duration` field, measured on the client's clock from the moment `start` returns to the moment the outcome is known, before `finish` runs, and `CallInfo` has a `clock` field, the clock the client was built with. The `connectionTimeout` of `HttpClient` stays on real time.
+In Dart a clock extends `Clock` (`now()`, `monotonic()` and `sleep(duration)`) and is passed with `TransportOptionsBuilder.clock(clock)` (the `TransportOptions.clock` field, read by `DefaultApiClient` and the SDK); the default is `SystemClock()`, and `jitter(false)` on the transport options builder turns jitter off. Scheduling a timer on a clock is internal to the SDK and not part of the public `Clock`. `CallOutcome` has a `duration` field, measured on the client's clock from the moment `start` returns to the moment the outcome is known, before `finish` runs, and `CallInfo` has a `clock` field, the clock the client was built with. The `connectionTimeout` of `HttpClient` stays on real time.
 
 ```dart
 class FixedClock extends Clock {
@@ -171,8 +173,7 @@ class FixedClock extends Clock {
 final client = Client.withToken(
   host: 'https://api.example.com',
   accessToken: 'your-token',
-  transportOptions: TransportOptionsBuilder().jitter(false).build(),
-  clock: FixedClock(),
+  transportOptions: TransportOptionsBuilder().jitter(false).clock(FixedClock()).build(),
 );
 ```
 

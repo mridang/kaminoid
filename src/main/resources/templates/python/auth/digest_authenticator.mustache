@@ -3,32 +3,17 @@
 import hashlib
 import secrets
 import threading
-from typing import Callable, Dict, Optional, Protocol, runtime_checkable
+from typing import Callable, Dict, Optional
 
 from .authentication_challenge import AuthenticationChallenge
+from .authenticator import ChallengeAuthenticator
 from .base_authenticator import BaseAuthenticator
 
 # The algorithms a challenge may name, in lower case; MD5 when it names none.
 _ALGORITHMS = frozenset({'md5', 'md5-sess', 'sha-256', 'sha-256-sess'})
 
 
-@runtime_checkable
-class ChallengeAuthenticator(Protocol):
-    """An authenticator that answers the server's 401 challenge. Internal to the SDK.
-
-    The base API asks it for the ``Authorization`` header of a request, which
-    needs the method and the request target, and hands it the
-    ``WWW-Authenticate`` value of a 401.
-    """
-
-    def authorization(self, method: str, request_target: str) -> Optional[str]:
-        """The header that answers the remembered challenge, or ``None`` before any."""
-
-    def accept_challenge(self, www_authenticate: str) -> bool:
-        """Remembers the first challenge of the header value this authenticator can answer."""
-
-
-class DigestAuthenticator(BaseAuthenticator):
+class DigestAuthenticator(BaseAuthenticator, ChallengeAuthenticator):
     """Authenticator for HTTP Digest authentication (RFC 7616).
 
     Nothing is sent with the first request. When the server answers 401 with a

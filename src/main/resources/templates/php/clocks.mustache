@@ -1,0 +1,24 @@
+{{>api_info}}
+namespace {{invokerPackage}};
+
+use Psr\Clock\ClockInterface;
+
+/**
+ * Picks the clock an API client carries.
+ *
+ * @internal Not part of the public API; read by the SDK's call path.
+ *
+ * @category Class
+ * @package  {{invokerPackage}}
+ */
+final class Clocks
+{
+    /**
+     * The clock an API client carries: the injected clock of an {@see AbstractApiClient}, or the
+     * system clock for any other client.
+     */
+    public static function forClient(object $apiClient): ClockInterface
+    {
+        return $apiClient instanceof AbstractApiClient ? $apiClient->clock() : new SystemClock();
+    }
+}

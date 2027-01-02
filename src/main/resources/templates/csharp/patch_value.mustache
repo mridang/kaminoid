@@ -16,13 +16,21 @@ public readonly struct {{threeStateType}}<T> : IEquatable<{{threeStateType}}<T>>
 {
     private readonly bool _present;
 
-    /// <summary>Creates a property that is written as the value, or as <c>null</c> when it is null.</summary>
-    /// <param name="value">The value.</param>
-    public {{threeStateType}}(T? value)
+    internal {{threeStateType}}(T? value)
     {
         _present = true;
         Value = value;
     }
+
+    /// <summary>A property that is left out of the body.</summary>
+    public static {{threeStateType}}<T> Absent => default;
+
+    /// <summary>A property that is written as the value.</summary>
+    /// <param name="value">The value.</param>
+    public static {{threeStateType}}<T> Of(T value) => new(value);
+
+    /// <summary>A property that is written as <c>null</c>.</summary>
+    public static {{threeStateType}}<T> OfNull() => new(default);
 
     /// <summary>The value, or null when the property is absent or null.</summary>
     public T? Value { get; }
@@ -38,7 +46,7 @@ public readonly struct {{threeStateType}}<T> : IEquatable<{{threeStateType}}<T>>
     [global::System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Usage",
         "CA2225:Operator overloads have named alternates",
-        Justification = "The constructor is the named alternate."
+        Justification = "Of and OfNull are the named alternates."
     )]
     public static implicit operator {{threeStateType}}<T>(T? value) => new(value);
 

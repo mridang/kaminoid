@@ -93,7 +93,11 @@ var _ StreamingApiClient = (*DefaultApiClient)(nil)
 // NewDefaultApiClient creates a client with the given transport settings.
 // If transportOptions is nil, default transport settings are used.
 func NewDefaultApiClient(transportOptions *TransportOptions) *DefaultApiClient {
-	return newDefaultApiClient(transportOptions, clock.System{})
+	var clk clock.Clock = clock.System{}
+	if transportOptions != nil && transportOptions.clock != nil {
+		clk = transportOptions.clock
+	}
+	return newDefaultApiClient(transportOptions, clk)
 }
 
 // newDefaultApiClient creates a client with the given transport settings that

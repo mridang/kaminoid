@@ -1,13 +1,37 @@
 {{>api_info}}
 
+import re
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Optional
 
 from {{packageName}}.api_http_response import ResponseHeaders
 from {{packageName}}.errors.client_exception import ClientException
 
+_DELTA_SECONDS = re.compile(r'[0-9]+(?:\.[0-9]+)?')
+
+
+def _retry_after_of(headers: Optional[ResponseHeaders]) -> Optional[timedelta]:
+    """The wait a ``Retry-After`` header asks for: delta-seconds or an HTTP date; ``None`` when absent or unreadable."""
+    value = (headers.get('retry-after') if headers is not None else None) or ''
+    value = value.strip()
+    if _DELTA_SECONDS.fullmatch(value):
+        return timedelta(seconds=float(value))
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(when - datetime.now(timezone.utc), timedelta(0))
+
 
 class TooManyRequestsException(ClientException):
-    """Exception for HTTP 429 Too Many Requests."""
+    """Exception for HTTP 429 Too Many Requests.
+
+    :attr:`retry_after` is how long the server asked the caller to wait, or ``None`` when
+    it did not say.
+    """
 
     def __init__(
         self,
@@ -18,5 +42,25 @@ class TooManyRequestsException(ClientException):
         cause: Optional[BaseException] = None,
         request_method: Optional[str] = None,
         request_path: Optional[str] = None,
+        retry_after: Optional[timedelta] = None,
     ) -> None:
+        """Create the exception.
+
+        Args:
+            message: The error message.
+            response_headers: The response headers.
+            response_body: The raw response body.
+            error_body: The decoded error body.
+            cause: The error that caused this one.
+            request_method: The HTTP method of the request.
+            request_path: The path of the request.
+            retry_after: The wait the server asked for. When omitted it is read from the
+                ``Retry-After`` response header (delta-seconds or an HTTP date).
+        """
         super().__init__(status_code=429, message=message, response_headers=response_headers, response_body=response_body, error_body=error_body, cause=cause, request_method=request_method, request_path=request_path)
+        self._retry_after: Optional[timedelta] = retry_after if retry_after is not None else _retry_after_of(response_headers)
+
+    @property
+    def retry_after(self) -> Optional[timedelta]:
+        """How long the server asked the caller to wait before trying again, or ``None``."""
+        return self._retry_after

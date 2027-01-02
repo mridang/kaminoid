@@ -244,7 +244,7 @@ public class OpenIdConnectAuthenticator: BaseAuthenticator, HttpAwareAuthenticat
          * first caller starts it, and every caller that arrives while it runs waits for
          * the same task. A failed discovery is not kept, so the next call tries again. */
         let step: DiscoveryStep = lock.withLock {
-            if let d = delegate, clock.uptime().timeInterval < discoveryExpiry {
+            if let d = delegate, clock.monotonic().timeInterval < discoveryExpiry {
                 return .ready(d)
             }
             if let pending = discoveryInFlight {
@@ -421,7 +421,7 @@ public class OpenIdConnectAuthenticator: BaseAuthenticator, HttpAwareAuthenticat
             self.delegate = current
             self.discoveredEndpoints = endpoints
             self.discoveredIssuer = issuer
-            self.discoveryExpiry = client.clock.uptime().timeInterval + TimeInterval(maxAge)
+            self.discoveryExpiry = client.clock.monotonic().timeInterval + TimeInterval(maxAge)
             return current
         }
         resolved.setApiClient(client)

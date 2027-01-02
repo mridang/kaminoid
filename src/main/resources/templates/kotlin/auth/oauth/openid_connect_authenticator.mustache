@@ -11,6 +11,7 @@ import {{invokerPackage}}.errors.OAuth2TokenException
 import {{invokerPackage}}.errors.SerializationException
 import {{invokerPackage}}.auth.BaseAuthenticator
 import {{invokerPackage}}.auth.HttpAwareAuthenticator
+import {{invokerPackage}}.auth.AccessTokenInvalidating
 import java.security.SecureRandom
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -75,7 +76,7 @@ open class OpenIdConnectAuthenticator(
     private val clientSecret: String,
     private val redirectUri: String,
     scopes: List<String>
-) : BaseAuthenticator(), HttpAwareAuthenticator {
+) : BaseAuthenticator(), HttpAwareAuthenticator, AccessTokenInvalidating {
 
     init {
         for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret)) {

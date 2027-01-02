@@ -399,6 +399,7 @@ public class BetterPHPCodegen extends AbstractBetterCodegen {
             filePlan.add("value_serializer.mustache", invokerFolder, "ValueSerializer.php");
             filePlan.add("precise_duration.mustache", invokerFolder, "PreciseDuration.php");
             filePlan.add("system_clock.mustache", invokerFolder, "SystemClock.php");
+            filePlan.add("clocks.mustache", invokerFolder, "Clocks.php");
             filePlan.add("sleeper.mustache", invokerFolder, "Sleeper.php");
             filePlan.add("system_sleeper.mustache", invokerFolder, "SystemSleeper.php");
             filePlan.add("serializer/duration_normalizer.mustache", serializerFolder, "DurationNormalizer.php");
@@ -496,6 +497,8 @@ public class BetterPHPCodegen extends AbstractBetterCodegen {
             filePlan.add("authenticator.mustache", Path.of(SRC_BASE_PATH, "Auth").toString(), "Authenticator.php");
             filePlan.add("auth/no_auth.mustache", Path.of(SRC_BASE_PATH, "Auth").toString(), "NoAuth.php");
             filePlan.add("auth/composite_authenticator.mustache", Path.of(SRC_BASE_PATH, "Auth").toString(), "CompositeAuthenticator.php");
+            filePlan.add("auth/access_token_invalidating.mustache", Path.of(SRC_BASE_PATH, "Auth").toString(), "AccessTokenInvalidating.php");
+            filePlan.add("auth/challenge_authenticator.mustache", Path.of(SRC_BASE_PATH, "Auth").toString(), "ChallengeAuthenticator.php");
             filePlan.add("composer.mustache", "", "composer.json");
             filePlan.add("phpstan_neon.mustache", "", "phpstan.neon");
             filePlan.add("rector.mustache", "", "rector.php");

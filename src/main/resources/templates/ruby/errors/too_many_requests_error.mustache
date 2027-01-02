@@ -1,11 +1,25 @@
 # frozen_string_literal: true
 
 {{> api_info}}
+
+require 'time'
+
 module {{moduleName}}
   module Errors
     # Exception for HTTP 429 Too Many Requests (rate limited).
     class TooManyRequestsException < ClientException
-      def initialize(message: nil, response_body: nil, response_headers: nil, error_body: nil, request_method: nil, request_path: nil)
+      # The seconds the server asked to wait before the next call, from the
+      # +Retry-After+ header (seconds, or an HTTP date counted from now), or +nil+
+      # when the header is absent or unusable. Unlike the wait of a retry it is
+      # not capped.
+      #
+      # @return [Float, nil]
+      attr_reader :retry_after
+
+      # @param retry_after [Float, Integer, nil] the seconds to wait; when +nil+ it is read
+      #   from the +Retry-After+ header of +response_headers+
+      def initialize(message: nil, response_body: nil, response_headers: nil, error_body: nil, request_method: nil, request_path: nil,
+                     retry_after: nil)
         super({
           status_code: 429,
           message: message,
@@ -15,6 +29,27 @@ module {{moduleName}}
           request_method: request_method,
           request_path: request_path
         })
+        @retry_after = retry_after.nil? ? self.class.retry_after_of(response_headers) : retry_after.to_f
+      end
+
+      # The seconds a +Retry-After+ header in +headers+ names, or +nil+.
+      #
+      # @api private
+      # @param headers [ResponseHeaders, Hash{String => String}, nil] the response headers
+      # @return [Float, nil]
+      def self.retry_after_of(headers)
+        value = if headers.respond_to?(:get)
+                  headers.get('retry-after')
+                elsif headers.respond_to?(:find)
+                  headers.find { |name, _| name.to_s.casecmp?('retry-after') }&.last
+                end
+        text = value.to_s.strip
+        return text.to_f if text.match?(/\A[0-9]+(?:\.[0-9]+)?\z/)
+
+        date = Time.httpdate(text)
+        [date - Time.now, 0.0].max.to_f
+      rescue ArgumentError
+        nil
       end
     end
   end

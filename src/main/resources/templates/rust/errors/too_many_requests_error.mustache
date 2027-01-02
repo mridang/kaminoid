@@ -15,6 +15,13 @@ impl TooManyRequestsException {
     pub fn client_error(&self) -> &ClientException {
         &self.client_error
     }
+
+    /// The wait the response asks for, read from its `Retry-After-Ms` header, else its
+    /// `Retry-After` header; `None` when neither is present or readable.
+    pub fn retry_after(&self) -> Option<std::time::Duration> {
+        let headers = self.client_error.api_error().response_headers()?;
+        crate::api::base_api::retry_after_of(headers, std::time::SystemTime::now())
+    }
 }
 
 impl fmt::Display for TooManyRequestsException {

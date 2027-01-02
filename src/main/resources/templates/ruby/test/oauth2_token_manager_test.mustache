@@ -135,6 +135,11 @@ class NumberingSlowTokenClient
 end
 
 describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
+  it 'the token manager has the access token invalidating capability' do
+    _({{moduleName}}::Auth::OAuth::OAuth2TokenManager.include?({{moduleName}}::Auth::AccessTokenInvalidating)).must_equal true
+    _({{moduleName}}::Auth::HttpAwareAuthenticator.method_defined?(:invalidate_access_token)).must_equal false
+  end
+
   it 'extracts access token from response' do
     client = FakeTokenClient.new([
       { status: 200, body: { 'access_token' => 'tok_abc', 'expires_in' => 3600 } }
@@ -522,7 +527,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     end
     connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
     transport = {{moduleName}}::TransportOptions.builder.default_headers({ 'X-Api-Secret' => 'api-only' })
-                                                .connection(connection).build
+                                                .http_client(connection).build
     client = {{moduleName}}::DefaultApiClient.new(transport)
     manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -541,7 +546,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
       end
     end
     connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
-    transport = {{moduleName}}::TransportOptions.builder.connection(connection).build
+    transport = {{moduleName}}::TransportOptions.builder.http_client(connection).build
     manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = {{moduleName}}::DefaultApiClient.new(transport)
 

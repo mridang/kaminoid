@@ -485,7 +485,7 @@ describe('OpenIdConnectAuthenticator', () => {
       const answer = answers[Math.min(sent++, answers.length - 1)]!;
       return new Response(answer.body, { status: answer.status, headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
-    authenticator.setApiClient(new DefaultApiClient(TransportOptions.builder().fetch(stub).build(), testClock));
+    authenticator.setApiClient(new DefaultApiClient(TransportOptions.builder().fetch(stub).clock(testClock).build()));
 
     expect(await authenticator.buildAuthorizationUrl()).toContain('https://auth.example.com/authorize');
     expect(sent).toBe(2);
@@ -503,7 +503,7 @@ describe('OpenIdConnectAuthenticator', () => {
       const found = methods.length === 3;
       return new Response(found ? document : '', { status: found ? 200 : 503, headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
-    authenticator.setApiClient(new DefaultApiClient(TransportOptions.builder().fetch(unavailable).build(), testClock));
+    authenticator.setApiClient(new DefaultApiClient(TransportOptions.builder().fetch(unavailable).clock(testClock).build()));
 
     expect(await authenticator.buildAuthorizationUrl()).toContain('https://auth.example.com/authorize?');
     expect(methods).toEqual(['GET', 'GET', 'GET']);

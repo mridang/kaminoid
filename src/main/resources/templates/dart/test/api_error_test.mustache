@@ -279,6 +279,9 @@ void main() {
       expect(const UnprocessableEntityException(message: 'x').statusCode, equals(422));
       expect(const TooManyRequestsException(message: 'x').statusCode, equals(429));
       expect(const TooManyRequestsException(message: 'x'), isA<ClientException>());
+      expect(const TooManyRequestsException(message: 'x').retryAfter, isNull);
+      expect(const TooManyRequestsException(retryAfter: Duration(seconds: 3)).retryAfter,
+          equals(const Duration(seconds: 3)));
       expect(const PaymentRequiredException(message: 'x').statusCode, equals(402));
       expect(const PaymentRequiredException(message: 'x'), isA<ClientException>());
       expect(const MethodNotAllowedException(message: 'x').statusCode, equals(405));

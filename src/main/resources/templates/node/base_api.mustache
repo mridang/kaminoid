@@ -4,7 +4,7 @@ import type { ApiClient, RequestOptions, SendStreamingOptions } from '../api-cli
 import type { ApiResult } from '../api-result{{importFileExtension}}';
 import { BuiltRequest } from '../built-request{{importFileExtension}}';
 import type { ResponseHeaders } from '../response-headers{{importFileExtension}}';
-import type { Authenticator } from '../auth/authenticator{{importFileExtension}}';
+import type { AccessTokenInvalidating, Authenticator } from '../auth/authenticator{{importFileExtension}}';
 import type { CallHook, CallInfo, CallObserver, RetryInfo } from '../call-hook{{importFileExtension}}';
 import { operationMetadata, type OperationMetadata } from '../operation-metadata{{importFileExtension}}';
 import { NO_AUTH, isNoAuth } from '../auth/authenticator{{importFileExtension}}';
@@ -2352,10 +2352,7 @@ export abstract class BaseApi {
 }
 
 /** An authenticator that may hold a cached access token, which a 401 drops. */
-type RenewableAuthenticator = Authenticator & {
-  invalidateAccessToken?: () => void;
-  invalidateRefusedToken?: (refusedToken: string) => void;
-};
+type RenewableAuthenticator = Authenticator & Partial<Pick<AccessTokenInvalidating, 'invalidateAccessToken' | 'invalidateRefusedToken'>>;
 
 /** The key under which a composite holds the credentials it is made of. */
 const PARTS = Symbol('parts');

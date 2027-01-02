@@ -884,7 +884,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
     });
     const silent = await RawServer.serve(() => arrive());
     const clock = new FakeClock();
-    const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).build(), clock);
+    const client = new DefaultApiClient(TransportOptions.builder().maxRetries(0).clock(clock).build());
     const started = performance.now();
     try {
       const pending = client.sendRequest('GET', silent.url('/items/blob'), {}, null, { timeout: 60000 }).then(
@@ -911,7 +911,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
   it('a call whose credential fetch moves the injected clock past its timeout fails before it is sent', async () => {
     const hanging = neverAnsweringFetch();
     const clock = new FakeClock();
-    const client = new DefaultApiClient(TransportOptions.builder().fetch(hanging.stub).maxRetries(0).build(), clock);
+    const client = new DefaultApiClient(TransportOptions.builder().fetch(hanging.stub).maxRetries(0).clock(clock).build());
     try {
       const pending = client.sendRequest('GET', 'http://example.test/slow', {}, null, { timeout: 1000 }).then(
         () => 'answered',
@@ -939,7 +939,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
       }
       return hanging.stub(input, init);
     }) as unknown as typeof fetch;
-    const client = new DefaultApiClient(TransportOptions.builder().fetch(stub).maxRetries(1).build(), clock);
+    const client = new DefaultApiClient(TransportOptions.builder().fetch(stub).maxRetries(1).clock(clock).build());
     try {
       const pending = client.sendRequest('GET', 'http://example.test/x', {}, null, { timeout: 5000 }).then(
         () => 'answered',
@@ -980,7 +980,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
   it('the response header deadline of a streamed call is read on the injected clock', async () => {
     const hanging = neverAnsweringFetch();
     const clock = new FakeClock();
-    const client = new DefaultApiClient(TransportOptions.builder().fetch(hanging.stub).maxRetries(0).build(), clock);
+    const client = new DefaultApiClient(TransportOptions.builder().fetch(hanging.stub).maxRetries(0).clock(clock).build());
     try {
       const pending = client.sendStreaming('GET', 'http://example.test/events', {}, null, { timeout: 1000 }).then(
         () => 'answered',
@@ -1013,7 +1013,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
       }
     }
     const clock = new FakeClock();
-    const client = new NoPauseApiClient(TransportOptions.builder().fetch(stub).maxRetries(1).build(), clock);
+    const client = new NoPauseApiClient(TransportOptions.builder().fetch(stub).maxRetries(1).clock(clock).build());
     try {
       const pending = client.sendStreaming('GET', 'http://example.test/events', {}, null, { timeout: 1000 }).then(
         () => 'answered',

@@ -260,7 +260,7 @@ describe 'README' do
     _(testing).wont_be_nil
     _(testing).must_be :>, transport
     transport_section = readme[transport...testing]
-    _(transport_section).must_include 'TransportOptions.builder.connection(faraday_connection)'
+    _(transport_section).must_include 'TransportOptions.builder.http_client(faraday_connection)'
     testing_section = readme[testing..]
     testing_section = testing_section[0, testing_section.index("\n### ", 4) || testing_section.length]
     _(testing_section).must_include 'a hand-written fake: no mocking library, no network.'

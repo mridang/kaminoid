@@ -4,11 +4,13 @@ namespace {{invokerPackage}}\Auth\OAuth;
 use {{invokerPackage}}\AbstractApiClient;
 use {{invokerPackage}}\ApiClient;
 use {{invokerPackage}}\CancellationToken;
+use {{invokerPackage}}\Clocks;
 use {{invokerPackage}}\SystemClock;
 use Psr\Clock\ClockInterface;
 use {{invokerPackage}}\Errors\ApiException;
 use {{invokerPackage}}\ResponseHeaders;
 use {{invokerPackage}}\ApiHttpResponse;
+use {{invokerPackage}}\Auth\AccessTokenInvalidating;
 use {{invokerPackage}}\Auth\BaseAuthenticator;
 use {{invokerPackage}}\Auth\HttpAwareAuthenticator;
 use {{invokerPackage}}\Errors\OAuth2ServerException;
@@ -35,7 +37,7 @@ use {{invokerPackage}}\Errors\SerializationException;
  * @category Class
  * @package  {{invokerPackage}}
  */
-class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 {
     /** @var string API base URL. */
     private readonly string $host;
@@ -129,7 +131,7 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
     public function setApiClient(ApiClient $apiClient): void
     {
         $this->apiClient = $apiClient;
-        $this->clock = SystemClock::of($apiClient);
+        $this->clock = Clocks::forClient($apiClient);
         $this->tokenManager->setApiClient($apiClient);
     }
 

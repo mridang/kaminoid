@@ -182,6 +182,7 @@ type TransportOptions struct {
 	decoderNames      []string // the keys of contentDecoders in registration order
 	httpClient        HttpDoer
 	roundTripper      http.RoundTripper
+	clock             Clock // nil means the system clock
 	ctx               context.Context
 }
 
@@ -369,6 +370,14 @@ func (t *TransportOptions) ContentDecoders() map[string]ContentDecoder {
 	return decoders
 }
 
+// HttpClient returns the HTTP client the caller supplied through the builder, or
+// nil when the SDK builds its own.
+func (t *TransportOptions) HttpClient() HttpDoer { return t.httpClient }
+
+// Clock returns the clock the builder set, or nil when none was set, in which
+// case the client uses the system clock.
+func (t *TransportOptions) Clock() Clock { return t.clock }
+
 // Context returns the client-level cancellation context, or nil when none was
 // set. Cancelling it cancels every call of the client that is in flight and
 // refuses the calls that start afterwards.
@@ -399,7 +408,16 @@ type TransportOptionsBuilder struct {
 	decoderErr        error
 	httpClient        HttpDoer
 	roundTripper      http.RoundTripper
+	clock             Clock // nil means the system clock
 	ctx               context.Context
+}
+
+// Clock sets the clock the client reads time from and waits on. The WithClock
+// client option sets the same value and wins when both are given. The system
+// clock is the default.
+func (b *TransportOptionsBuilder) Clock(c Clock) *TransportOptionsBuilder {
+	b.clock = c
+	return b
 }
 
 // HttpClient routes every request through the caller's own HTTP client (any
@@ -804,6 +822,7 @@ func (b *TransportOptionsBuilder) Build() (*TransportOptions, error) {
 		decoderNames:      append([]string(nil), b.decoderNames...),
 		httpClient:        b.httpClient,
 		roundTripper:      b.roundTripper,
+		clock:             b.clock,
 		ctx:               b.ctx,
 	}, nil
 }

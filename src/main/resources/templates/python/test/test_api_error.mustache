@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Any, cast
 import pytest
 
@@ -1077,7 +1078,26 @@ class TestErrorBehaviours:
             def request(self, method: str, url: str, **kwargs: Any) -> _Reply:
                 return _Reply()
 
-        reply = DefaultApiClient(pool_manager=_Pool()).send_request('GET', 'https://api.example.com/x', {}, None)
+        reply = DefaultApiClient(http_client=_Pool()).send_request('GET', 'https://api.example.com/x', {}, None)
 
         error = ApiException.from_response(reply.status_code, reply.headers, reply.body)
         assert 'a\ufffdb\ufffd' in str(error)
+
+
+class TestTooManyRequestsRetryAfter:
+    def test_the_wait_is_read_from_the_retry_after_header(self) -> None:
+        error = ApiException.from_response(429, ResponseHeaders({'Retry-After': '7'}), '')
+
+        assert isinstance(error, TooManyRequestsException)
+        assert error.retry_after == timedelta(seconds=7)
+
+    def test_a_missing_or_unreadable_header_gives_none(self) -> None:
+        assert TooManyRequestsException().retry_after is None
+        assert TooManyRequestsException(response_headers=ResponseHeaders({'retry-after': 'soon'})).retry_after is None
+
+    def test_an_explicit_wait_wins_over_the_header(self) -> None:
+        error = TooManyRequestsException(
+            response_headers=ResponseHeaders({'retry-after': '7'}), retry_after=timedelta(seconds=2)
+        )
+
+        assert error.retry_after == timedelta(seconds=2)

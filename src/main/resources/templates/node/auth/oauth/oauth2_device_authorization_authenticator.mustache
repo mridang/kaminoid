@@ -3,6 +3,7 @@
 import type { ApiClient } from '../../api-client{{importFileExtension}}';
 import { systemClock, type Clock } from '../../clock{{importFileExtension}}';
 import { BaseAuthenticator } from '../base-authenticator{{importFileExtension}}';
+import type { AccessTokenInvalidating } from '../authenticator{{importFileExtension}}';
 import type { HttpAwareAuthenticator } from '../http-aware-authenticator{{importFileExtension}}';
 import { OAuth2ServerException } from '../../errors/oauth2-server-exception{{importFileExtension}}';
 import { OAuth2TokenException } from '../../errors/oauth2-token-exception{{importFileExtension}}';
@@ -52,7 +53,7 @@ export interface DeviceAuthorization {
  * 3. Call {@link pollForToken} to wait for the approval
  * 4. Use the authenticator normally -- tokens are managed automatically
  */
-export class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator {
+export class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating {
   private readonly host: string;
   private readonly clientId: string;
   private readonly deviceAuthorizationUrl: string;

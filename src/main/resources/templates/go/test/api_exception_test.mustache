@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"{{packageName}}/pkg"
 	apierrors "{{packageName}}/pkg/errors"
@@ -1749,5 +1750,34 @@ func TestApiException_ATypedErrorGivesAccessToItsStatusAndMessageThroughEachLeve
 	}
 	if badRequest.Msg() != "bad request" || client.Msg() != "bad request" || base.Msg() != "bad request" {
 		t.Errorf("expected every level to report bad request, got %q, %q and %q", badRequest.Msg(), client.Msg(), base.Msg())
+	}
+}
+
+// A 429 reports the wait its Retry-After header asks for, zero when the header is absent or unreadable.
+func TestApiException_TooManyRequestsReportsTheRetryAfterWait(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		header string
+		want   time.Duration
+	}{{"{"}}
+		{"3", 3 * time.Second},
+		{"1.5", 1500 * time.Millisecond},
+		{"", 0},
+		{"soon", 0},
+		{"Wed, 21 Oct 2015 07:28:00 GMT", 0},
+	}
+	for _, c := range cases {
+		headers := map[string][]string{}
+		if c.header != "" {
+			headers["Retry-After"] = []string{c.header}
+		}
+		err := apierrors.FromResponse(429, {{packageName}}.NewResponseHeaders(headers), "")
+		var tooMany *apierrors.TooManyRequestsException
+		if !errors.As(err, &tooMany) {
+			t.Fatalf("expected *TooManyRequestsException, got %T", err)
+		}
+		if got := tooMany.RetryAfter(); got != c.want {
+			t.Errorf("Retry-After %q: expected %v, got %v", c.header, c.want, got)
+		}
 	}
 }
