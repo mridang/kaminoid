@@ -37,3 +37,11 @@ language feature (`idiom`) are not listed either.
 | weaker | 2,745 |
 | different | 3,367 |
 | values | 2,880 |
+
+## Reading the list
+
+Start with the tests that appear for many languages: the same test listed as `weaker` for five languages usually means
+the majority checks more than it needs to, or that the test name is broader than any one language's body. A test listed
+for a single language is the cheapest to fix: open its body next to the body of the language the finding describes,
+decide which of the two is right, and change the one that is wrong. After a fix, run the suite of that language and
+`./gradlew test --tests TestNamesParityTest`; the names must stay the same.
