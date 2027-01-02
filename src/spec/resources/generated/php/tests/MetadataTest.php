@@ -221,7 +221,9 @@ test('declares a non empty description', function (): void {
     $composer = json_decode((string) $raw, true);
     expect($composer)->toHaveKey('description');
     expect($composer['description'])->toBeString();
-    expect(trim((string) $composer['description']))->not->toBe('');
+    $description = $composer['description'];
+    assert(is_string($description));
+    expect(trim($description))->not->toBe('');
 });
 
 test('no generated model carries a literal example null doc line', function (): void {

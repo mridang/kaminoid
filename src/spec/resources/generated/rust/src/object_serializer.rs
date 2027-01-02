@@ -3770,8 +3770,7 @@ mod tests {
     #[test]
     fn raises_serialization_error_for_a_scalar_where_a_nested_model_is_expected() {
         let err = object_serializer::deserialize::<crate::models::PetPassport>(br#"{"pet":5}"#)
-            .err()
-            .expect("a scalar where a Pet object is expected must be refused");
+            .expect_err("a scalar where a Pet object is expected must be refused");
         assert!(
             err.message().contains("Expected a JSON object for"),
             "{}",
@@ -3783,8 +3782,7 @@ mod tests {
     #[test]
     fn rejects_a_fractional_number_for_an_int32_field() {
         let err = object_serializer::deserialize::<crate::models::Order>(br#"{"quantity":1.5}"#)
-            .err()
-            .expect("a fractional quantity must not be truncated to an int32");
+            .expect_err("a fractional quantity must not be truncated to an int32");
         assert!(
             err.message().starts_with("Failed to deserialize JSON: "),
             "{}",
@@ -3848,8 +3846,7 @@ mod tests {
         let err = object_serializer::deserialize::<
             std::collections::HashMap<String, crate::models::Tag>,
         >(br#"{"a":null}"#)
-        .err()
-        .expect("a null value in a map of models must be refused");
+        .expect_err("a null value in a map of models must be refused");
         assert!(
             err.message().starts_with("Failed to deserialize JSON: "),
             "{}",

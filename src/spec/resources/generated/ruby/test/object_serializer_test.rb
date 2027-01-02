@@ -1609,7 +1609,7 @@ describe Petstore::Client::ObjectSerializer do
     # F316: building a model never validates. An unknown enum string and a value
     # of the wrong type are held as given; only decoding fails on them.
     it 'builds a model with an out of range integer and rejects it when decoded' do
-      built = Petstore::Client::Models::Order.new(quantity: 2147483647)
+      built = Petstore::Client::Models::Order.new(quantity: 2_147_483_647)
       _(built.quantity).must_equal 2_147_483_647
       _ { Petstore::Client::ObjectSerializer.deserialize('{"quantity":2147483648}', 'Order') }
         .must_raise Petstore::Client::Errors::SerializationException
@@ -3364,7 +3364,7 @@ describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, contain
 
     _(Petstore::Client::ObjectSerializer.deserialize(json, 'Object')).must_equal({ a: nested })
 
-    deep = '[' * 1001 + ']' * 1001
+    deep = ('[' * 1001) + (']' * 1001)
     error = _ { Petstore::Client::ObjectSerializer.deserialize(deep, 'Object') }
             .must_raise Petstore::Client::Errors::SerializationException
     _(error.message).must_include 'JSON nesting depth 1001 exceeds limit 1000'

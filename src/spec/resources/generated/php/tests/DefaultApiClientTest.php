@@ -1090,6 +1090,7 @@ test('cancelling the client token aborts a request in flight with the cancellati
     expect($caught)->not->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
     expect($caught)->not->toBeInstanceOf(\PetstoreClient\Errors\ApiException::class);
     expect($caught)->not->toBeInstanceOf(\PetstoreClient\Errors\NetworkTimeoutException::class);
+    assert($caught instanceof \Throwable);
     expect($caught->getMessage())->toBe('The call was cancelled');
 });
 

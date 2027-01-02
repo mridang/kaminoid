@@ -138,6 +138,7 @@ test('a discovery response with a failing status raises the matching error class
         $caught = $e;
     }
 
+    assert(class_exists($errorClass));
     expect($caught)->toBeInstanceOf($errorClass);
     expect($caught?->getStatusCode())->toBe($status);
 })->with([
@@ -901,7 +902,7 @@ test('rediscovery keeps the pkce verifier of the authorization url', function ()
     expect($client->capturedRequests)->toHaveCount(3);
     parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
     expect($query['code_challenge_method'] ?? null)->toBe('S256');
-    expect(preg_match('/^[A-Za-z0-9_-]{43}$/', $query['nonce'] ?? ''))->toBe(1);
+    expect(preg_match('/^[A-Za-z0-9_-]{43}$/', is_string($query['nonce'] ?? null) ? $query['nonce'] : ''))->toBe(1);
     parse_str((string) $client->capturedRequests[2]['body'], $form);
     $verifier = is_string($form['code_verifier'] ?? null) ? $form['code_verifier'] : '';
     expect($verifier)->not->toBe('');

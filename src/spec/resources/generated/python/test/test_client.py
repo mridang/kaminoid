@@ -1228,7 +1228,7 @@ class TestClientCloseState:
         client = DefaultApiClient(TransportOptions.builder().build())
         client.close()
 
-        assert client.close() is None
+        client.close()
         assert client._closed is True
 
 

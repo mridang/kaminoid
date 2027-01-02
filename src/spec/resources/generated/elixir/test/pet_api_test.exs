@@ -61,7 +61,7 @@ defmodule PetstoreClient.Api.PetApiTest do
 
   test "adding a pet sends the pet and returns the stored pet", %{api: api} do
     pet = %PetstoreClient.Models.Pet{
-      id: 12345,
+      id: 12_345,
       name: "TestDog",
       photo_urls: ["http://example.com/photo.jpg"],
       status: "available"

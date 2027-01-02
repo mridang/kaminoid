@@ -2510,7 +2510,7 @@ test('add pet treatment sends the chosen any of variant as the body', function (
     expect($client->requests[0]['url'])->toBe('http://api.invalid/pet/7/treatment');
     expect($client->requests[0]['headers']['Content-Type'] ?? null)->toBe('application/json');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(json_decode((string) $client->requests[0]['body'], true))->toBe(['drugName' => 'aspirin', 'dosage' => '5mg']);
+    expect(json_decode(is_string($client->requests[0]['body']) ? $client->requests[0]['body'] : '', true))->toBe(['drugName' => 'aspirin', 'dosage' => '5mg']);
     expect($result)->toBeInstanceOf(\PetstoreClient\Models\PetTreatment::class);
     expect($result->getActualInstance())->toBeInstanceOf(\PetstoreClient\Models\Medication::class);
 });

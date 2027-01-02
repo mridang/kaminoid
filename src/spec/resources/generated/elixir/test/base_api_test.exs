@@ -10193,7 +10193,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     order = %PetstoreClient.Models.Order{
       id: 1,
-      pet_id: 12345,
+      pet_id: 12_345,
       quantity: 1,
       status: :placed,
       complete: false
@@ -10204,7 +10204,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert with_order.method == :post
     body = IO.iodata_to_binary(with_order.body)
     assert String.starts_with?(body, "{")
-    assert Jason.decode!(body)["petId"] == 12345
+    assert Jason.decode!(body)["petId"] == 12_345
     assert with_order.headers["Content-Type"] == "application/json"
   end
 

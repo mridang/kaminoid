@@ -1549,6 +1549,7 @@ class TestCollectionsOfModelsUseTheModelWireForm:
         back = ObjectSerializer().deserialize(
             ObjectSerializer().serialize(order), Order
         )
+        assert back is not None
         assert back.ship_date == instant
 
     def test_byte_values_are_written_as_encoded_text_including_each_element_of_a_list_of_bytes(

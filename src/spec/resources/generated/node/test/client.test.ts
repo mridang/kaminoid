@@ -754,7 +754,7 @@ describe("scheme authenticators the spec declares", () => {
   const host = "https://api.example.com";
 
   test("an API key configured for one location is never sent at another location", () => {
-    for (const [_name, auth, location, expected] of [
+    for (const [, auth, location, expected] of [
       [
         "ApiKeyHeaderAuthenticator",
         new ApiKeyHeaderAuthenticator(host, "k-1"),

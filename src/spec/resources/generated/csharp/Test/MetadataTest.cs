@@ -520,8 +520,8 @@ public class MetadataTest
             description,
             StringComparison.Ordinal
         );
-        Assert.DoesNotContain("&amp;", description, StringComparison.Ordinal);
-        Assert.DoesNotContain("&quot;", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "amp;", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "quot;", description, StringComparison.Ordinal);
         Assert.DoesNotContain("&#", description, StringComparison.Ordinal);
     }
 
@@ -763,8 +763,8 @@ public class MetadataTest
             account,
             StringComparison.Ordinal
         );
-        Assert.DoesNotContain("&lt;", account, StringComparison.Ordinal);
-        Assert.DoesNotContain("&amp;", account, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "lt;", account, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "amp;", account, StringComparison.Ordinal);
     }
 
     [Theory(

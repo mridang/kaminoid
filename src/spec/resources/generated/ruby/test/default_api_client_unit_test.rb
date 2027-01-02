@@ -4621,8 +4621,14 @@ describe 'DefaultApiClientUnit' do
   it 'a head request redirected with a 303 stays head rather than becoming get' do
     requested = []
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.head('/see') { |env| requested << [env.method, env.url.path]; [303, { 'location' => '/other' }, ''] }
-      stub.head('/other') { |env| requested << [env.method, env.url.path]; [200, {}, ''] }
+      stub.head('/see') do |env|
+        requested << [env.method, env.url.path]
+        [303, { 'location' => '/other' }, '']
+      end
+      stub.head('/other') do |env|
+        requested << [env.method, env.url.path]
+        [200, {}, '']
+      end
     end
     transport = Petstore::Client::TransportOptions.builder.follow_redirects(true).build
     client = Petstore::Client::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))

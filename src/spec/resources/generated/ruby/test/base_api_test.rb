@@ -922,7 +922,7 @@ describe Petstore::Client::Api::BaseApi do
   end
 
   it 'a per call timeout longer than the client timeout lets a slow response complete' do
-    slow_url = mount do |socket, head|
+    slow_url = mount do |socket, _head|
       sleep 0.5
       RawHttp.reply(socket, 200, 'application/json', '{}')
     end
