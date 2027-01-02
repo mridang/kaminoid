@@ -191,3 +191,5 @@ class Petstore::Client::Models::DossierOrigin < Dry::Struct | models are Dry::St
 class Petstore::Client::Models::DossierTag < Dry::Struct | models are Dry::Struct classes by design, so the dry-struct API (new, attributes, schema) is part of every model
 class Petstore::Client::Models::PackageRoots < Dry::Struct | models are Dry::Struct classes by design, so the dry-struct API (new, attributes, schema) is part of every model
 class Petstore::Client::Models::Quota < Dry::Struct | models are Dry::Struct classes by design, so the dry-struct API (new, attributes, schema) is part of every model
+Petstore::Client::TransportOptions#http_client() [doc return: Faraday::Connection, nil] | the caller may supply its own Faraday connection as the transport
+Petstore::Client::TransportOptions::Builder#http_client(val) [doc param val: Faraday::Connection, nil; return: self] | the caller may supply its own Faraday connection as the transport

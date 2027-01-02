@@ -2220,16 +2220,18 @@ PetstoreClient.Auth.DigestAuthenticator: public .ctor(string host, string userna
 PetstoreClient.Auth.DigestAuthenticator: public override System.Collections.Generic.Dictionary<string, string> GetAuthHeaders()
 PetstoreClient.Auth.DigestAuthenticator: public override string GetHost()
 PetstoreClient.Auth.DigestAuthenticator: public override string ToString()
+PetstoreClient.Auth.IAccessTokenInvalidating: public default void InvalidateRefusedToken(string refusedToken)
+PetstoreClient.Auth.IAccessTokenInvalidating: public void InvalidateAccessToken()
 PetstoreClient.Auth.IAuthenticator: public System.Collections.Generic.Dictionary<string, string> GetAuthHeaders()
 PetstoreClient.Auth.IAuthenticator: public default System.Collections.Generic.Dictionary<string, string> GetCookieParams()
 PetstoreClient.Auth.IAuthenticator: public default System.Collections.Generic.Dictionary<string, string> GetQueryParams()
 PetstoreClient.Auth.IAuthenticator: public default System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<string, string>> GetAuthHeadersAsync()
 PetstoreClient.Auth.IAuthenticator: public default System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<string, string>> GetAuthHeadersAsync(System.Threading.CancellationToken cancellationToken)
 PetstoreClient.Auth.IAuthenticator: public string GetHost()
+PetstoreClient.Auth.IChallengeAuthenticator: public bool AcceptChallenge(string wwwAuthenticate)
+PetstoreClient.Auth.IChallengeAuthenticator: public string? Authorization(string method, string requestTarget)
 PetstoreClient.Auth.IHttpAwareAuthenticator: public default PetstoreClient.Auth.IHttpAwareAuthenticator WithScopes(System.Collections.Generic.IReadOnlyList<string> scopes)
 PetstoreClient.Auth.IHttpAwareAuthenticator: public void SetApiClient(PetstoreClient.IApiClient apiClient)
-PetstoreClient.Auth.IInvalidatableAuthenticator: public default void InvalidateRefusedToken(string refusedToken)
-PetstoreClient.Auth.IInvalidatableAuthenticator: public void InvalidateAccessToken()
 PetstoreClient.Auth.InternalApiKeyAuthenticator: public .ctor(string host, string? apiKey = null)
 PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator: public .ctor(string host, string? clientId = null, string? clientSecret = null, System.Uri? redirectUri = null)
 PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator: public .ctor(string host, string? clientId = null, string? clientSecret = null)
@@ -2337,6 +2339,7 @@ PetstoreClient.Auth.OAuth.OAuth2TokenManager: public PetstoreClient.Auth.OAuth.O
 PetstoreClient.Auth.OAuth.OAuth2TokenManager: public System.Threading.Tasks.Task RevokeTokenAsync(System.Uri? revocationUrl, System.Collections.Generic.Dictionary<string, string>? parameters = null, System.Collections.Generic.Dictionary<string, string>? extraHeaders = null, System.Threading.CancellationToken cancellationToken = default)
 PetstoreClient.Auth.OAuth.OAuth2TokenManager: public System.Threading.Tasks.Task<string> ExchangeAsync(System.Uri tokenUrl, System.Collections.Generic.Dictionary<string, string> parameters, System.Collections.Generic.Dictionary<string, string>? extraHeaders = null, System.Action<string?>? idTokenCheck = null, System.Threading.CancellationToken cancellationToken = default)
 PetstoreClient.Auth.OAuth.OAuth2TokenManager: public System.Threading.Tasks.Task<string> GetAccessTokenAsync(System.Uri tokenUrl, System.Collections.Generic.Dictionary<string, string> parameters, System.Collections.Generic.Dictionary<string, string>? extraHeaders = null, System.Uri? refreshUrl = null, System.Threading.CancellationToken cancellationToken = default)
+PetstoreClient.Auth.OAuth.OAuth2TokenManager: public bool IsExchanged { get; }
 PetstoreClient.Auth.OAuth.OAuth2TokenManager: public string? RefreshToken { get; }
 PetstoreClient.Auth.OAuth.OAuth2TokenManager: public void InvalidateAccessToken()
 PetstoreClient.Auth.OAuth.OAuth2TokenManager: public void InvalidateRefusedToken(string refusedToken)
@@ -2500,26 +2503,20 @@ PetstoreClient.DefaultApiClient: public System.Threading.Tasks.Task<PetstoreClie
 PetstoreClient.DefaultApiClient: public System.Threading.Tasks.Task<PetstoreClient.ApiStreamResponse> SendStreamingAsync(string method, System.Uri url, System.Collections.Generic.Dictionary<string, string> headers, object? body, System.Func<System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<string, string>>>? refreshHeaders, int? timeout, int? maxRetries, int? idleTimeout, System.Action<PetstoreClient.RetryInfo>? onRetry, System.Threading.CancellationToken cancellationToken)
 PetstoreClient.DefaultApiClient: public System.Threading.Tasks.Task<PetstoreClient.ApiStreamResponse> SendStreamingAsync(string method, System.Uri url, System.Collections.Generic.Dictionary<string, string> headers, object? body, System.Func<System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<string, string>>>? refreshHeaders, int? timeout, int? maxRetries, int? idleTimeout, System.Threading.CancellationToken cancellationToken)
 PetstoreClient.DefaultApiClient: public System.TimeProvider TimeProvider { get; }
-PetstoreClient.DefaultApiClient: public bool CompressesRequestsFor(System.Collections.Generic.IReadOnlyList<string> omitDefaultHeaders)
+PetstoreClient.DefaultApiClient: public bool CompressRequestsFor(System.Collections.Generic.IReadOnlyList<string> omitDefaultHeaders)
 PetstoreClient.DefaultApiClient: public bool Jitter { get; }
-PetstoreClient.DefaultApiClient: public static readonly System.Collections.Generic.IReadOnlySet<string> SensitiveHeaderNames
-PetstoreClient.DefaultApiClient: public static string BuildFilenameDirective(string filename)
-PetstoreClient.DefaultApiClient: public static string Rfc5987EncodeValue(string s)
-PetstoreClient.DefaultApiClient: public static void ValidateMultipartFieldName(string? name)
-PetstoreClient.DefaultApiClient: public static void ValidateMultipartFilename(string? filename)
 PetstoreClient.DefaultApiClient: public string? AttemptHeaderFor(System.Collections.Generic.IReadOnlyList<string> omitDefaultHeaders)
 PetstoreClient.DefaultApiClient: public string? IdempotencyHeader { get; }
 PetstoreClient.DefaultApiClient: public string? IdempotencyHeaderFor(System.Collections.Generic.IReadOnlyList<string> omitDefaultHeaders)
-PetstoreClient.DefaultApiClient: public string? ProxyAuthorizationHeader { get; }
 PetstoreClient.DefaultApiClient: public void Dispose()
 PetstoreClient.Errors.AccessRefusalException: public .ctor()
 PetstoreClient.Errors.AccessRefusalException: public .ctor(string message)
-PetstoreClient.Errors.AccessRefusalException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.AccessRefusal? errorBody = null)
+PetstoreClient.Errors.AccessRefusalException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.AccessRefusal? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.AccessRefusalException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.AccessRefusalException: public static PetstoreClient.Errors.ApiException FromErrorResponse(string requestMethod, string requestPath, int statusCode, PetstoreClient.ResponseHeaders? responseHeaders, string? responseBody)
 PetstoreClient.Errors.AccessRefusalException: public virtual PetstoreClient.Models.AccessRefusal? ErrorBody { get; }
 PetstoreClient.Errors.ApiException: public .ctor()
-PetstoreClient.Errors.ApiException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.ApiException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ApiException: public .ctor(int statusCode, string message, System.Exception innerException)
 PetstoreClient.Errors.ApiException: public .ctor(string message)
 PetstoreClient.Errors.ApiException: public .ctor(string message, System.Exception innerException)
@@ -2537,70 +2534,72 @@ PetstoreClient.Errors.ApiException: public virtual bool IsRetryable { get; }
 PetstoreClient.Errors.ApiException: public virtual object? ErrorBody { get; }
 PetstoreClient.Errors.BadGatewayException: public .ctor()
 PetstoreClient.Errors.BadGatewayException: public .ctor(string message)
-PetstoreClient.Errors.BadGatewayException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.BadGatewayException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.BadGatewayException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.BadRequestException: public .ctor()
 PetstoreClient.Errors.BadRequestException: public .ctor(string message)
-PetstoreClient.Errors.BadRequestException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.BadRequestException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.BadRequestException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ClientException: public .ctor()
-PetstoreClient.Errors.ClientException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.ClientException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ClientException: public .ctor(int statusCode, string message, System.Exception innerException)
 PetstoreClient.Errors.ClientException: public .ctor(string message)
 PetstoreClient.Errors.ClientException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ConflictException: public .ctor()
 PetstoreClient.Errors.ConflictException: public .ctor(string message)
-PetstoreClient.Errors.ConflictException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.ConflictException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ConflictException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ForbiddenException: public .ctor()
 PetstoreClient.Errors.ForbiddenException: public .ctor(string message)
-PetstoreClient.Errors.ForbiddenException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.ForbiddenException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ForbiddenException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.GatewayTimeoutException: public .ctor()
 PetstoreClient.Errors.GatewayTimeoutException: public .ctor(string message)
-PetstoreClient.Errors.GatewayTimeoutException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.GatewayTimeoutException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.GatewayTimeoutException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.GoneException: public .ctor()
 PetstoreClient.Errors.GoneException: public .ctor(string message)
-PetstoreClient.Errors.GoneException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.GoneException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.GoneException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.InternalServerErrorException: public .ctor()
 PetstoreClient.Errors.InternalServerErrorException: public .ctor(string message)
-PetstoreClient.Errors.InternalServerErrorException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.InternalServerErrorException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.InternalServerErrorException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.LockedException: public .ctor()
 PetstoreClient.Errors.LockedException: public .ctor(string message)
-PetstoreClient.Errors.LockedException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.LockedException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.LockedException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.MemberNotFoundException: public .ctor()
 PetstoreClient.Errors.MemberNotFoundException: public .ctor(string message)
-PetstoreClient.Errors.MemberNotFoundException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.MemberNotFound? errorBody = null)
+PetstoreClient.Errors.MemberNotFoundException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.MemberNotFound? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.MemberNotFoundException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.MemberNotFoundException: public static PetstoreClient.Errors.ApiException FromErrorResponse(string requestMethod, string requestPath, int statusCode, PetstoreClient.ResponseHeaders? responseHeaders, string? responseBody)
 PetstoreClient.Errors.MemberNotFoundException: public virtual PetstoreClient.Models.MemberNotFound? ErrorBody { get; }
 PetstoreClient.Errors.MethodNotAllowedException: public .ctor()
 PetstoreClient.Errors.MethodNotAllowedException: public .ctor(string message)
-PetstoreClient.Errors.MethodNotAllowedException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.MethodNotAllowedException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.MethodNotAllowedException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.NetworkException: public .ctor()
 PetstoreClient.Errors.NetworkException: public .ctor(string message)
 PetstoreClient.Errors.NetworkException: public .ctor(string message, System.Exception innerException)
+PetstoreClient.Errors.NetworkException: public .ctor(string message, System.Exception innerException, string? requestMethod, string? requestPath)
 PetstoreClient.Errors.NetworkTimeoutException: public .ctor()
 PetstoreClient.Errors.NetworkTimeoutException: public .ctor(string message)
 PetstoreClient.Errors.NetworkTimeoutException: public .ctor(string message, System.Exception innerException)
+PetstoreClient.Errors.NetworkTimeoutException: public .ctor(string message, System.Exception innerException, string? requestMethod, string? requestPath)
 PetstoreClient.Errors.NotFoundException: public .ctor()
 PetstoreClient.Errors.NotFoundException: public .ctor(string message)
-PetstoreClient.Errors.NotFoundException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.NotFoundException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.NotFoundException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.NotImplementedModelException: public .ctor()
 PetstoreClient.Errors.NotImplementedModelException: public .ctor(string message)
-PetstoreClient.Errors.NotImplementedModelException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.NotImplemented? errorBody = null)
+PetstoreClient.Errors.NotImplementedModelException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.NotImplemented? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.NotImplementedModelException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.NotImplementedModelException: public static PetstoreClient.Errors.ApiException FromErrorResponse(string requestMethod, string requestPath, int statusCode, PetstoreClient.ResponseHeaders? responseHeaders, string? responseBody)
 PetstoreClient.Errors.NotImplementedModelException: public virtual PetstoreClient.Models.NotImplemented? ErrorBody { get; }
 PetstoreClient.Errors.NotImplementedStatusException: public .ctor()
 PetstoreClient.Errors.NotImplementedStatusException: public .ctor(string message)
-PetstoreClient.Errors.NotImplementedStatusException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.NotImplementedStatusException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.NotImplementedStatusException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.OAuth2ServerException: public .ctor(int statusCode, string? code, string? description, string? uri, string rawBody)
 PetstoreClient.Errors.OAuth2ServerException: public int StatusCode { get; }
@@ -2612,7 +2611,7 @@ PetstoreClient.Errors.OAuth2TokenException: public .ctor(string message)
 PetstoreClient.Errors.OAuth2TokenException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.OpenAPIException: public .ctor()
 PetstoreClient.Errors.OpenAPIException: public .ctor(string message)
-PetstoreClient.Errors.OpenAPIException: public .ctor(string message, System.Exception innerException)
+PetstoreClient.Errors.OpenAPIException: public .ctor(string message, System.Exception? innerException)
 PetstoreClient.Errors.PaginationException: public .ctor()
 PetstoreClient.Errors.PaginationException: public .ctor(string message)
 PetstoreClient.Errors.PaginationException: public .ctor(string message, System.Exception innerException)
@@ -2620,20 +2619,20 @@ PetstoreClient.Errors.PaginationException: public .ctor(string message, string? 
 PetstoreClient.Errors.PaginationException: public string? RequestPath { get; }
 PetstoreClient.Errors.PayloadTooLargeException: public .ctor()
 PetstoreClient.Errors.PayloadTooLargeException: public .ctor(string message)
-PetstoreClient.Errors.PayloadTooLargeException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.PayloadTooLargeException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.PayloadTooLargeException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.PaymentRequiredException: public .ctor()
 PetstoreClient.Errors.PaymentRequiredException: public .ctor(string message)
-PetstoreClient.Errors.PaymentRequiredException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.PaymentRequiredException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.PaymentRequiredException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ProjectNotFoundException: public .ctor()
 PetstoreClient.Errors.ProjectNotFoundException: public .ctor(string message)
-PetstoreClient.Errors.ProjectNotFoundException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.ProjectNotFound? errorBody = null)
+PetstoreClient.Errors.ProjectNotFoundException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.ProjectNotFound? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ProjectNotFoundException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ProjectNotFoundException: public static PetstoreClient.Errors.ApiException FromErrorResponse(string requestMethod, string requestPath, int statusCode, PetstoreClient.ResponseHeaders? responseHeaders, string? responseBody)
 PetstoreClient.Errors.ProjectNotFoundException: public virtual PetstoreClient.Models.ProjectNotFound? ErrorBody { get; }
 PetstoreClient.Errors.RejectedRequestException: public .ctor()
-PetstoreClient.Errors.RejectedRequestException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.RejectedRequest? errorBody = null)
+PetstoreClient.Errors.RejectedRequestException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.RejectedRequest? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.RejectedRequestException: public .ctor(int statusCode, string message, System.Exception innerException)
 PetstoreClient.Errors.RejectedRequestException: public .ctor(string message)
 PetstoreClient.Errors.RejectedRequestException: public .ctor(string message, System.Exception innerException)
@@ -2641,7 +2640,7 @@ PetstoreClient.Errors.RejectedRequestException: public static PetstoreClient.Err
 PetstoreClient.Errors.RejectedRequestException: public virtual PetstoreClient.Models.RejectedRequest? ErrorBody { get; }
 PetstoreClient.Errors.RequestTimeoutException: public .ctor()
 PetstoreClient.Errors.RequestTimeoutException: public .ctor(string message)
-PetstoreClient.Errors.RequestTimeoutException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.RequestTimeoutException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.RequestTimeoutException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ResponseTooLargeException: public .ctor()
 PetstoreClient.Errors.ResponseTooLargeException: public .ctor(int statusCode, long limit, PetstoreClient.ResponseHeaders? responseHeaders)
@@ -2651,7 +2650,7 @@ PetstoreClient.Errors.ResponseTooLargeException: public long Limit { get; }
 PetstoreClient.Errors.ResponseTooLargeException: public override bool IsRetryable { get; }
 PetstoreClient.Errors.ResponseTooLargeModelException: public .ctor()
 PetstoreClient.Errors.ResponseTooLargeModelException: public .ctor(string message)
-PetstoreClient.Errors.ResponseTooLargeModelException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.ResponseTooLarge? errorBody = null)
+PetstoreClient.Errors.ResponseTooLargeModelException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.ResponseTooLarge? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ResponseTooLargeModelException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ResponseTooLargeModelException: public static PetstoreClient.Errors.ApiException FromErrorResponse(string requestMethod, string requestPath, int statusCode, PetstoreClient.ResponseHeaders? responseHeaders, string? responseBody)
 PetstoreClient.Errors.ResponseTooLargeModelException: public virtual PetstoreClient.Models.ResponseTooLarge? ErrorBody { get; }
@@ -2664,16 +2663,16 @@ PetstoreClient.Errors.SerializationException: public string? RequestMethod { get
 PetstoreClient.Errors.SerializationException: public string? RequestPath { get; }
 PetstoreClient.Errors.SerializationException: public string? ResponseBody { get; }
 PetstoreClient.Errors.ServerException: public .ctor()
-PetstoreClient.Errors.ServerException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.ServerException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ServerException: public .ctor(int statusCode, string message, System.Exception innerException)
 PetstoreClient.Errors.ServerException: public .ctor(string message)
 PetstoreClient.Errors.ServerException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.ServiceUnavailableException: public .ctor()
 PetstoreClient.Errors.ServiceUnavailableException: public .ctor(string message)
-PetstoreClient.Errors.ServiceUnavailableException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.ServiceUnavailableException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.ServiceUnavailableException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.StateConflictException: public .ctor()
-PetstoreClient.Errors.StateConflictException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.StateConflict? errorBody = null)
+PetstoreClient.Errors.StateConflictException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.StateConflict? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.StateConflictException: public .ctor(int statusCode, string message, System.Exception innerException)
 PetstoreClient.Errors.StateConflictException: public .ctor(string message)
 PetstoreClient.Errors.StateConflictException: public .ctor(string message, System.Exception innerException)
@@ -2682,16 +2681,18 @@ PetstoreClient.Errors.StateConflictException: public virtual PetstoreClient.Mode
 PetstoreClient.Errors.StreamException: public .ctor()
 PetstoreClient.Errors.StreamException: public .ctor(string message)
 PetstoreClient.Errors.StreamException: public .ctor(string message, System.Exception innerException)
+PetstoreClient.Errors.StreamException: public .ctor(string message, System.Exception innerException, string? requestMethod, string? requestPath)
 PetstoreClient.Errors.TooManyRequestsException: public .ctor()
 PetstoreClient.Errors.TooManyRequestsException: public .ctor(string message)
-PetstoreClient.Errors.TooManyRequestsException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.TooManyRequestsException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null, System.TimeSpan? retryAfter = null)
 PetstoreClient.Errors.TooManyRequestsException: public .ctor(string message, System.Exception innerException)
+PetstoreClient.Errors.TooManyRequestsException: public System.TimeSpan? RetryAfter { get; }
 PetstoreClient.Errors.UnauthorizedException: public .ctor()
 PetstoreClient.Errors.UnauthorizedException: public .ctor(string message)
-PetstoreClient.Errors.UnauthorizedException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.UnauthorizedException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.UnauthorizedException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.UnexpectedFailureException: public .ctor()
-PetstoreClient.Errors.UnexpectedFailureException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.UnexpectedFailure? errorBody = null)
+PetstoreClient.Errors.UnexpectedFailureException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.UnexpectedFailure? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.UnexpectedFailureException: public .ctor(int statusCode, string message, System.Exception innerException)
 PetstoreClient.Errors.UnexpectedFailureException: public .ctor(string message)
 PetstoreClient.Errors.UnexpectedFailureException: public .ctor(string message, System.Exception innerException)
@@ -2699,14 +2700,14 @@ PetstoreClient.Errors.UnexpectedFailureException: public static PetstoreClient.E
 PetstoreClient.Errors.UnexpectedFailureException: public virtual PetstoreClient.Models.UnexpectedFailure? ErrorBody { get; }
 PetstoreClient.Errors.UnprocessableEntityException: public .ctor()
 PetstoreClient.Errors.UnprocessableEntityException: public .ctor(string message)
-PetstoreClient.Errors.UnprocessableEntityException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.UnprocessableEntityException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.UnprocessableEntityException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.UnsupportedMediaTypeException: public .ctor()
 PetstoreClient.Errors.UnsupportedMediaTypeException: public .ctor(string message)
-PetstoreClient.Errors.UnsupportedMediaTypeException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null)
+PetstoreClient.Errors.UnsupportedMediaTypeException: public .ctor(string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, object? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.UnsupportedMediaTypeException: public .ctor(string message, System.Exception innerException)
 PetstoreClient.Errors.UpstreamFailureException: public .ctor()
-PetstoreClient.Errors.UpstreamFailureException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.UpstreamFailure? errorBody = null)
+PetstoreClient.Errors.UpstreamFailureException: public .ctor(int statusCode, string message, PetstoreClient.ResponseHeaders? responseHeaders = null, string? responseBody = null, PetstoreClient.Models.UpstreamFailure? errorBody = null, System.Exception? innerException = null, string? requestMethod = null, string? requestPath = null)
 PetstoreClient.Errors.UpstreamFailureException: public .ctor(int statusCode, string message, System.Exception innerException)
 PetstoreClient.Errors.UpstreamFailureException: public .ctor(string message)
 PetstoreClient.Errors.UpstreamFailureException: public .ctor(string message, System.Exception innerException)
@@ -2726,7 +2727,7 @@ PetstoreClient.IApiClient: public default System.Threading.Tasks.Task<PetstoreCl
 PetstoreClient.IApiClient: public default System.Threading.Tasks.Task<PetstoreClient.ApiStreamResponse> SendStreamingAsync(string method, System.Uri url, System.Collections.Generic.Dictionary<string, string> headers, object? body, System.Func<System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<string, string>>>? refreshHeaders, int? timeout, int? maxRetries, int? idleTimeout, System.Action<PetstoreClient.RetryInfo>? onRetry, System.Threading.CancellationToken cancellationToken)
 PetstoreClient.IApiClient: public default System.Threading.Tasks.Task<PetstoreClient.ApiStreamResponse> SendStreamingAsync(string method, System.Uri url, System.Collections.Generic.Dictionary<string, string> headers, object? body, System.Func<System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<string, string>>>? refreshHeaders, int? timeout, int? maxRetries, int? idleTimeout, System.Threading.CancellationToken cancellationToken)
 PetstoreClient.IApiClient: public default System.TimeProvider TimeProvider { get; }
-PetstoreClient.IApiClient: public default bool CompressesRequestsFor(System.Collections.Generic.IReadOnlyList<string> omitDefaultHeaders)
+PetstoreClient.IApiClient: public default bool CompressRequestsFor(System.Collections.Generic.IReadOnlyList<string> omitDefaultHeaders)
 PetstoreClient.IApiClient: public default bool Jitter { get; }
 PetstoreClient.IApiClient: public default string? AttemptHeaderFor(System.Collections.Generic.IReadOnlyList<string> omitDefaultHeaders)
 PetstoreClient.IApiClient: public default string? IdempotencyHeader { get; }
@@ -6001,7 +6002,9 @@ PetstoreClient.Page<T, TCursor>: public override string ToString()
 PetstoreClient.Paginator<T, TCursor>: public System.Collections.Generic.IAsyncEnumerable<PetstoreClient.Page<T?, TCursor?>> Pages()
 PetstoreClient.Paginator<T, TCursor>: public System.Collections.Generic.IAsyncEnumerable<T?> Items()
 PetstoreClient.Paginator<T, TCursor>: public System.Collections.Generic.IAsyncEnumerator<T?> GetAsyncEnumerator(System.Threading.CancellationToken cancellationToken = default)
-PetstoreClient.PatchValue<T>: public .ctor(T? value)
+PetstoreClient.PatchValue: public static PetstoreClient.PatchValue<T?> Absent<T>()
+PetstoreClient.PatchValue: public static PetstoreClient.PatchValue<T?> Of<T>(T? value)
+PetstoreClient.PatchValue: public static PetstoreClient.PatchValue<T?> OfNull<T>()
 PetstoreClient.PatchValue<T>: public T? Value { get; }
 PetstoreClient.PatchValue<T>: public bool Equals(PetstoreClient.PatchValue<T?> other)
 PetstoreClient.PatchValue<T>: public bool IsAbsent { get; }
@@ -6187,12 +6190,12 @@ public class PetstoreClient.Auth.ApiKeyAuthenticator : PetstoreClient.Auth.BaseA
 public class PetstoreClient.Auth.BasicAuthenticator : PetstoreClient.Auth.BaseAuthenticator
 public class PetstoreClient.Auth.BearerAuthenticator : PetstoreClient.Auth.BaseAuthenticator
 public class PetstoreClient.Auth.DigestAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IChallengeAuthenticator
-public class PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IHttpAwareAuthenticator, PetstoreClient.Auth.IInvalidatableAuthenticator
-public class PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IHttpAwareAuthenticator, PetstoreClient.Auth.IInvalidatableAuthenticator
-public class PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IHttpAwareAuthenticator, PetstoreClient.Auth.IInvalidatableAuthenticator
+public class PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IAccessTokenInvalidating, PetstoreClient.Auth.IHttpAwareAuthenticator
+public class PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IAccessTokenInvalidating, PetstoreClient.Auth.IHttpAwareAuthenticator
+public class PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IAccessTokenInvalidating, PetstoreClient.Auth.IHttpAwareAuthenticator
 public class PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IHttpAwareAuthenticator
-public class PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IHttpAwareAuthenticator, PetstoreClient.Auth.IInvalidatableAuthenticator
-public class PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IHttpAwareAuthenticator, PetstoreClient.Auth.IInvalidatableAuthenticator
+public class PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IAccessTokenInvalidating, PetstoreClient.Auth.IHttpAwareAuthenticator
+public class PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator : PetstoreClient.Auth.BaseAuthenticator, PetstoreClient.Auth.IAccessTokenInvalidating, PetstoreClient.Auth.IHttpAwareAuthenticator
 public class PetstoreClient.Errors.AccessRefusalException : PetstoreClient.Errors.ForbiddenException
 public class PetstoreClient.Errors.ApiException : PetstoreClient.Errors.OpenAPIException
 public class PetstoreClient.Errors.BadGatewayException : PetstoreClient.Errors.ServerException
@@ -6324,9 +6327,10 @@ public interface PetstoreClient.Api.IPetApi
 public interface PetstoreClient.Api.IProblemsApi
 public interface PetstoreClient.Api.IStoreApi
 public interface PetstoreClient.Api.ITasksApi
+public interface PetstoreClient.Auth.IAccessTokenInvalidating : PetstoreClient.Auth.IAuthenticator
 public interface PetstoreClient.Auth.IAuthenticator
+public interface PetstoreClient.Auth.IChallengeAuthenticator
 public interface PetstoreClient.Auth.IHttpAwareAuthenticator : PetstoreClient.Auth.IAuthenticator
-public interface PetstoreClient.Auth.IInvalidatableAuthenticator : PetstoreClient.Auth.IAuthenticator
 public interface PetstoreClient.IApiClient : System.IDisposable
 public interface PetstoreClient.IApiResult
 public interface PetstoreClient.ICallHook
@@ -6721,6 +6725,7 @@ public sealed record PetstoreClient.RetryInfo : System.IEquatable<PetstoreClient
 public sealed record PetstoreClient.SecurityRequirement : System.IEquatable<PetstoreClient.SecurityRequirement>
 public sealed record PetstoreClient.ServerSentEvent<T> : System.IEquatable<PetstoreClient.ServerSentEvent<T>>
 public sealed record PetstoreClient.ServerVariable : System.IEquatable<PetstoreClient.ServerVariable>
+public static class PetstoreClient.PatchValue
 public static class PetstoreClient.Servers
 public static class PetstoreClient.TraceContextUtil
 public struct PetstoreClient.PatchValue<T> : System.IEquatable<PetstoreClient.PatchValue<T>>

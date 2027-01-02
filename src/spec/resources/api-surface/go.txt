@@ -158,6 +158,7 @@ const petstore/pkg/models.WrapperInnerModesEnumLow petstore/pkg/models.WrapperIn
 const petstore/pkg/otelhook.ScopeName untyped string = "petstore"
 const petstore/pkg/otelhook.ScopeVersion untyped string = "2.4.1"
 embeds petstore/pkg.RetryObserver petstore/pkg.CallObserver
+embeds petstore/pkg/auth.HttpAwareAuthenticator petstore/pkg/auth.Authenticator
 embeds petstore/pkg/errors.OpenAPIException error
 field petstore/pkg.ApiHttpResponse.Body string
 field petstore/pkg.ApiHttpResponse.Headers petstore/pkg.ResponseHeaders
@@ -2026,12 +2027,14 @@ method (*petstore/pkg.TasksApi).GetCurrentTaskWithHTTPInfo(context.Context, ...p
 method (*petstore/pkg.TasksApi).GetCurrentTaskWithStreamingResponse(context.Context, ...petstore/pkg.RequestOption) (*petstore/pkg.ByteStream, error)
 method (*petstore/pkg.TransportOptions).AttemptHeader() string
 method (*petstore/pkg.TransportOptions).CACertPath() string
+method (*petstore/pkg.TransportOptions).Clock() petstore/pkg.Clock
 method (*petstore/pkg.TransportOptions).CompressRequests() bool
 method (*petstore/pkg.TransportOptions).ContentDecoders() map[string]petstore/pkg.ContentDecoder
 method (*petstore/pkg.TransportOptions).Context() context.Context
 method (*petstore/pkg.TransportOptions).DefaultHeaders() map[string]string
 method (*petstore/pkg.TransportOptions).FollowRedirects() bool
 method (*petstore/pkg.TransportOptions).Http1Only() bool
+method (*petstore/pkg.TransportOptions).HttpClient() petstore/pkg.HttpDoer
 method (*petstore/pkg.TransportOptions).IdempotencyHeader() string
 method (*petstore/pkg.TransportOptions).IdleTimeout() *int
 method (*petstore/pkg.TransportOptions).InjectRequestID() bool
@@ -2047,6 +2050,7 @@ method (*petstore/pkg.TransportOptionsBuilder).AttemptHeader(string) *petstore/p
 method (*petstore/pkg.TransportOptionsBuilder).Build() (*petstore/pkg.TransportOptions, error)
 method (*petstore/pkg.TransportOptionsBuilder).CACertPath(string) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).ClearProxy() *petstore/pkg.TransportOptionsBuilder
+method (*petstore/pkg.TransportOptionsBuilder).Clock(petstore/pkg.Clock) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).CompressRequests(bool) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).ContentDecoder(string, petstore/pkg.ContentDecoder) *petstore/pkg.TransportOptionsBuilder
 method (*petstore/pkg.TransportOptionsBuilder).Context(context.Context) *petstore/pkg.TransportOptionsBuilder
@@ -2258,6 +2262,7 @@ method (*petstore/pkg/errors.ServerException).As(any) bool
 method (*petstore/pkg/errors.StateConflictException).Body() *petstore/pkg/models.StateConflict
 method (*petstore/pkg/errors.StateConflictException).Unwrap() error
 method (*petstore/pkg/errors.StreamException).As(any) bool
+method (*petstore/pkg/errors.TooManyRequestsException).RetryAfter() time.Duration
 method (*petstore/pkg/errors.UnexpectedFailureException).Body() *petstore/pkg/models.UnexpectedFailure
 method (*petstore/pkg/errors.UnexpectedFailureException).Unwrap() error
 method (*petstore/pkg/errors.UpstreamFailureException).Body() *petstore/pkg/models.UpstreamFailure
@@ -5204,10 +5209,6 @@ method petstore/pkg/auth.Authenticator.QueryParams() map[string]string
 method petstore/pkg/auth.ChallengeAuthenticator.AcceptChallenge(string) bool
 method petstore/pkg/auth.ChallengeAuthenticator.Authorization(string, string) (string, bool)
 method petstore/pkg/auth.ContextAuthenticator.AuthHeadersOrErrorContext(context.Context) (map[string]string, error)
-method petstore/pkg/auth.HttpAwareAuthenticator.AuthHeaders() map[string]string
-method petstore/pkg/auth.HttpAwareAuthenticator.CookieParams() map[string]string
-method petstore/pkg/auth.HttpAwareAuthenticator.Host() string
-method petstore/pkg/auth.HttpAwareAuthenticator.QueryParams() map[string]string
 method petstore/pkg/auth.HttpAwareAuthenticator.SetApiClient(petstore/pkg/auth.ApiClient)
 type petstore/pkg.AccessRefusalException = petstore/pkg/errors.AccessRefusalException
 type petstore/pkg.AdoptionsApi struct

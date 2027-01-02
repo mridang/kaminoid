@@ -10,8 +10,9 @@ AUDITR153Options::final String? requestUrl
 AUDITR153Options::final bool Function(RetryInfo, bool)? shouldRetry
 AUDITR153Options::final int? maxRetries
 AUDITR153Options::final int? timeout
-AbstractApiClient::AbstractApiClient(TransportOptions _transportOptions, Client _httpClient, String? _proxyAuthHeader, [bool _ownsClient = true, Clock clock = const SystemClock()]) [uses http:Client]
+AbstractApiClient::AbstractApiClient(TransportOptions _transportOptions, Client _httpClient, String? _proxyAuthHeader, [bool _ownsClient = true]) [uses http:Client]
 AbstractApiClient::CancellationToken? get cancellationToken
+AbstractApiClient::Clock get clock
 AbstractApiClient::Future<ApiHttpResponse> sendAdmittedRequest(String method, String url, Map<String, String> headers, Object? body, {bool noRedirect = false, int? timeout, bool noDefaultHeaders = false, CancellationToken? cancellationToken})
 AbstractApiClient::Future<ApiHttpResponse> sendRequest(String method, String url, Map<String, String> headers, Object? body, {bool noRedirect = false, int? timeout, bool noDefaultHeaders = false, CancellationToken? cancellationToken})
 AbstractApiClient::Future<ApiStreamResponse> sendAdmittedStreaming(String method, String url, Map<String, String> headers, Object? body, {bool noRedirect = false, int? timeout, bool noDefaultHeaders = false, int? idleTimeout, CancellationToken? cancellationToken})
@@ -24,10 +25,9 @@ AbstractApiClient::String? get attemptHeader
 AbstractApiClient::String? get proxyAuthHeader
 AbstractApiClient::Uint8List decompressBytes(Uint8List bytes, String contentEncoding)
 AbstractApiClient::Uint8List decompressBytesWithin(Uint8List bytes, String contentEncoding, int maxBytes)
-AbstractApiClient::bool get compressesRequests
+AbstractApiClient::bool get compressRequests
 AbstractApiClient::bool get jitter
 AbstractApiClient::bool isNetworkError(Object error)
-AbstractApiClient::final Clock clock
 AbstractApiClient::int get maxRetries
 AbstractApiClient::int? get timeoutMillis
 AbstractApiClient::static String decodeText(Uint8List bytes, String contentType)
@@ -714,6 +714,9 @@ Category::final String? name
 Category::final String? type
 Category::final int? id
 Category::int get hashCode
+ChallengeAuthenticator::ChallengeAuthenticator()
+ChallengeAuthenticator::String? authorization(String method, String requestTarget)
+ChallengeAuthenticator::bool acceptChallenge(String wwwAuthenticate)
 Circle::Circle copyWith({String? shapeType, Object? label = copyUnset, double? radius})
 Circle::Circle({String shapeType = 'Circle', String? label, required double radius})
 Circle::Circle.fromJson(Map<String, dynamic> json)
@@ -722,8 +725,8 @@ Circle::String toString()
 Circle::bool ==(Object other)
 Circle::final double radius
 Circle::int get hashCode
-Client::Client({Authenticator? authenticator, Authenticator? petStoreBasic, Authenticator? adminBasic, Authenticator? archiveDigest, Authenticator? petStoreBearer, Authenticator? serviceToken, Authenticator? apiKeyHeader, Authenticator? internalApiKey, Authenticator? apiKeyQuery, Authenticator? sessionCookie, Authenticator? apiKey, Authenticator? machineAuth, Authenticator? legacyAuth, Authenticator? userAuth, Authenticator? browserAuth, Authenticator? deviceAuth, Authenticator? adoptionAuth, Authenticator? pkceAuth, Authenticator? adoptionClientAuth, Authenticator? ssoAuth, Authenticator? partnerAuth, TransportOptions? transportOptions, CallHook? callHook, Map<String, Object?> defaultQueryParams = const {}, Clock? clock})
-Client::Client.withToken({required String host, String? accessToken, FutureOr<String> Function()? tokenProvider, TransportOptions? transportOptions, CallHook? callHook, Map<String, Object?> defaultQueryParams = const {}, Clock? clock})
+Client::Client({Authenticator? authenticator, Authenticator? petStoreBasic, Authenticator? adminBasic, Authenticator? archiveDigest, Authenticator? petStoreBearer, Authenticator? serviceToken, Authenticator? apiKeyHeader, Authenticator? internalApiKey, Authenticator? apiKeyQuery, Authenticator? sessionCookie, Authenticator? apiKey, Authenticator? machineAuth, Authenticator? legacyAuth, Authenticator? userAuth, Authenticator? browserAuth, Authenticator? deviceAuth, Authenticator? adoptionAuth, Authenticator? pkceAuth, Authenticator? adoptionClientAuth, Authenticator? ssoAuth, Authenticator? partnerAuth, TransportOptions? transportOptions, CallHook? callHook, Map<String, Object?> defaultQueryParams = const {}})
+Client::Client.withToken({required String host, String? accessToken, FutureOr<String> Function()? tokenProvider, TransportOptions? transportOptions, CallHook? callHook, Map<String, Object?> defaultQueryParams = const {}})
 Client::Future<ApiResult<Object?>> request(String method, String path, {Map<String, Object?>? query, Map<String, String>? headers, Object? body, RequestOptions? options})
 Client::final AdoptionsApi adoptions
 Client::final DocumentsApi documents
@@ -759,9 +762,8 @@ ClientInterface::TasksApiInterface get tasks
 ClientInterface::void close()
 Clock::Clock()
 Clock::DateTime now()
-Clock::Duration elapsed()
+Clock::Duration monotonic()
 Clock::Future<void> sleep(Duration duration)
-Clock::void Function() schedule(Duration duration, void Function() action)
 ClockedApiClient::Clock get clock
 ClockedApiClient::ClockedApiClient()
 ClockedApiClient::bool get jitter
@@ -925,7 +927,7 @@ DecimalContainers::final List<Decimal>? amounts [uses decimal:Decimal]
 DecimalContainers::final Map<String, Decimal>? amountsByName [uses decimal:Decimal]
 DecimalContainers::final Set<Decimal>? uniqueAmounts [uses decimal:Decimal]
 DecimalContainers::int get hashCode
-DefaultApiClient::DefaultApiClient({TransportOptions? transportOptions, Clock clock = const SystemClock()})
+DefaultApiClient::DefaultApiClient({TransportOptions? transportOptions})
 DefaultApiClient::Future<Uint8List> compressBytes(Uint8List bytes)
 DefaultApiClient::Stream<List<int>> decompressStream(Stream<List<int>> body, String contentEncoding)
 DefaultApiClient::Uint8List decompressBytes(Uint8List bytes, String contentEncoding)
@@ -2718,12 +2720,15 @@ OAuth2ServerException::final String? uri
 OAuth2ServerException::final int statusCode
 OAuth2Token::OAuth2Token({required SecretString accessToken, SecretString? refreshToken, DateTime? expiresAt, List<String> scopes = const []})
 OAuth2Token::String toString()
+OAuth2Token::bool ==(Object other)
 OAuth2Token::final DateTime? expiresAt
 OAuth2Token::final List<String> scopes
 OAuth2Token::final SecretString accessToken
 OAuth2Token::final SecretString? refreshToken
-OAuth2TokenException::OAuth2TokenException(String message)
+OAuth2Token::int get hashCode
+OAuth2TokenException::OAuth2TokenException(String message, {Object? cause})
 OAuth2TokenException::String toString()
+OAuth2TokenException::final Object? cause
 OAuth2TokenException::final String message
 OAuth2TokenManager::Future<String> getAccessToken(String tokenUrl, Map<String, String> params, [Map<String, String> extraHeaders = const {}, String? refreshUrl, CancellationToken? cancellationToken])
 OAuth2TokenManager::Future<String> postForm(String url, Map<String, String> params)
@@ -5045,7 +5050,7 @@ Swatch::enum value red
 Swatch::final String value
 Swatch::static Swatch fromJson(String value)
 SystemClock::DateTime now()
-SystemClock::Duration elapsed()
+SystemClock::Duration monotonic()
 SystemClock::Future<void> sleep(Duration duration)
 SystemClock::SystemClock()
 SystemClock::void Function() schedule(Duration duration, void Function() action)
@@ -5257,7 +5262,8 @@ Token::Token.fromJson(Map<String, dynamic> json)
 Token::bool ==(Object other)
 Token::final String? token
 Token::int get hashCode
-TooManyRequestsException::TooManyRequestsException({String message = '', String? responseBody, ResponseHeaders? responseHeaders, Object? errorBody, Object? cause, String? requestMethod, String? requestPath})
+TooManyRequestsException::TooManyRequestsException({String message = '', String? responseBody, ResponseHeaders? responseHeaders, Object? errorBody, Object? cause, String? requestMethod, String? requestPath, Duration? retryAfter})
+TooManyRequestsException::final Duration? retryAfter
 TraceContextUtil::TraceContextUtil()
 TraceContextUtil::static void Function(Map<String, String>)? propagator
 TraceContextUtil::static void injectTraceContext(Map<String, String> headers)
@@ -5320,6 +5326,7 @@ TransportOptions::Map<String, String> get defaultHeaders
 TransportOptions::String toString()
 TransportOptions::final CancellationToken? cancellationToken
 TransportOptions::final Client? httpClient [uses http:Client]
+TransportOptions::final Clock clock
 TransportOptions::final Map<String, List<int> Function(List<int>)> contentDecoders
 TransportOptions::final String? attemptHeader
 TransportOptions::final String? caCertPath
@@ -5342,6 +5349,7 @@ TransportOptionsBuilder::TransportOptions build()
 TransportOptionsBuilder::TransportOptionsBuilder attemptHeader(String? val)
 TransportOptionsBuilder::TransportOptionsBuilder caCertPath(String? val)
 TransportOptionsBuilder::TransportOptionsBuilder cancellationToken(CancellationToken? val)
+TransportOptionsBuilder::TransportOptionsBuilder clock(Clock val)
 TransportOptionsBuilder::TransportOptionsBuilder compressRequests(bool val)
 TransportOptionsBuilder::TransportOptionsBuilder contentDecoder(String encoding, List<int> Function(List<int>) decoder)
 TransportOptionsBuilder::TransportOptionsBuilder defaultHeader(String name, String value)
@@ -5740,6 +5748,7 @@ abstract class Vessel
 abstract interface class AdoptionsApiInterface
 abstract interface class CallHook
 abstract interface class CallObserver
+abstract interface class ChallengeAuthenticator implements Authenticator
 abstract interface class ClientInterface
 abstract interface class ClockedApiClient
 abstract interface class DocumentsApiInterface
@@ -5839,7 +5848,7 @@ class DeletePetOptions
 class Department
 class DeviceAuthDeviceAuthorizationAuthenticator extends OAuth2DeviceAuthorizationAuthenticator
 class DeviceAuthorization
-class DigestAuthenticator extends BaseAuthenticator
+class DigestAuthenticator extends BaseAuthenticator implements ChallengeAuthenticator
 class DocumentShapes
 class DocumentsApi extends BaseApi implements DocumentsApiInterface
 class DossierClassification
@@ -6148,7 +6157,7 @@ class SubmitTicketOptionsModel
 class SubmitTicketResponseHeaders
 class Subscription
 class Surgery
-class SystemClock extends Clock
+class SystemClock extends Clock implements SchedulingClock
 class Tag
 class Tagged
 class TakeLockOptions

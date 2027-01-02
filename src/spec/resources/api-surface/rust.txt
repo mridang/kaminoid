@@ -2236,13 +2236,13 @@ field petstore::models::WorkspaceChannels::vec_string: Option<Vec<String>>
 field petstore::models::Wrapper::inner: Option<petstore::models::WrapperInner>
 field petstore::models::WrapperInner::extra: Option<String>
 field petstore::models::WrapperInner::modes: Option<Vec<petstore::models::WrapperInnerModesEnum>>
-fn petstore::ApiClient::attempt_header(&self, &[String]) -> Option<String> (provided)
+fn petstore::ApiClient::attempt_header_for(&self, &[String]) -> Option<String> (provided)
 fn petstore::ApiClient::client_cancellation_token(&self) -> Option<tokio_util::CancellationToken> (provided)
 fn petstore::ApiClient::clock(&self) -> Arc<dyn petstore::Clock> (provided)
 fn petstore::ApiClient::close(&self) (provided)
-fn petstore::ApiClient::compresses_requests(&self, &[String]) -> bool (provided)
+fn petstore::ApiClient::compress_requests_for(&self, &[String]) -> bool (provided)
 fn petstore::ApiClient::idempotency_header(&self) -> Option<String> (provided)
-fn petstore::ApiClient::idempotency_header_omitting(&self, &[String]) -> Option<String> (provided)
+fn petstore::ApiClient::idempotency_header_for(&self, &[String]) -> Option<String> (provided)
 fn petstore::ApiClient::is_closed(&self) -> bool (provided)
 fn petstore::ApiClient::jitter(&self) -> bool (provided)
 fn petstore::ApiClient::max_retries(&self) -> u32 (provided)
@@ -4286,6 +4286,7 @@ fn petstore::errors::SerializationException::request_path(&self) -> Option<&str>
 fn petstore::errors::SerializationException::response_body(&self) -> Option<&str>
 fn petstore::errors::SerializationException::response_headers(&self) -> Option<&petstore::ResponseHeaders>
 fn petstore::errors::SerializationException::status_code(&self) -> Option<u16>
+fn petstore::errors::SerializationException::with_response(self, u16, &petstore::ResponseHeaders, &str) -> Self
 fn petstore::errors::ServerException::api_error(&self) -> &petstore::errors::ApiException
 fn petstore::errors::ServiceUnavailableException::server_error(&self) -> &petstore::errors::ServerException
 fn petstore::errors::StateConflictException::error_body(&self) -> &petstore::models::StateConflict
@@ -4293,6 +4294,7 @@ fn petstore::errors::StateConflictException::from_error_response(u16, &petstore:
 fn petstore::errors::StateConflictException::status_error(&self) -> &petstore::errors::ClientException
 fn petstore::errors::StreamException::network_error(&self) -> &petstore::errors::NetworkException
 fn petstore::errors::TooManyRequestsException::client_error(&self) -> &petstore::errors::ClientException
+fn petstore::errors::TooManyRequestsException::retry_after(&self) -> Option<Duration>
 fn petstore::errors::UnauthorizedException::client_error(&self) -> &petstore::errors::ClientException
 fn petstore::errors::UnexpectedFailureException::error_body(&self) -> &petstore::models::UnexpectedFailure
 fn petstore::errors::UnexpectedFailureException::from_error_response(u16, &petstore::ResponseHeaders, &str, Option<&str>, Option<&str>) -> Box<dyn Error + Send + Sync>
@@ -5087,7 +5089,7 @@ fn petstore::proto_duration::option::deserialize<'de, D: serde::Deserializer<'de
 fn petstore::proto_duration::option::serialize<S: serde::Serializer>(&Option<chrono::TimeDelta>, S) -> Result<<S as serde::Serializer>::Ok, <S as serde::Serializer>::Error>
 fn petstore::proto_duration::parse(&str) -> Result<chrono::TimeDelta, petstore::errors::SerializationException>
 fn petstore::proto_duration::serialize<S: serde::Serializer>(&chrono::TimeDelta, S) -> Result<<S as serde::Serializer>::Ok, <S as serde::Serializer>::Error>
-fn petstore::servers::all_servers() -> Vec<petstore::ServerConfiguration>
+fn petstore::servers::all() -> Vec<petstore::ServerConfiguration>
 fn petstore::servers::by_name(&str) -> Result<petstore::ServerConfiguration, petstore::errors::ConfigurationException>
 fn petstore::servers::server_0() -> petstore::ServerConfiguration
 fn petstore::servers::server_1() -> petstore::ServerConfiguration
@@ -6546,6 +6548,7 @@ impl Display for petstore::BuiltRequest
 impl Display for petstore::ByteStream
 impl Display for petstore::CallCancelled
 impl Display for petstore::SecretString
+impl Display for petstore::auth::AuthenticationChallenge
 impl Display for petstore::date_time::DateTime
 impl Display for petstore::errors::AccessRefusalException
 impl Display for petstore::errors::ApiErrorKind

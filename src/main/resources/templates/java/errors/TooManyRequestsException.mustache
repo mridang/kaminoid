@@ -13,6 +13,9 @@ public class TooManyRequestsException extends ClientException {
     @java.io.Serial
     private static final long serialVersionUID = 1L;
 
+    /**
+     * The wait given to the constructor, or null to read it from the response headers.
+     */
     @Nullable
     private final Duration retryAfter;
 
@@ -46,7 +49,7 @@ public class TooManyRequestsException extends ClientException {
             @Nullable String responseBody,
             @Nullable Object errorBody) {
         super(429, message, responseHeaders, responseBody, errorBody);
-        this.retryAfter = retryAfterOf(responseHeaders);
+        this.retryAfter = null;
     }
 
     /**
@@ -65,7 +68,7 @@ public class TooManyRequestsException extends ClientException {
             @Nullable Object errorBody,
             @Nullable Throwable cause) {
         super(429, message, responseHeaders, responseBody, errorBody, cause);
-        this.retryAfter = retryAfterOf(responseHeaders);
+        this.retryAfter = null;
     }
 
     /**
@@ -88,7 +91,7 @@ public class TooManyRequestsException extends ClientException {
             @Nullable String requestMethod,
             @Nullable String requestPath) {
         super(429, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath);
-        this.retryAfter = retryAfterOf(responseHeaders);
+        this.retryAfter = null;
     }
 
     /**
@@ -121,12 +124,22 @@ public class TooManyRequestsException extends ClientException {
      * date.
      *
      * @return the wait, or {@code null} when the response named none or named one that cannot be read
+     *         (read from the headers when asked, so no constructor can throw)
      */
     @Nullable
     public Duration getRetryAfter() {
-        return retryAfter;
+        if (retryAfter != null) {
+            return retryAfter;
+        }
+        return retryAfterOf(getResponseHeaders());
     }
 
+    /**
+     * Reads the wait that the Retry-After header asks for.
+     *
+     * @param headers the response headers, if available
+     * @return the wait, or null when the header is absent or unreadable
+     */
     @Nullable
     private static Duration retryAfterOf(@Nullable ApiHttpResponse.ResponseHeaders headers) {
         if (headers == null) {

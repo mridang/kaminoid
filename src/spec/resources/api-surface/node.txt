@@ -22,6 +22,8 @@ AccessRefusalError.static readonly __uuidFields: ReadonlySet<string>
 AccessRefusalError.with(patch: Partial<AccessRefusalError>): AccessRefusalError
 AccessRefusalException.constructor(message?: string, responseHeaders?: ResponseHeaders | null, responseBody?: string | null, errorBody?: AccessRefusal | null, options?: ApiErrorOptions)
 AccessRefusalException.static fromErrorResponse(statusCode: number, responseHeaders: ResponseHeaders | null, responseBody: string | null, request?: { readonly method: string; readonly path: string; readonly clock?: Clock; }): ApiException
+AccessTokenInvalidating.invalidateAccessToken(): void
+AccessTokenInvalidating.invalidateRefusedToken(refusedToken: string): void
 Account.__validate(): void
 Account.constructor(data?: Partial<Account>)
 Account.equals(other: unknown): boolean
@@ -584,7 +586,6 @@ ClientInterface.readonly problems: ProblemsApiInterface
 ClientInterface.readonly store: StoreApiInterface
 ClientInterface.readonly tasks: TasksApiInterface
 ClientOptions.readonly callHook?: CallHook | undefined
-ClientOptions.readonly clock?: Clock | undefined
 ClientOptions.readonly defaultQueryParams?: Readonly<Record<string, unknown>> | undefined
 Clock.monotonic(): number
 Clock.now(): number
@@ -706,7 +707,6 @@ DecimalContainers.static readonly __uuidFields: ReadonlySet<string>
 DecimalContainers.with(patch: Partial<DecimalContainers>): DecimalContainers
 DefaultApiClient.close(): Promise<void>
 DefaultApiClient.constructor()
-DefaultApiClient.constructor(transportOptions: TransportOptions | undefined, clock: Clock)
 DefaultApiClient.constructor(transportOptions: TransportOptions)
 DefaultApiClient.protected builtInEncodings(): string
 DefaultApiClient.protected closed: boolean
@@ -1838,7 +1838,7 @@ OAuth2Token.readonly accessToken: SecretString
 OAuth2Token.readonly expiresAt?: Date | undefined
 OAuth2Token.readonly refreshToken?: SecretString | undefined
 OAuth2Token.readonly scopes?: readonly string[] | undefined
-OAuth2TokenException.constructor(message: string)
+OAuth2TokenException.constructor(message: string, options?: { cause?: unknown; })
 OpenAPIException.constructor(message: string, options?: { cause?: unknown; })
 OpenIdConnectAuthenticator.buildAuthorizationUrl(state?: string): Promise<string>
 OpenIdConnectAuthenticator.constructor(host: string, openIdConnectUrl: string, clientId: string, clientSecret: string, redirectUri: string, scopes: string[])
@@ -4071,10 +4071,11 @@ TrackEntry.static readonly __requiredNullableFields: ReadonlySet<string>
 TrackEntry.static readonly __stringDecimalFields: ReadonlySet<string>
 TrackEntry.static readonly __uuidFields: ReadonlySet<string>
 TrackEntry.with(patch: Partial<TrackEntry>): TrackEntry
-TransportOptions.constructor(options: { verifySsl: boolean; caCertPath: string | null; proxy: string | null; http1Only?: boolean; timeout: number | null; followRedirects: boolean; maxRedirects: number | null; maxRetries?: number; jitter?: boolean; idleTimeout?: number | null; maxResponseBytes?: number | null; contentDecoders?: ReadonlyMap<string, ContentDecoder>; userAgent: string | null; defaultHeaders: Record<string, string>; injectRequestId: boolean; idempotencyHeader?: string | null; attemptHeader?: string | null; compressRequests?: boolean; fetch?: typeof fetch | null; fetchOptions?: Record<string, unknown> | null; cancellationToken?: AbortSignal | null; })
+TransportOptions.constructor(options: { verifySsl: boolean; caCertPath: string | null; proxy: string | null; http1Only?: boolean; timeout: number | null; followRedirects: boolean; maxRedirects: number | null; maxRetries?: number; jitter?: boolean; idleTimeout?: number | null; maxResponseBytes?: number | null; contentDecoders?: ReadonlyMap<string, ContentDecoder>; userAgent: string | null; defaultHeaders: Record<string, string>; injectRequestId: boolean; idempotencyHeader?: string | null; attemptHeader?: string | null; compressRequests?: boolean; fetch?: typeof fetch | null; fetchOptions?: Record<string, unknown> | null; cancellationToken?: AbortSignal | null; clock?: Clock | null; })
 TransportOptions.readonly attemptHeader: string | null
 TransportOptions.readonly caCertPath: string | null
 TransportOptions.readonly cancellationToken: AbortSignal | null
+TransportOptions.readonly clock: Clock | null
 TransportOptions.readonly compressRequests: boolean
 TransportOptions.readonly contentDecoders: ReadonlyMap<string, ContentDecoder>
 TransportOptions.readonly defaultHeaders: Readonly<Record<string, string>>
@@ -4100,6 +4101,7 @@ TransportOptionsBuilder.attemptHeader(attemptHeader: string | null): this
 TransportOptionsBuilder.build(): TransportOptions
 TransportOptionsBuilder.caCertPath(caCertPath: string | null): this
 TransportOptionsBuilder.cancellationToken(cancellationToken: AbortSignal | null): this
+TransportOptionsBuilder.clock(clock: Clock | null): this
 TransportOptionsBuilder.compressRequests(compressRequests: boolean): this
 TransportOptionsBuilder.contentDecoder(encoding: string, decoder: ContentDecoder): this
 TransportOptionsBuilder.defaultHeader(name: string, value: string): this
@@ -4549,15 +4551,15 @@ class NoticesApi extends BaseApi implements NoticesApiInterface
 class NullableBalance
 class NullableContainers
 class NumberChoice
-class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
-class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
-class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
+class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
+class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 class OAuth2ImplicitAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
-class OAuth2PasswordAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+class OAuth2PasswordAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 class OAuth2ServerException extends OpenAPIException
 class OAuth2TokenException extends OpenAPIException
 class OpenAPIException extends Error
-class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator
+class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator, AccessTokenInvalidating
 class OptionsMemoResponseHeaders
 class Order
 class PackageRoots
@@ -4822,6 +4824,7 @@ function isUuid(value: unknown): value is UUID
 function opentelemetry/createOpenTelemetryCallHook(options?: OpenTelemetryCallHookOptions): CallHook
 function operationMetadataOf(method: unknown): OperationMetadata | undefined
 function uuid(value: string): UUID
+interface AccessTokenInvalidating extends Authenticator
 interface AcknowledgeNoticeOptions
 interface AddPetLabelFormOptions
 interface AddPetPhotosOptions
