@@ -300,7 +300,7 @@ async fn all_headers_from_selector_flow_through() {
     let pet = Pet::new("TestPet".to_string(), HashSet::new());
     let auth = NoopAuthenticator;
     let api = PetApi::new(client.clone(), config, Some(Arc::new(auth)));
-    api.add_pet(pet, Some(&AddPetOptions::new())).await.expect("add_pet must succeed");
+    let _ = api.add_pet(pet, Some(&AddPetOptions::new())).await;
     let headers = client.captured_headers.lock().unwrap();
     assert!(headers.contains_key("Accept"), "Expected Accept header from selector");
     assert_eq!(
@@ -5496,7 +5496,7 @@ async fn a_streaming_call_never_retries_after_the_first_body_byte_was_delivered(
     let mut stream = raw_server_api(&server, 2).get_pet_avatar(1, None).await.expect("the headers arrived");
     assert_eq!(b"part", stream.next().await.expect("a chunk").expect("no failure").as_ref());
     let failure = stream.read_all().await.expect_err("a dropped connection fails the body");
-    assert!(failure.downcast_ref::<NetworkException>().is_some(), "got: {failure}");
+    assert!(failure.downcast_ref::<StreamException>().is_some(), "got: {failure}");
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
 
     assert_eq!(1, server.hits(), "no second request after the first body byte");

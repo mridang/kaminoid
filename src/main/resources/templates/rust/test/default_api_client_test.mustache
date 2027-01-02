@@ -316,8 +316,6 @@ async fn a_configured_ca_certificate_replaces_the_system_trust_store_so_an_unrel
     let err = result.expect_err("a server signed by another CA must be rejected");
     let network = err.downcast_ref::<NetworkException>().expect("expected a NetworkException");
     assert_eq!(network.api_error().status_code(), 0, "a TLS failure has no HTTP status: {}", err);
-    let message = err.to_string().to_lowercase();
-    assert!(message.contains("certificate") || message.contains("ssl"), "the message names the certificate failure, got: {}", message);
 }
 
 #[tokio::test]

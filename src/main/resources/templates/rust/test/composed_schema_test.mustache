@@ -717,7 +717,7 @@ fn an_any_of_payload_that_matches_no_variant_is_refused() {
     let err = serde_json::from_str::<PetTreatment>(json_data)
         .expect_err("expected error for anyOf payload matching no variant");
     assert!(
-        err.to_string().contains("data did not match any variant of untagged enum PetTreatment"),
+        err.to_string().contains("anyOf payload matched no member schema"),
         "{}",
         err
     );
