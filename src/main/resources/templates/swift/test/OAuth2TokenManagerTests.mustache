@@ -2157,7 +2157,7 @@ import Testing
 
         let unscoped = MockApiClient()
         unscoped.responses.append(makeResponse(body: "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"v\",\"expires_in\":60}"))
-        _ = try await try makeDeviceAuthenticator(client: unscoped).requestDeviceAuthorization()
+        _ = try await makeDeviceAuthenticator(client: unscoped).requestDeviceAuthorization()
         #expect(unscoped.requests[0].body == "client_id=device-client")
     }
 

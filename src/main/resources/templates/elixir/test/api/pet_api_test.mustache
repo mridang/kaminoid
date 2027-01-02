@@ -1,6 +1,8 @@
 defmodule {{moduleName}}.Api.PetApiTest do
   use ExUnit.Case, async: true
 
+  alias {{moduleName}}.Api.PetApiTest.HeaderCapturingApiClient
+
   setup do
     base_url = System.get_env("API_BASE_URL", "http://localhost:4010")
     auth = {{moduleName}}.Auth.BearerAuthenticator.new(base_url, "test-token")

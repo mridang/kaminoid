@@ -317,7 +317,7 @@ test('close never closes a caller supplied http client', function (): void {
     fwrite($stream, 'raw bytes');
     rewind($stream);
 
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
+    $stub = new StubPsr18Client(psr18Response(200, '{}'), psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
     $client->sendRequest('POST', 'http://example.com/upload', [], ['file' => $stream]);
     $client->close();

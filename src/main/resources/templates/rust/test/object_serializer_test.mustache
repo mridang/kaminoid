@@ -1530,15 +1530,15 @@ fn a_free_form_value_keeps_its_json_type_so_a_string_stays_a_string_and_a_null_s
     assert_eq!(wire["freeFormAny"], serde_json::json!(42));
     let nested: EdgeCases =
         serde_json::from_str(r#"{"freeFormAny":{"a":null,"b":"x"}}"#).expect("decodes");
+    let inner: serde_json::Value =
+        serde_json::from_value(serde_json::to_value(nested.free_form_any.as_ref().expect("set")).expect("serializes"))
+            .expect("round trips");
     assert_eq!(
-        nested.free_form_any.as_ref().and_then(|v| v.get("a")),
+        inner.get("a"),
         Some(&serde_json::Value::Null),
         "a nested JSON null must decode to a real null, not the string \"null\""
     );
-    assert_eq!(
-        nested.free_form_any.as_ref().and_then(|v| v.get("b")).and_then(|v| v.as_str()),
-        Some("x")
-    );
+    assert_eq!(inner.get("b").and_then(|v| v.as_str()), Some("x"));
 }
 
 #[test]

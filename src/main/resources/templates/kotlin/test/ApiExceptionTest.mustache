@@ -631,7 +631,7 @@ class ApiExceptionTest {
     @DisplayName("a boolean error body is kept and a null one is absent.")
     fun aBooleanErrorBodyIsKeptAndANullOneIsAbsent() {
         val flag = ApiException.fromResponse(500, null, "true")
-        assertEquals(true, flag.errorBody)
+        assertEquals(kotlinx.serialization.json.JsonPrimitive(true), flag.errorBody)
         val nul = ApiException.fromResponse(500, null, "null")
         assertNull(nul.errorBody)
     }

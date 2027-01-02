@@ -464,11 +464,11 @@ class MetadataTest {
         // F1155: reflection, so the test itself does not call a deprecated member.
         val onInterface =
             Class.forName("{{apiPackage}}.PetApiInterface").declaredMethods
-                .filter { it.name.startsWith("findPetsByStatus") }
+                .filter { it.name == "findPetsByStatus" }
                 .map { it.getAnnotation(Deprecated::class.java)?.message }
         val onClass =
             Class.forName("{{apiPackage}}.PetApi").declaredMethods
-                .filter { it.name.startsWith("findPetsByStatus") && !it.isSynthetic }
+                .filter { it.name == "findPetsByStatus" && !it.isSynthetic }
                 .map { it.getAnnotation(Deprecated::class.java)?.message }
         assertTrue(onInterface.isNotEmpty(), "PetApiInterface.findPetsByStatus must exist")
         assertTrue(onInterface.all { it != null }, "every method of PetApiInterface.findPetsByStatus must be @Deprecated: $onInterface")

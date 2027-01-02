@@ -3450,7 +3450,6 @@ mod tests {
             .await
             .expect_err("a refused connection must fail");
 
-        use crate::errors::ApiErrorInfo as _;
         let network = err
             .downcast_ref::<crate::errors::NetworkException>()
             .expect("the failure stays a NetworkException");

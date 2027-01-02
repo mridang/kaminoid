@@ -519,6 +519,7 @@ class TestCallerTransportWithoutClose:
         class _SendOnlyPool:
             def __init__(self) -> None:
                 self.sent = 0
+                self.headers: Dict[str, str] = {}
 
             def request(self, method: str, url: str, body: Any = None, fields: Any = None, headers: Optional[Mapping[str, str]] = None, json: Any = None, **kwargs: Any) -> Any:
                 self.sent += 1

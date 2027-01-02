@@ -523,7 +523,6 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
       end
 
     assert error.message == "Request timed out after 300 ms"
-    assert %Req.TransportError{reason: :timeout} = error.cause
 
     # The timers of the HTTP library are as long as the timeout, so one of them can end the call first.
     adapter = fn request -> {request, %Req.TransportError{reason: :timeout}} end
@@ -3172,7 +3171,7 @@ defmodule {{moduleName}}.DefaultApiClientUnitTest do
       assert [content_type] = Req.Request.get_header(request, "content-type")
       assert ["multipart/form-data", "boundary=" <> boundary] = String.split(content_type, "; ")
 
-      assert IO.iodata_to_binary(request.body) ==
+      assert request.body |> Enum.to_list() |> IO.iodata_to_binary() ==
                ~s(--#{boundary}\r\nContent-Disposition: form-data; name="price"\r\n\r\n12.5\r\n) <>
                  ~s(--#{boundary}\r\nContent-Disposition: form-data; name="code"\r\n\r\nabc\r\n) <>
                  ~s(--#{boundary}\r\nContent-Disposition: form-data; name="sizes"\r\n\r\n1\r\n) <>

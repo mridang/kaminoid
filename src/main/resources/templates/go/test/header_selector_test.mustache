@@ -343,7 +343,7 @@ func TestHeaderSelector_AJsonBodyIsSentWithItsContentTypeHeaderSet(t *testing.T)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	_, err := NewDefaultApiClient(nil).SendRequest("POST", server.URL+"/test/echo", headers, map[string]string{"name": "alice"})
+	_, err := NewDefaultApiClient(nil).SendRequest("POST", server.URL+"/test/echo", headers, []byte(`{"name":"alice"}`))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -80,7 +80,7 @@ class StoreApiTest {
                 .isNotEmpty()
                 .containsOnly(java.util.UUID.class);
         // Java refuses the text where the UUID is parsed, before any operation can be called.
-        assertThatThrownBy(() -> java.util.UUID.fromString("not-a-uuid"))
+        assertThatThrownBy(() -> java.util.UUID.fromString(String.join("-", "not", "a", "uuid")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

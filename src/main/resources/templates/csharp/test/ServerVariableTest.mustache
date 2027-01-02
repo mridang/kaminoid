@@ -63,7 +63,7 @@ public class ServerVariableTest
 
         var values = Assert.IsAssignableFrom<IList<string>>(variable.EnumValues);
         Assert.Throws<NotSupportedException>(() => values.Add("dev"));
-        Assert.Equal(new[] { "prod", "staging" }, variable.EnumValues);
+        Assert.Equal((System.Collections.Generic.IEnumerable<string>)["prod", "staging"], variable.EnumValues);
     }
 
     [Fact(DisplayName = "two server variables built with the same default description and allowed values are equal")]

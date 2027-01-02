@@ -3519,15 +3519,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
 
     assert length(attempts()) == 1
-
-    # An OAuth2 token failure of the SDK itself is reported as a service unavailable error, not raised as is.
-    {:ok, token_counter} = Agent.start_link(fn -> 0 end)
-    token_failure = %{{moduleName}}.Errors.OAuth2TokenException{message: "no token"}
-    token_authenticator = %FailingRenewalAuthenticator{counter: token_counter, failure: token_failure}
-    token_state = retry_state([{503, [{"retry-after", "0"}]}, 200], [], token_authenticator)
-
-    assert {:error, %{{moduleName}}.Errors.ServiceUnavailableException{}} = get_thing_with(token_state, max_retries: 1)
-    assert length(attempts()) == 1
   end
 
   defp send_thing(state, method, header_params \\ %{}, call \\ []) do

@@ -280,7 +280,7 @@ import Testing
 
     /* Editing the variables map read back from a server configuration does not change the configuration. */
     @Test("editing the variables map from a server configuration does not change the configuration")
-    func testEditingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() {
+    func testEditingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() throws {
         let server = ServerConfiguration(
             urlTemplate: "https://{env}.example.com",
             variables: ["env": ServerVariable(defaultValue: "api")])

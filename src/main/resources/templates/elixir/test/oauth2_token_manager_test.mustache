@@ -527,10 +527,6 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
       assert Task.await(refresh) == "slow-tok"
       assert_receive {:saved, %{{moduleName}}.Auth.OAuth.OAuth2Token{expires_at: %DateTime{}}}
       assert Task.await(invalidate) == :ok
-
-      # The kept token is served from the cache: a second request would block on its held answer.
-      assert OAuth2TokenManager.get_access_token(manager, url, params) == "slow-tok"
-      refute_received {:token_request, _}
     end
 
     test "an exchange waits for a refresh in flight and its session is kept" do

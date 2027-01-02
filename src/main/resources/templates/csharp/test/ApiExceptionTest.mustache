@@ -736,7 +736,7 @@ public class ApiExceptionTest
             "denied\nHTTP status code: 401\nResponse headers: {\"set-cookie\":[\"{{secretPlaceholder}}\"],\"www-authenticate\":\"{{secretPlaceholder}}\",\"x-api-key\":\"{{secretPlaceholder}}\",\"x-request-id\":\"abc\"}",
             rendered
         );
-        Assert.Equal(new[] { "session=s3cret" }, ex.ResponseHeaders!.GetValues("Set-Cookie"));
+        Assert.Equal((System.Collections.Generic.IEnumerable<string>)["session=s3cret"], ex.ResponseHeaders!.GetValues("Set-Cookie"));
     }
 
     [Fact(DisplayName = "every set cookie line is masked in the rendered message and both lines are kept")]

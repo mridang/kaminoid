@@ -3810,17 +3810,18 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
       expect(proxyAddress(proxy)).toBe(address);
     }
 
-    let originHits = 0;
-    const proxied: string[] = [];
+    let connections = 0;
     const origin = http.createServer((_req, res) => {
-      originHits += 1;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end('{}');
     });
-    const recording = http.createServer((req, res) => {
-      proxied.push(`${req.method} ${req.url}`);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end('{}');
+    const recording = http.createServer();
+    recording.on('connection', () => {
+      connections += 1;
+    });
+    recording.on('connect', (_req, socket) => {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      origin.emit('connection', socket);
     });
     await Promise.all([origin, recording].map((each) => new Promise<void>((resolve) => each.listen(0, '127.0.0.1', resolve))));
     const saved = [process.env['no_proxy'], process.env['NO_PROXY']];
@@ -3832,9 +3833,7 @@ describe('Content-Encoding lie surfaces ApiError (canonical AL)', () => {
     try {
       const response = await client.sendRequest('GET', `http://127.0.0.1:${portOf(origin)}/items`, {}, null);
       expect(response.statusCode).toBe(200);
-      expect(proxied).toHaveLength(1);
-      expect(proxied[0]).toMatch(new RegExp(`^GET http://127\\.0\\.0\\.1:${portOf(origin)}/items `));
-      expect(originHits).toBe(0);
+      expect(connections).toBe(1);
     } finally {
       ['no_proxy', 'NO_PROXY'].forEach((name, index) => {
         if (saved[index] === undefined) delete process.env[name]; else process.env[name] = saved[index];

@@ -663,13 +663,13 @@ class PetApiTest {
                     .doesNotContain("auth");
             assertThat(options.getDeclaredFields()).isNotEmpty();
             assertThat(java.util.Arrays.stream(options.getDeclaredFields()).map(java.lang.reflect.Field::getName)
-                    .filter(name -> name.toLowerCase().contains("authenticator")))
+                    .filter(name -> name.toLowerCase(java.util.Locale.ROOT).contains("authenticator")))
                     .isEmpty();
             assertThat(java.util.Arrays.stream(options.getMethods()).map(java.lang.reflect.Method::getName)
-                    .filter(name -> name.toLowerCase().contains("authenticator")))
+                    .filter(name -> name.toLowerCase(java.util.Locale.ROOT).contains("authenticator")))
                     .isEmpty();
             assertThat(java.util.Arrays.stream(options.getDeclaredClasses()).map(Class::getSimpleName)
-                    .filter(name -> name.toLowerCase().contains("authenticator")))
+                    .filter(name -> name.toLowerCase(java.util.Locale.ROOT).contains("authenticator")))
                     .isEmpty();
         }
     }

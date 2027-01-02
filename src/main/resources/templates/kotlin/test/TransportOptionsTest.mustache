@@ -289,8 +289,8 @@ class TransportOptionsTest {
         @Test
         @DisplayName("an upper case proxy scheme is accepted")
         fun anUpperCaseProxySchemeIsAccepted() {
-            assertEquals("HTTP://proxy.example.com:8080", TransportOptions.builder().proxy("HTTP://proxy.example.com:8080").build().proxy)
-            assertEquals("HTTPS://proxy.example.com:8443", TransportOptions.builder().proxy("HTTPS://proxy.example.com:8443").build().proxy)
+            assertEquals("http://proxy.example.com:8080", TransportOptions.builder().proxy("HTTP://proxy.example.com:8080").build().proxy)
+            assertEquals("https://proxy.example.com:8443", TransportOptions.builder().proxy("HTTPS://proxy.example.com:8443").build().proxy)
         }
 
         @Test

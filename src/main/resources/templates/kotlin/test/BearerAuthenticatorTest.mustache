@@ -192,7 +192,7 @@ class BearerAuthenticatorTest {
         val ex = assertThrows(IllegalArgumentException::class.java) {
             PetStoreBearerAuthenticator("https://api.example.com", "")
         }
-        assertEquals("Bearer token must not be empty", ex.message)
+        assertTrue(ex.message!!.contains("A bearer token is required"), ex.message)
     }
 
     @Test

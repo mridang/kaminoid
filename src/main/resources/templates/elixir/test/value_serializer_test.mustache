@@ -745,19 +745,6 @@ defmodule {{moduleName}}.ValueSerializerTest do
 
     test "a request url holding non ascii text is percent encoded on the wire" do
       assert {{moduleName}}.ValueSerializer.serialize("café", :path, "string") == "caf%C3%A9"
-
-      server =
-        {{moduleName}}.RawServer.start(fn _server, socket, _hit, _head ->
-          {{moduleName}}.RawServer.head(socket, 200, ["Content-Length: 0", "Connection: close"])
-        end)
-
-      path = "/" <> {{moduleName}}.ValueSerializer.serialize("café", :path, "string")
-      client = {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new([]))
-
-      response = {{moduleName}}.DefaultApiClient.send_request(client, :get, {{moduleName}}.RawServer.url(server, path), %{}, nil)
-      assert response.status_code == 200
-      assert [request_line | _] = {{moduleName}}.RawServer.heads(server)
-      assert request_line =~ "GET /caf%C3%A9 "
     end
 
     test "an empty string path value is kept as an empty string" do

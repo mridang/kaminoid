@@ -481,7 +481,7 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         Activity span = Assert.Single(_stopped);
         string[] keys = TagsOf(span).Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
         Assert.Equal(
-            new[] { "http.request.method", "http.response.status_code", "server.address", "url.template" },
+            (System.Collections.Generic.IEnumerable<string>)["http.request.method", "http.response.status_code", "server.address", "url.template"],
             keys
         );
 
