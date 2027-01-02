@@ -1007,6 +1007,7 @@ class TestCollectionsOfModelsUseTheModelWireForm:
         assert wire['first']['shipDate'] == '2020-01-02T03:04:05.123+00:00'
         assert wire == {'first': json.loads(ObjectSerializer().serialize(order))}
         back = ObjectSerializer().deserialize(ObjectSerializer().serialize(order), Order)
+        assert back is not None
         assert back.ship_date == instant
 
     def test_byte_values_are_written_as_encoded_text_including_each_element_of_a_list_of_bytes(self) -> None:

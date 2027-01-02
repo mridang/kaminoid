@@ -805,6 +805,7 @@ test('a serialization error keeps the original error as its cause', function ():
         $caught = $e;
     }
     expect($caught)->toBeInstanceOf(\{{invokerPackage}}\Errors\SerializationException::class);
+    assert($caught instanceof \Throwable);
     expect($caught->getMessage())->not->toBeEmpty();
     expect($caught->getPrevious())->not->toBeNull();
 });
@@ -2079,7 +2080,9 @@ test('an OAS 3 1 type array of scalar types decodes each type and writes the val
 test('an OAS 3 1 type array of array and object decodes both kinds and writes each back unchanged', function (): void {
     /** @var \{{modelPackage}}\Reading $list */
     $list = ObjectSerializer::deserialize('{"level":1,"shape":["a","b"]}', \{{modelPackage}}\Reading::class);
-    expect($list->shape?->getActualInstance()->toArray())->toBe(['a', 'b']);
+    $shape = $list->shape?->getActualInstance();
+    assert(is_object($shape) && method_exists($shape, 'toArray'));
+    expect($shape->toArray())->toBe(['a', 'b']);
     expect(ObjectSerializer::serialize($list))->toContain('"shape":["a","b"]');
 
     /** @var \{{modelPackage}}\Reading $map */
@@ -3605,6 +3608,7 @@ test('a duration finer than the native type is truncated to the digits that type
     assert($values instanceof NativeValues);
 
     expect($values->wait)->toBeInstanceOf(\DateInterval::class);
+    assert($values->wait instanceof \DateInterval);
     expect(ObjectSerializer::formatProtobufDuration($values->wait))->toBe('-1.123456789s');
     expect(ObjectSerializer::serialize($values))->toBe('{"wait":"-1.123456789s"}');
 });
@@ -4797,7 +4801,9 @@ test('a copy of a model held through its base type keeps its concrete subtype', 
     $copy = clone $food;
 
     expect($copy->getActualInstance())->toBeInstanceOf(\{{modelPackage}}\DryFood::class);
-    expect($copy->getActualInstance()->weightKg)->toBe(2.5);
+    $actual = $copy->getActualInstance();
+    assert($actual instanceof \{{invokerPackage}}\Models\DryFood);
+    expect($actual->weightKg)->toBe(2.5);
     expect($copy->getActualInstance())->toEqual($food->getActualInstance());
 });
 

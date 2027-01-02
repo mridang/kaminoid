@@ -4887,7 +4887,9 @@ test('constraint validation is off by default so a body breaking a keyword is se
     expect($client->requests)->toHaveCount(1);
     $sent = $client->requests[0]['body'];
     expect($sent)->toBeString();
-    $decoded = json_decode((string) $sent, true);
+    assert(is_string($sent));
+    $decoded = json_decode($sent, true);
+    assert(is_array($decoded));
     expect($decoded['label'])->toBe('a');
     expect($decoded['count'])->toBe(0);
 });

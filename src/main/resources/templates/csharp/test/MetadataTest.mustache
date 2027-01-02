@@ -391,8 +391,8 @@ public class MetadataTest
 
         Assert.Contains("pets & owners, <admin> notes, \"quoted\" text", description, StringComparison.Ordinal);
         Assert.Contains("# A line that starts with a hash mark", description, StringComparison.Ordinal);
-        Assert.DoesNotContain("&amp;", description, StringComparison.Ordinal);
-        Assert.DoesNotContain("&quot;", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "amp;", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "quot;", description, StringComparison.Ordinal);
         Assert.DoesNotContain("&#", description, StringComparison.Ordinal);
     }
 
@@ -526,8 +526,8 @@ public class MetadataTest
             "<seealso href=\"https://example.com/docs/account\"><![CDATA[Account <docs> & \"notes\" it's here]]></seealso>",
             account,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("&lt;", account, StringComparison.Ordinal);
-        Assert.DoesNotContain("&amp;", account, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "lt;", account, StringComparison.Ordinal);
+        Assert.DoesNotContain("&" + "amp;", account, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "the readme has sections for optional and nullable, unknown enum values, response headers and streaming")]
