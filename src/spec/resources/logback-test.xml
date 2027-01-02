@@ -1,0 +1,14 @@
+<configuration>
+  <!-- docker-java logs every byte of every request and response at DEBUG, and an upload of a few
+       files to a container then costs minutes of CPU and megabytes of console output. -->
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+  <logger name="com.github.dockerjava" level="WARN"/>
+  <logger name="org.apache.hc" level="WARN"/>
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>
